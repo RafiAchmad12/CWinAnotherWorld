@@ -42,7 +42,7 @@ async function bootstrap(): Promise<void> {
     GameStore.initBundle(initialBundle);
     document.title = `${initialBundle.activeConfig.meta.gameTitle} — ${initialBundle.activeConfig.meta.brandName}`;
 
-    const controller = new BrewBrawlGameController('game-container');
+    let controller: BrewBrawlGameController | null = null;
     let syncDemoBar = () => {};
 
     const api: BrewBrawlApi = {
@@ -63,7 +63,7 @@ async function bootstrap(): Promise<void> {
                     : await fetchConfigBundleFromUrl(activeConfigUrl, presetKey, query.demoOverride);
 
             GameStore.applyBundle(bundle, true);
-            controller.restartWithActiveConfig();
+            controller?.restartWithActiveConfig();
             syncDemoBar();
             emitGameOutput({
                 type: 'config:swapped',
@@ -78,7 +78,7 @@ async function bootstrap(): Promise<void> {
             isLiveEditedOverride = true;
             const bundle = resolveConfigBundle(rawConfig, label, query.demoOverride);
             GameStore.applyBundle(bundle, true);
-            controller.restartWithActiveConfig();
+            controller?.restartWithActiveConfig();
             syncDemoBar();
             emitGameOutput({
                 type: 'config:swapped',
@@ -95,7 +95,11 @@ async function bootstrap(): Promise<void> {
     };
 
     window.BrewBrawl = api;
-    syncDemoBar = initDemoBar(api);
+    syncDemoBar = initDemoBar(api, () => {
+        controller?.getPhaserGame().scale.refresh();
+    });
+    controller = new BrewBrawlGameController('game-container');
+    controller.getPhaserGame().events.once('ready', syncDemoBar);
 }
 
 document.addEventListener('DOMContentLoaded', () => {

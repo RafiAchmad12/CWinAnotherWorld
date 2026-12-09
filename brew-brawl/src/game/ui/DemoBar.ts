@@ -2,8 +2,9 @@ import { MASTER_CONFIG_URL } from '../config/ConfigLoader';
 import { GameStore } from '../systems/GameStore';
 import type { BrewBrawlApi } from '../types/game';
 
-export function initDemoBar(api: BrewBrawlApi): () => void {
+export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () => void {
     const bar = document.getElementById('demo-bar');
+    const gameContainer = document.getElementById('game-container');
     const presetContainer = document.getElementById('demo-preset-buttons');
     const btnJson = document.getElementById('btnOpenJson');
     const btnProdToggle = document.getElementById('btnToggleProdView');
@@ -40,6 +41,33 @@ export function initDemoBar(api: BrewBrawlApi): () => void {
         }
     };
 
+    const syncLayout = () => {
+        const cfg = GameStore.getConfig();
+        const showBar = cfg.meta.showDemoBar && !prodPreviewHidden;
+        const aspect = cfg.render.logicalWidth / cfg.render.logicalHeight;
+
+        const barHeight = showBar && bar ? Math.max(bar.getBoundingClientRect().height, 38) : 0;
+        const availW = window.innerWidth;
+        const availH = Math.max(160, window.innerHeight - barHeight);
+
+        let boxW = Math.floor(availH * aspect);
+        let boxH = availH;
+        if (boxW > availW) {
+            boxW = availW;
+            boxH = Math.floor(availW / aspect);
+        }
+
+        if (gameContainer) {
+            gameContainer.style.width = `${boxW}px`;
+            gameContainer.style.height = `${boxH}px`;
+        }
+        if (bar && showBar) {
+            bar.style.width = `${boxW}px`;
+        }
+        onLayoutResize?.();
+        window.requestAnimationFrame(() => onLayoutResize?.());
+    };
+
     const syncUi = () => {
         const cfg = GameStore.getConfig();
         const showBar = cfg.meta.showDemoBar && !prodPreviewHidden;
@@ -49,6 +77,7 @@ export function initDemoBar(api: BrewBrawlApi): () => void {
         }
         document.body.classList.toggle('prod-mode', !showBar);
         renderPresetButtons();
+        syncLayout();
     };
 
     const showError = (msg: string | null) => {
@@ -110,6 +139,8 @@ export function initDemoBar(api: BrewBrawlApi): () => void {
         }
     });
 
+    window.addEventListener('resize', syncLayout);
     syncUi();
+    window.requestAnimationFrame(syncLayout);
     return syncUi;
 }

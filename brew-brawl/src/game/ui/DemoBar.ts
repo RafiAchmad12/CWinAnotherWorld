@@ -1,4 +1,4 @@
-import { isMasterConfig, MASTER_CONFIG_URL } from '../config/ConfigLoader';
+import { isMasterConfig, MASTER_CONFIG_URL, SAVED_CONFIG_STORAGE_KEY } from '../config/ConfigLoader';
 import { GameStore } from '../systems/GameStore';
 import type { BrewBrawlApi, StudioSceneTarget, UnitAnimState } from '../types/game';
 import type { NonItEditorController } from './editor/EditorForms';
@@ -27,6 +27,7 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
 
     const btnOpenJson = document.getElementById('btnOpenJson');
     const btnResetTop = document.getElementById('btnResetConfig');
+    const btnSaveTop = document.getElementById('btnSaveConfig');
     const btnDownload = document.getElementById('btnDownloadJson');
     const btnProdToggle = document.getElementById('btnToggleProdView');
     const btnBackToDev = document.getElementById('btnBackToDev');
@@ -55,8 +56,20 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
     let lastKnownScene: StudioSceneTarget = 'TitleScene';
     let pendingUploadKey: string | null = null;
     let pendingUploadMode: 'image' | 'spritesheet' = 'image';
-    let lastUploadObjectUrl: string | null = null;
     let toastTimer: number | null = null;
+    let hasUnsavedChanges = false;
+
+    const setUnsavedChanges = (dirty: boolean) => {
+        hasUnsavedChanges = dirty;
+        if (!btnSaveTop) return;
+        btnSaveTop.classList.toggle('has-changes', dirty);
+        const labelSpan = btnSaveTop.querySelector('span');
+        if (labelSpan) {
+            labelSpan.textContent = dirty ? 'Simpan *' : 'Simpan';
+        } else {
+            btnSaveTop.textContent = dirty ? 'Simpan *' : 'Simpan';
+        }
+    };
 
     const showToast = (msg: string) => {
         if (!toastEl) return;
@@ -153,6 +166,7 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         const fullDraft = getRawRoot();
         const target = getEditableTarget(fullDraft);
         mutator(target);
+        setUnsavedChanges(true);
 
         isCommittingFromForm = true;
         void api
@@ -176,6 +190,7 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
                 // Hydrate shell controls with crisp Lucide icons (zero emoji)
                 setButtonWithIcon(btnOpenJson, lucideIcons.Code2, 'JSON', 14);
                 setButtonWithIcon(btnResetTop, lucideIcons.RotateCcw, 'Reset', 14);
+                setButtonWithIcon(btnSaveTop, lucideIcons.Save, hasUnsavedChanges ? 'Simpan *' : 'Simpan', 14);
                 setButtonWithIcon(btnDownload, lucideIcons.Download, 'Unduh Config', 14);
                 setButtonWithIcon(btnProdToggle, lucideIcons.Smartphone, 'Mode Produksi', 14);
                 setButtonWithIcon(btnBackToDev, lucideIcons.ArrowLeft, 'Kembali ke Studio', 14);
@@ -352,13 +367,58 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         backdrop.classList.remove('open');
     };
 
+    const saveConfigToProduction = async () => {
+        const raw = getRawRoot();
+        const serialized = JSON.stringify(raw);
+        let savedLocal = false;
+        let savedDisk = false;
+
+        try {
+            localStorage.setItem(SAVED_CONFIG_STORAGE_KEY, serialized);
+            savedLocal = true;
+        } catch (err) {
+            console.warn('[BrewBrawl] Failed to persist config to localStorage:', err);
+        }
+
+        try {
+            const res = await fetch('./__dev/save-config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: serialized
+            });
+            if (res.ok) {
+                const payload = (await res.json()) as { ok?: boolean };
+                savedDisk = Boolean(payload?.ok);
+            }
+        } catch {
+            // Static production preview has no dev-save endpoint; localStorage handles persistence.
+        }
+
+        if (savedLocal || savedDisk) {
+            setUnsavedChanges(false);
+            showToast(
+                savedDisk
+                    ? 'Tersimpan ke masterconfig.json & browser! Siap dicoba di Mode Produksi'
+                    : 'Tersimpan di browser! Siap dicoba di Mode Produksi (?demo=0)'
+            );
+        } else {
+            showToast('Gagal menyimpan konfigurasi');
+        }
+    };
+
     const resetToMasterFile = async () => {
         try {
+            try {
+                localStorage.removeItem(SAVED_CONFIG_STORAGE_KEY);
+            } catch {
+                // Ignore storage restriction
+            }
             const res = await fetch(`${MASTER_CONFIG_URL}?_t=${Date.now()}`, {
                 cache: 'no-store'
             });
             const json = (await res.json()) as unknown;
             await api.loadConfig(json, api.getSessionState().presetKey);
+            setUnsavedChanges(false);
             if (backdrop?.classList.contains('open')) {
                 populateJsonTextarea();
             }
@@ -413,6 +473,7 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
                 }
             }
             showError(null);
+            setUnsavedChanges(true);
             isApplyingFromJson = true;
             void api
                 .loadConfig(nextRoot, api.getSessionState().presetKey)
@@ -435,6 +496,7 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
 
     btnResetModal?.addEventListener('click', () => void resetToMasterFile());
     btnResetTop?.addEventListener('click', () => void resetToMasterFile());
+    btnSaveTop?.addEventListener('click', () => void saveConfigToProduction());
 
     btnDownload?.addEventListener('click', () => {
         const raw = getRawRoot();
@@ -454,59 +516,63 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         const file = localUploadInput.files?.[0];
         if (!file || !pendingUploadKey) return;
 
-        if (lastUploadObjectUrl) URL.revokeObjectURL(lastUploadObjectUrl);
-        const objUrl = URL.createObjectURL(file);
-        lastUploadObjectUrl = objUrl;
         const targetKey = pendingUploadKey;
         const mode = pendingUploadMode;
         pendingUploadKey = null;
         pendingUploadMode = 'image';
 
-        if (mode === 'spritesheet') {
-            const probeImg = new Image();
-            probeImg.onload = () => {
-                const fh = Math.max(16, probeImg.naturalHeight || 64);
-                const fw = probeImg.naturalWidth >= fh * 2 ? fh : Math.max(16, probeImg.naturalWidth || 64);
-                const framesCount = Math.max(1, Math.floor((probeImg.naturalWidth || fw) / fw));
+        const reader = new FileReader();
+        reader.onload = () => {
+            const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+            if (!dataUrl) return;
+
+            if (mode === 'spritesheet') {
+                const probeImg = new Image();
+                probeImg.onload = () => {
+                    const fh = Math.max(16, probeImg.naturalHeight || 64);
+                    const fw = probeImg.naturalWidth >= fh * 2 ? fh : Math.max(16, probeImg.naturalWidth || 64);
+                    const framesCount = Math.max(1, Math.floor((probeImg.naturalWidth || fw) / fw));
+                    commitMutation((draft) => {
+                        if (!isRecord(draft.assets)) draft.assets = {};
+                        const assets = draft.assets as Record<string, unknown>;
+                        if (!isRecord(assets.spritesheets)) assets.spritesheets = {};
+                        const sheets = assets.spritesheets as Record<string, unknown>;
+                        const prevSheet = isRecord(sheets[targetKey]) ? (sheets[targetKey] as Record<string, unknown>) : {};
+                        const defaultAnims =
+                            framesCount >= 10
+                                ? {
+                                      idle: { start: 0, end: 2, frameRate: 5, repeat: -1 },
+                                      attack: { start: 3, end: 5, frameRate: 12, repeat: 0 },
+                                      hit: { start: 6, end: 7, frameRate: 10, repeat: 0 },
+                                      dead: { start: 8, end: 9, frameRate: 6, repeat: 0 }
+                                  }
+                                : {
+                                      idle: { start: 0, end: Math.max(0, framesCount - 1), frameRate: 5, repeat: -1 }
+                                  };
+                        sheets[targetKey] = {
+                            url: dataUrl,
+                            frameWidth: fw,
+                            frameHeight: fh,
+                            animations: isRecord(prevSheet.animations) ? prevSheet.animations : defaultAnims
+                        };
+                    });
+                    showToast(`Spritesheet terpasang untuk ${targetKey} (${framesCount} frame)`);
+                };
+                probeImg.src = dataUrl;
+            } else {
                 commitMutation((draft) => {
                     if (!isRecord(draft.assets)) draft.assets = {};
                     const assets = draft.assets as Record<string, unknown>;
-                    if (!isRecord(assets.spritesheets)) assets.spritesheets = {};
-                    const sheets = assets.spritesheets as Record<string, unknown>;
-                    const prevSheet = isRecord(sheets[targetKey]) ? (sheets[targetKey] as Record<string, unknown>) : {};
-                    const defaultAnims =
-                        framesCount >= 10
-                            ? {
-                                  idle: { start: 0, end: 2, frameRate: 5, repeat: -1 },
-                                  attack: { start: 3, end: 5, frameRate: 12, repeat: 0 },
-                                  hit: { start: 6, end: 7, frameRate: 10, repeat: 0 },
-                                  dead: { start: 8, end: 9, frameRate: 6, repeat: 0 }
-                              }
-                            : {
-                                  idle: { start: 0, end: Math.max(0, framesCount - 1), frameRate: 5, repeat: -1 }
-                              };
-                    sheets[targetKey] = {
-                        url: objUrl,
-                        frameWidth: fw,
-                        frameHeight: fh,
-                        animations: isRecord(prevSheet.animations) ? prevSheet.animations : defaultAnims
-                    };
+                    if (!isRecord(assets.images)) assets.images = {};
+                    (assets.images as Record<string, string>)[targetKey] = dataUrl;
+                    if (isRecord(assets.spritesheets)) {
+                        delete (assets.spritesheets as Record<string, unknown>)[targetKey];
+                    }
                 });
-                showToast(`Spritesheet terpasang untuk ${targetKey} (${framesCount} frame)`);
-            };
-            probeImg.src = objUrl;
-        } else {
-            commitMutation((draft) => {
-                if (!isRecord(draft.assets)) draft.assets = {};
-                const assets = draft.assets as Record<string, unknown>;
-                if (!isRecord(assets.images)) assets.images = {};
-                (assets.images as Record<string, string>)[targetKey] = objUrl;
-                if (isRecord(assets.spritesheets)) {
-                    delete (assets.spritesheets as Record<string, unknown>)[targetKey];
-                }
-            });
-            showToast(`Gambar statis terpasang untuk ${targetKey}`);
-        }
+                showToast(`Gambar statis terpasang untuk ${targetKey}`);
+            }
+        };
+        reader.readAsDataURL(file);
         localUploadInput.value = '';
     });
 

@@ -29,6 +29,7 @@ import type {
 } from '../types/config';
 
 export const MASTER_CONFIG_URL = './gameconfig/masterconfig.json';
+export const SAVED_CONFIG_STORAGE_KEY = 'brew_brawl_saved_config_v1';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);

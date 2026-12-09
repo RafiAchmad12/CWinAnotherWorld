@@ -211,6 +211,24 @@ html, body {
     color: #ffffff;
 }
 
+.demo-btn.save-btn {
+    background: var(--studio-success-bg);
+    border-color: var(--studio-success-border);
+    color: var(--studio-success-text);
+}
+
+.demo-btn.save-btn:hover {
+    background: #234729;
+    border-color: #89d185;
+    color: #ffffff;
+}
+
+.demo-btn.save-btn.has-changes {
+    background: #2e7d32;
+    border-color: #89d185;
+    color: #ffffff;
+}
+
 .demo-btn.prod-btn {
     background: var(--studio-surface-2);
     border-color: var(--studio-border-strong);

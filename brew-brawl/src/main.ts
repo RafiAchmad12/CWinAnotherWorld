@@ -3,7 +3,8 @@ import {
     isMasterConfig,
     MASTER_CONFIG_URL,
     resolveConfigBundle,
-    resolveQueryParams
+    resolveQueryParams,
+    SAVED_CONFIG_STORAGE_KEY
 } from './game/config/ConfigLoader';
 import { BrewBrawlGameController } from './game/main';
 import { emitGameOutput, subscribeGameOutput } from './game/systems/EventBus';
@@ -23,20 +24,35 @@ async function bootstrap(): Promise<void> {
     let activeConfigUrl = query.configUrl;
     let isLiveEditedOverride = false;
 
-    try {
-        initialBundle = await fetchConfigBundleFromUrl(
-            activeConfigUrl,
-            query.presetKey,
-            query.demoOverride
-        );
-    } catch (err) {
-        console.warn('[BrewBrawl] Config load failed, falling back to masterconfig.json:', err);
-        activeConfigUrl = MASTER_CONFIG_URL;
-        initialBundle = await fetchConfigBundleFromUrl(
-            MASTER_CONFIG_URL,
-            query.presetKey,
-            query.demoOverride
-        );
+    if (activeConfigUrl === MASTER_CONFIG_URL && typeof localStorage !== 'undefined') {
+        try {
+            const savedRawText = localStorage.getItem(SAVED_CONFIG_STORAGE_KEY);
+            if (savedRawText) {
+                const parsed = JSON.parse(savedRawText) as unknown;
+                initialBundle = resolveConfigBundle(parsed, query.presetKey, query.demoOverride);
+                isLiveEditedOverride = true;
+            }
+        } catch (err) {
+            console.warn('[BrewBrawl] Saved browser config invalid, ignoring:', err);
+        }
+    }
+
+    if (!initialBundle) {
+        try {
+            initialBundle = await fetchConfigBundleFromUrl(
+                activeConfigUrl,
+                query.presetKey,
+                query.demoOverride
+            );
+        } catch (err) {
+            console.warn('[BrewBrawl] Config load failed, falling back to masterconfig.json:', err);
+            activeConfigUrl = MASTER_CONFIG_URL;
+            initialBundle = await fetchConfigBundleFromUrl(
+                MASTER_CONFIG_URL,
+                query.presetKey,
+                query.demoOverride
+            );
+        }
     }
 
     GameStore.initBundle(initialBundle);

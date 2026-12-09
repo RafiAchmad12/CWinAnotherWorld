@@ -14,12 +14,16 @@ const LOADED_AUDIO_URLS_KEY = '__loadedAudioUrls';
 
 interface PreloadInitData {
     availableAssets?: AvailableAssetsResult;
+    returnScene?: string;
+    returnData?: object;
 }
 
 export class PreloadScene extends Scene {
     private loadedImageKeys = new Set<string>();
     private loadedSheetKeys = new Set<string>();
     private availableAssets?: AvailableAssetsResult;
+    private returnScene?: string;
+    private returnData?: object;
 
     constructor() {
         super('PreloadScene');
@@ -27,6 +31,8 @@ export class PreloadScene extends Scene {
 
     public init(data?: PreloadInitData): void {
         this.availableAssets = data?.availableAssets;
+        this.returnScene = data?.returnScene;
+        this.returnData = data?.returnData;
     }
 
     public preload(): void {
@@ -183,6 +189,6 @@ export class PreloadScene extends Scene {
             }
         });
 
-        this.scene.start('TitleScene');
+        this.scene.start(this.returnScene || 'TitleScene', this.returnData);
     }
 }

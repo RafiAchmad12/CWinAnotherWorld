@@ -1,22 +1,189 @@
-import { MASTER_CONFIG_URL } from '../config/ConfigLoader';
+import { isMasterConfig, MASTER_CONFIG_URL } from '../config/ConfigLoader';
 import { GameStore } from '../systems/GameStore';
 import type { BrewBrawlApi } from '../types/game';
+import { cloneJson, type NonItEditorController } from './editor/EditorForms';
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+    return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
 
 export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () => void {
     const bar = document.getElementById('demo-bar');
+    const configTitleEl = document.getElementById('demo-config-title');
+    const editorPane = document.getElementById('editor-pane');
+    const previewPane = document.getElementById('preview-pane');
+    const previewLabel = document.getElementById('preview-pane-label');
     const gameContainer = document.getElementById('game-container');
     const presetContainer = document.getElementById('demo-preset-buttons');
-    const btnJson = document.getElementById('btnOpenJson');
-    const btnProdToggle = document.getElementById('btnToggleProdView');
 
+    const btnResetTop = document.getElementById('btnResetConfig');
+    const btnDownload = document.getElementById('btnDownloadJson');
+    const btnProdToggle = document.getElementById('btnToggleProdView');
+    const btnBackToDev = document.getElementById('btnBackToDev');
+
+    // Preview rail + JSON inspector elements
+    const previewCanvas = document.getElementById('editor-preview-canvas') as HTMLCanvasElement | null;
+    const palettePreview = document.getElementById('editor-palette-preview');
+    const previewKeyEl = document.getElementById('editor-preview-key');
+    const uploadLabel = document.getElementById('editor-upload-label');
+    const uploadInput = document.getElementById('editor-upload-input') as HTMLInputElement | null;
+    const btnOpenJson = document.getElementById('btnOpenJson');
+
+    // JSON Inspector modal elements
     const backdrop = document.getElementById('json-modal-backdrop');
     const textarea = document.getElementById('json-textarea') as HTMLTextAreaElement | null;
     const errorBar = document.getElementById('json-error-bar');
     const btnClose = document.getElementById('btnCloseJsonModal');
-    const btnReset = document.getElementById('btnResetJsonModal');
-    const btnApply = document.getElementById('btnApplyJsonModal');
+    const btnResetModal = document.getElementById('btnResetJsonModal');
+    const btnCopyModal = document.getElementById('btnCopyJsonModal');
+    const btnScopeItem = document.getElementById('btnJsonScopeItem');
+    const btnScopeFull = document.getElementById('btnJsonScopeFull');
 
     let prodPreviewHidden = false;
+    let editorController: NonItEditorController | null = null;
+    let editorLoadPromise: Promise<void> | null = null;
+    let isCommittingFromForm = false;
+    let isApplyingFromJson = false;
+    let jsonScope: 'item' | 'full' = 'item';
+    let lastUploadObjectUrl: string | null = null;
+
+    const getRawRoot = (): Record<string, unknown> => {
+        const raw = GameStore.getRawConfig();
+        if (isRecord(raw)) {
+            return cloneJson(raw);
+        }
+        return cloneJson(GameStore.getConfig() as unknown as Record<string, unknown>);
+    };
+
+    const getEditableTarget = (rawRoot: Record<string, unknown>): Record<string, unknown> => {
+        if (isMasterConfig(rawRoot)) {
+            const activeKey = api.getSessionState().presetKey;
+            const presets = rawRoot.presets as Record<string, unknown>;
+            if (isRecord(presets[activeKey])) {
+                return presets[activeKey] as Record<string, unknown>;
+            }
+        }
+        return rawRoot;
+    };
+
+    const commitMutation = (mutator: (draft: Record<string, unknown>) => void) => {
+        const fullDraft = getRawRoot();
+        const target = getEditableTarget(fullDraft);
+        mutator(target);
+
+        isCommittingFromForm = true;
+        void api
+            .loadConfig(fullDraft, api.getSessionState().presetKey)
+            .catch((err) => {
+                console.error('[BrewBrawl] Live editor sync error:', err);
+            })
+            .finally(() => {
+                isCommittingFromForm = false;
+            });
+    };
+
+    const ensureEditorMounted = async () => {
+        if (editorController) return;
+        if (!editorLoadPromise) {
+            editorLoadPromise = import('./editor/EditorForms').then(({ NonItEditorController }) => {
+                const catTabs = document.getElementById('editor-cat-tabs');
+                const entityBar = document.getElementById('editor-entity-bar');
+                const entityKicker = document.getElementById('editor-entity-kicker');
+                const entityTitle = document.getElementById('editor-entity-title');
+                const btnDelete = document.getElementById('btnDeleteEntity') as HTMLButtonElement | null;
+                const formFields = document.getElementById('editor-form-fields');
+                if (!catTabs || !entityBar || !entityKicker || !entityTitle || !btnDelete || !formFields) {
+                    return;
+                }
+
+                editorController = new NonItEditorController(
+                    {
+                        catTabs,
+                        entityBar,
+                        entityKicker,
+                        entityTitle,
+                        btnDelete,
+                        formFields
+                    },
+                    () => getEditableTarget(getRawRoot()),
+                    () => GameStore.getConfig(),
+                    commitMutation
+                );
+                editorController.render(false);
+                syncPreviewBox();
+            });
+        }
+        await editorLoadPromise;
+    };
+
+    const syncPreviewBox = () => {
+        if (!editorController) return;
+        const info = editorController.getPreviewInfo();
+        const cfg = GameStore.getConfig();
+
+        if (previewKeyEl) {
+            previewKeyEl.textContent = info.label;
+        }
+        if (uploadLabel) {
+            uploadLabel.style.display = info.allowUpload ? 'block' : 'none';
+        }
+
+        if (info.mode === 'palette') {
+            if (previewCanvas) previewCanvas.style.display = 'none';
+            if (palettePreview) {
+                palettePreview.style.display = 'grid';
+                palettePreview.innerHTML = '';
+                const p = cfg.theme.palette;
+                const swatches = [
+                    p.primary,
+                    p.secondary,
+                    p.accent,
+                    p.bgStageTop,
+                    p.bgStageBottom,
+                    p.panelBg,
+                    p.cardAttack,
+                    p.cardDefend,
+                    p.cardUtility
+                ];
+                for (const hex of swatches) {
+                    const box = document.createElement('div');
+                    box.className = 'palette-swatch-mini';
+                    box.style.backgroundColor = hex;
+                    box.title = hex;
+                    palettePreview.appendChild(box);
+                }
+            }
+            return;
+        }
+
+        if (palettePreview) palettePreview.style.display = 'none';
+        if (previewCanvas) {
+            previewCanvas.style.display = 'block';
+            const ctx = previewCanvas.getContext('2d');
+            if (!ctx) return;
+            ctx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+            ctx.imageSmoothingEnabled = false;
+
+            const src = info.textureKey ? api.getTexturePreviewSource?.(info.textureKey) : null;
+            if (src) {
+                const sw = src instanceof HTMLImageElement ? src.naturalWidth || src.width : src.width;
+                const sh = src instanceof HTMLImageElement ? src.naturalHeight || src.height : src.height;
+                if (sw > 0 && sh > 0) {
+                    const scale = Math.min(previewCanvas.width / sw, previewCanvas.height / sh);
+                    const dw = Math.round(sw * scale);
+                    const dh = Math.round(sh * scale);
+                    const dx = Math.floor((previewCanvas.width - dw) / 2);
+                    const dy = Math.floor((previewCanvas.height - dh) / 2);
+                    ctx.drawImage(src, dx, dy, dw, dh);
+                }
+            } else {
+                ctx.fillStyle = 'rgba(255,255,255,0.28)';
+                ctx.font = 'bold 12px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('Loading...', previewCanvas.width / 2, previewCanvas.height / 2);
+            }
+        }
+    };
 
     const renderPresetButtons = () => {
         if (!presetContainer) return;
@@ -43,12 +210,18 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
 
     const syncLayout = () => {
         const cfg = GameStore.getConfig();
-        const showBar = cfg.meta.showDemoBar && !prodPreviewHidden;
+        const isDevMode = cfg.meta.showDemoBar && !prodPreviewHidden;
         const aspect = cfg.render.logicalWidth / cfg.render.logicalHeight;
 
-        const barHeight = showBar && bar ? Math.max(bar.getBoundingClientRect().height, 38) : 0;
-        const availW = window.innerWidth;
-        const availH = Math.max(160, window.innerHeight - barHeight);
+        let availW = window.innerWidth;
+        let availH = window.innerHeight;
+
+        if (isDevMode && previewPane) {
+            const rect = previewPane.getBoundingClientRect();
+            const labelH = previewLabel ? previewLabel.getBoundingClientRect().height + 10 : 0;
+            availW = Math.max(200, Math.floor(rect.width - 28));
+            availH = Math.max(200, Math.floor(rect.height - labelH - 24));
+        }
 
         let boxW = Math.floor(availH * aspect);
         let boxH = availH;
@@ -61,23 +234,43 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
             gameContainer.style.width = `${boxW}px`;
             gameContainer.style.height = `${boxH}px`;
         }
-        if (bar && showBar) {
-            bar.style.width = `${boxW}px`;
-        }
         onLayoutResize?.();
         window.requestAnimationFrame(() => onLayoutResize?.());
     };
 
     const syncUi = () => {
         const cfg = GameStore.getConfig();
-        const showBar = cfg.meta.showDemoBar && !prodPreviewHidden;
+        const isDevMode = cfg.meta.showDemoBar && !prodPreviewHidden;
 
-        if (bar) {
-            bar.style.display = showBar ? 'flex' : 'none';
+        if (bar) bar.style.display = isDevMode ? 'flex' : 'none';
+        if (editorPane) editorPane.style.display = isDevMode ? 'flex' : 'none';
+        if (previewLabel) previewLabel.style.display = isDevMode ? 'block' : 'none';
+        if (btnBackToDev) {
+            btnBackToDev.style.display = cfg.meta.showDemoBar && prodPreviewHidden ? 'inline-block' : 'none';
         }
-        document.body.classList.toggle('prod-mode', !showBar);
+        if (configTitleEl) {
+            configTitleEl.textContent = `${cfg.meta.brandName} • ${cfg.meta.gameTitle}`;
+        }
+
+        document.body.classList.toggle('prod-mode', !isDevMode);
         renderPresetButtons();
+
+        if (isDevMode) {
+            void ensureEditorMounted().then(() => {
+                if (!isCommittingFromForm) {
+                    editorController?.render(true);
+                } else {
+                    editorController?.updateTitleAndPillsOnly();
+                }
+                syncPreviewBox();
+                if (backdrop?.classList.contains('open') && !isApplyingFromJson) {
+                    populateJsonTextarea();
+                }
+            });
+        }
+
         syncLayout();
+        window.requestAnimationFrame(syncLayout);
     };
 
     const showError = (msg: string | null) => {
@@ -91,11 +284,25 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         }
     };
 
-    const openModal = () => {
-        if (!backdrop || !textarea) return;
-        const raw = GameStore.getRawConfig() ?? GameStore.getConfig();
-        textarea.value = JSON.stringify(raw, null, 2);
+    const populateJsonTextarea = () => {
+        if (!textarea) return;
+        btnScopeItem?.classList.toggle('active', jsonScope === 'item');
+        btnScopeFull?.classList.toggle('active', jsonScope === 'full');
+
+        const fullRaw = getRawRoot();
+        if (jsonScope === 'item' && editorController) {
+            const target = getEditableTarget(fullRaw);
+            const scope = editorController.getJsonScope();
+            textarea.value = JSON.stringify(scope.extract(target), null, 2);
+        } else {
+            textarea.value = JSON.stringify(fullRaw, null, 2);
+        }
         showError(null);
+    };
+
+    const openModal = () => {
+        if (!backdrop) return;
+        populateJsonTextarea();
         backdrop.classList.add('open');
     };
 
@@ -104,39 +311,136 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         backdrop.classList.remove('open');
     };
 
-    btnJson?.addEventListener('click', openModal);
+    const resetToMasterFile = async () => {
+        try {
+            const res = await fetch(`${MASTER_CONFIG_URL}?_t=${Date.now()}`, {
+                cache: 'no-store'
+            });
+            const json = (await res.json()) as unknown;
+            await api.loadConfig(json, api.getSessionState().presetKey);
+            if (backdrop?.classList.contains('open')) {
+                populateJsonTextarea();
+            }
+            showError(null);
+        } catch (err) {
+            showError(err instanceof Error ? err.message : String(err));
+        }
+    };
+
+    btnOpenJson?.addEventListener('click', openModal);
     btnClose?.addEventListener('click', closeModal);
+    backdrop?.addEventListener('click', (ev) => {
+        if (ev.target === backdrop) closeModal();
+    });
+
+    btnScopeItem?.addEventListener('click', () => {
+        jsonScope = 'item';
+        populateJsonTextarea();
+    });
+    btnScopeFull?.addEventListener('click', () => {
+        jsonScope = 'full';
+        populateJsonTextarea();
+    });
+
+    textarea?.addEventListener('input', () => {
+        if (!textarea) return;
+        try {
+            const parsedSlice = JSON.parse(textarea.value) as unknown;
+            let nextRoot: unknown = parsedSlice;
+            if (jsonScope === 'item' && editorController) {
+                const fullDraft = getRawRoot();
+                const target = getEditableTarget(fullDraft);
+                const merged = editorController.getJsonScope().merge(target, parsedSlice);
+                if (isMasterConfig(fullDraft)) {
+                    const presets = fullDraft.presets as Record<string, unknown>;
+                    presets[api.getSessionState().presetKey] = merged;
+                    nextRoot = fullDraft;
+                } else {
+                    nextRoot = merged;
+                }
+            }
+            showError(null);
+            isApplyingFromJson = true;
+            void api
+                .loadConfig(nextRoot, api.getSessionState().presetKey)
+                .catch((err) => {
+                    showError(`Config Error: ${err instanceof Error ? err.message : String(err)}`);
+                })
+                .finally(() => {
+                    isApplyingFromJson = false;
+                });
+        } catch (err) {
+            showError(`Menunggu JSON valid: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    });
+
+    btnCopyModal?.addEventListener('click', () => {
+        if (!textarea) return;
+        void navigator.clipboard?.writeText(textarea.value);
+    });
+
+    btnResetModal?.addEventListener('click', () => {
+        void resetToMasterFile();
+    });
+    btnResetTop?.addEventListener('click', () => {
+        void resetToMasterFile();
+    });
+
+    btnDownload?.addEventListener('click', () => {
+        const raw = getRawRoot();
+        const blob = new Blob([JSON.stringify(raw, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'masterconfig.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    });
+
+    uploadInput?.addEventListener('change', () => {
+        const file = uploadInput.files?.[0];
+        if (!file || !editorController) return;
+        const info = editorController.getPreviewInfo();
+        if (!info.textureKey) return;
+
+        if (lastUploadObjectUrl) {
+            URL.revokeObjectURL(lastUploadObjectUrl);
+        }
+        const objUrl = URL.createObjectURL(file);
+        lastUploadObjectUrl = objUrl;
+        const targetKey = info.textureKey;
+
+        commitMutation((draft) => {
+            if (!isRecord(draft.assets)) draft.assets = {};
+            const assets = draft.assets as Record<string, unknown>;
+            if (!isRecord(assets.images)) assets.images = {};
+            (assets.images as Record<string, string>)[targetKey] = objUrl;
+        });
+        editorController.render(true);
+        uploadInput.value = '';
+    });
 
     btnProdToggle?.addEventListener('click', () => {
         prodPreviewHidden = true;
         syncUi();
     });
 
-    btnReset?.addEventListener('click', async () => {
-        if (!textarea) return;
-        try {
-            const res = await fetch(`${MASTER_CONFIG_URL}?_t=${Date.now()}`, {
-                cache: 'no-store'
-            });
-            const json = await res.json();
-            textarea.value = JSON.stringify(json, null, 2);
-            showError(null);
-        } catch (err) {
-            showError(err instanceof Error ? err.message : String(err));
+    btnBackToDev?.addEventListener('click', () => {
+        prodPreviewHidden = false;
+        syncUi();
+    });
+
+    api.onOutput((ev) => {
+        if (ev.type === 'game:ready' || ev.type === 'config:swapped') {
+            syncPreviewBox();
         }
     });
 
-    btnApply?.addEventListener('click', async () => {
-        if (!textarea) return;
-        try {
-            const parsed = JSON.parse(textarea.value) as unknown;
-            await api.loadConfig(parsed, api.getSessionState().presetKey);
-            showError(null);
-            closeModal();
-            syncUi();
-        } catch (err) {
-            showError(`Config Error: ${err instanceof Error ? err.message : String(err)}`);
-        }
+    // Click preview rail or switch tabs -> ensure preview stays fresh on tab clicks
+    editorPane?.addEventListener('click', () => {
+        window.requestAnimationFrame(syncPreviewBox);
     });
 
     window.addEventListener('resize', syncLayout);

@@ -8,6 +8,7 @@ export interface AvailableAssetsResult {
 
 async function isRealAssetAvailable(url: string): Promise<boolean> {
     if (!url || typeof fetch === 'undefined') return false;
+    if (url.startsWith('blob:') || url.startsWith('data:')) return true;
 
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 4000);

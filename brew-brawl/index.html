@@ -9,28 +9,85 @@
 </head>
 <body>
     <div id="app">
-        <div id="demo-bar" class="demo-bar" style="display: none;">
-            <span class="demo-label">MASTER CONFIG:</span>
+        <header id="demo-bar" class="demo-bar" style="display: none;">
+            <div class="demo-brand-group">
+                <span class="demo-badge">DEV STUDIO</span>
+                <span id="demo-config-title" class="demo-label">MASTER CONFIG</span>
+                <span class="demo-sync-pill"><span class="sync-dot"></span>Auto Live Sync</span>
+            </div>
             <div class="demo-actions">
                 <div id="demo-preset-buttons" class="demo-actions"></div>
-                <button id="btnOpenJson" class="demo-btn json-btn" type="button">{} JSON</button>
-                <button id="btnToggleProdView" class="demo-btn prod-btn" type="button" title="Hide demo bar for production preview">Prod</button>
+                <button id="btnResetConfig" class="demo-btn" type="button" title="Muat ulang masterconfig.json asli">Reset</button>
+                <button id="btnDownloadJson" class="demo-btn download-btn" type="button" title="Unduh masterconfig.json hasil edit">Unduh Config</button>
+                <button id="btnToggleProdView" class="demo-btn prod-btn" type="button" title="Pratinjau tampilan mobile WebView produksi">Mode Produksi (Mobile)</button>
             </div>
-        </div>
-        <div id="game-container"></div>
+        </header>
+
+        <main id="workbench" class="workbench">
+            <section id="editor-pane" class="editor-pane" style="display: none;" aria-label="Editor Konfigurasi Non-IT">
+                <nav id="editor-cat-tabs" class="editor-cat-tabs" aria-label="Kategori Konfigurasi"></nav>
+                <div id="editor-entity-bar" class="editor-entity-bar"></div>
+                <div id="editor-card-workspace" class="editor-card-workspace">
+                    <aside class="editor-preview-rail">
+                        <div class="preview-frame-label" id="editor-preview-label">PRATINJAU VISUAL</div>
+                        <div id="editor-preview-box" class="editor-preview-box">
+                            <canvas id="editor-preview-canvas" width="128" height="128"></canvas>
+                            <div id="editor-palette-preview" class="editor-palette-preview" style="display: none;"></div>
+                        </div>
+                        <div id="editor-preview-key" class="editor-preview-key">-</div>
+                        <label id="editor-upload-label" class="editor-upload-btn" style="display: none;">
+                            Uji Gambar Lokal
+                            <input id="editor-upload-input" type="file" accept="image/*" hidden />
+                        </label>
+                        <button id="btnOpenJson" class="demo-btn json-inspector-btn" type="button">
+                            JSON INSPECTOR
+                        </button>
+                    </aside>
+
+                    <div class="editor-entity-body">
+                        <div class="editor-entity-header">
+                            <div>
+                                <div id="editor-entity-kicker" class="editor-entity-kicker">KONFIGURASI</div>
+                                <h2 id="editor-entity-title" class="editor-entity-title">-</h2>
+                            </div>
+                            <button id="btnDeleteEntity" class="editor-delete-btn" type="button" style="display: none;">Hapus Item</button>
+                        </div>
+                        <div id="editor-form-fields" class="editor-form-fields"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="preview-pane" class="preview-pane">
+                <div id="preview-pane-label" class="preview-pane-label" style="display: none;">LIVE GAME PREVIEW</div>
+                <div id="game-container"></div>
+            </section>
+        </main>
+
+        <button id="btnBackToDev" class="back-to-dev-btn" type="button" style="display: none;">
+            &lt; Kembali ke Editor
+        </button>
     </div>
 
     <div id="json-modal-backdrop" class="json-modal-backdrop">
         <div class="json-modal">
             <div class="json-modal-header">
-                <h3>LIVE masterconfig.json EDITOR</h3>
-                <button id="btnCloseJsonModal" class="demo-btn" type="button">X</button>
+                <div class="json-modal-title-wrap">
+                    <h3>JSON INSPECTOR</h3>
+                    <div class="json-scope-toggle">
+                        <button id="btnJsonScopeItem" class="demo-btn active" type="button">Item Aktif</button>
+                        <button id="btnJsonScopeFull" class="demo-btn" type="button">Full masterconfig.json</button>
+                    </div>
+                </div>
+                <button id="btnCloseJsonModal" class="demo-btn" type="button">Tutup (X)</button>
             </div>
             <textarea id="json-textarea" class="json-textarea" spellcheck="false"></textarea>
             <div id="json-error-bar" class="json-error-bar"></div>
             <div class="json-modal-footer">
-                <button id="btnResetJsonModal" class="demo-btn" type="button">Reset Master</button>
-                <button id="btnApplyJsonModal" class="demo-btn active" type="button">Apply Config</button>
+                <span class="json-live-hint">Perubahan JSON valid otomatis sinkron ke game</span>
+                <div class="json-footer-actions">
+                    <button id="btnCopyJsonModal" class="demo-btn" type="button">Copy</button>
+                    <button id="btnResetJsonModal" class="demo-btn" type="button">Reset Master</button>
+                </div>
             </div>
         </div>
     </div>

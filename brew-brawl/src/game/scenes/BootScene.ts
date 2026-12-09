@@ -27,9 +27,22 @@ async function tryLoadCustomFont(fontFamily: string, fontUrl: string): Promise<v
     }
 }
 
+export interface BootSceneInitData {
+    returnScene?: string;
+    returnData?: object;
+}
+
 export class BootScene extends Scene {
+    private returnScene?: string;
+    private returnData?: object;
+
     constructor() {
         super('BootScene');
+    }
+
+    public init(data?: BootSceneInitData): void {
+        this.returnScene = data?.returnScene;
+        this.returnData = data?.returnData;
     }
 
     public create(): void {
@@ -44,7 +57,11 @@ export class BootScene extends Scene {
             tryLoadCustomFont(config.theme.typography.fontFamily, config.theme.typography.fontUrl),
             probeAvailableAssets(config)
         ]).then(([, availableAssets]) => {
-            this.scene.start('PreloadScene', { availableAssets });
+            this.scene.start('PreloadScene', {
+                availableAssets,
+                returnScene: this.returnScene,
+                returnData: this.returnData
+            });
         });
     }
 }

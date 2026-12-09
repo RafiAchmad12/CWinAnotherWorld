@@ -111,5 +111,6 @@ export interface BrewBrawlApi {
     getSessionState(): SessionState;
     switchPreset(presetKey: string): Promise<void>;
     loadConfig(rawConfig: unknown, label?: string): Promise<void>;
+    getTexturePreviewSource?(key: string): HTMLImageElement | HTMLCanvasElement | null;
     onOutput(listener: GameOutputListener): () => void;
 }

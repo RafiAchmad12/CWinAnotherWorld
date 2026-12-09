@@ -17,6 +17,7 @@ import type { CardInstance } from '../types/game';
 
 interface BattleSceneInitData {
     taskId?: string;
+    preservedEngine?: BattleEngine;
 }
 
 export class BattleScene extends Scene {
@@ -79,10 +80,25 @@ export class BattleScene extends Scene {
         super('BattleScene');
     }
 
+    public getBattleEngine(): BattleEngine {
+        return this.engine;
+    }
+
+    public isBusyAnimating(): boolean {
+        return this.isAnimating;
+    }
+
     public create(data?: BattleSceneInitData): void {
         const config = GameStore.getConfig();
-        const task = this.resolveTask(data?.taskId);
-        this.engine = new BattleEngine(config, task);
+        const isLiveSyncRestore = Boolean(data?.preservedEngine);
+        if (data?.preservedEngine) {
+            this.engine = data.preservedEngine;
+            this.engine.syncConfig(config);
+        } else {
+            const task = this.resolveTask(data?.taskId);
+            this.engine = new BattleEngine(config, task);
+        }
+        const task = this.engine.getState().task;
         this.isAnimating = false;
 
         const w = config.render.logicalWidth;
@@ -102,15 +118,17 @@ export class BattleScene extends Scene {
         const bgmKey = task.stageOverride?.bgmKey ?? 'bgm_battle';
         AudioManager.startBgm(this, bgmKey, config);
 
-        emitGameOutput({
-            type: 'shift:started',
-            payload: {
-                configId: config.meta.configId,
-                taskId: task.id,
-                menuName: task.menuName,
-                waveCount: task.waves.length
-            }
-        });
+        if (!isLiveSyncRestore) {
+            emitGameOutput({
+                type: 'shift:started',
+                payload: {
+                    configId: config.meta.configId,
+                    taskId: task.id,
+                    menuName: task.menuName,
+                    waveCount: task.waves.length
+                }
+            });
+        }
 
         this.buildTopHud(w, hudH);
         this.buildStage(w, task);
@@ -120,7 +138,9 @@ export class BattleScene extends Scene {
         this.fxLayer = this.add.container(0, 0).setDepth(30);
 
         this.refreshAllUI();
-        this.showTurnBanner(config.ui.copy.turnBannerPlayer, config.theme.palette.accent);
+        if (!isLiveSyncRestore) {
+            this.showTurnBanner(config.ui.copy.turnBannerPlayer, config.theme.palette.accent);
+        }
     }
 
     private resolveTask(taskId?: string): TaskDef {

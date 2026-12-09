@@ -25,7 +25,7 @@ function nextCardUid(cardId: string): string {
 }
 
 export class BattleEngine {
-    private readonly config: GameConfig;
+    private config: GameConfig;
     private readonly cardMap = new Map<string, CardDef>();
     private readonly enemyMap = new Map<string, EnemyDef>();
     private state: BattleState;
@@ -71,6 +71,103 @@ export class BattleEngine {
 
     public getAllWaveEnemyNames(): string[] {
         return this.state.task.waves.map((w) => this.resolveEnemyDef(w.enemyId).name);
+    }
+
+    /**
+     * Synchronizes live-edited GameConfig values into an ongoing battle without losing turn/progress.
+     */
+    public syncConfig(newConfig: GameConfig): void {
+        this.config = newConfig;
+        this.cardMap.clear();
+        for (const c of newConfig.cards) {
+            this.cardMap.set(c.id, c);
+        }
+        this.enemyMap.clear();
+        for (const e of newConfig.enemies) {
+            this.enemyMap.set(e.id, e);
+        }
+
+        const task = newConfig.tasks.find((t) => t.id === this.state.task.id) ?? newConfig.tasks[0];
+        this.state.task = task;
+
+        const prevHeroMaxHp = this.state.heroMaxHp;
+        const nextHeroMaxHp = Math.max(1, newConfig.hero.maxHp + task.modifiers.heroMaxHpDelta);
+        this.state.heroMaxHp = nextHeroMaxHp;
+        this.state.heroHp =
+            this.state.heroHp >= prevHeroMaxHp
+                ? nextHeroMaxHp
+                : Math.max(1, Math.min(nextHeroMaxHp, this.state.heroHp));
+
+        const prevMaxEnergy = this.state.maxEnergy;
+        const nextMaxEnergy = Math.max(1, newConfig.rules.maxEnergyPerTurn + task.modifiers.energyPerTurnDelta);
+        this.state.maxEnergy = nextMaxEnergy;
+        this.state.energy = Math.max(
+            0,
+            Math.min(nextMaxEnergy, this.state.energy + (nextMaxEnergy - prevMaxEnergy))
+        );
+
+        const refreshPile = (pile: CardInstance[]): CardInstance[] =>
+            pile
+                .map((inst) => {
+                    const updated = this.cardMap.get(inst.def.id);
+                    return updated ? { ...inst, def: updated } : null;
+                })
+                .filter((inst): inst is CardInstance => inst !== null);
+
+        this.state.hand = refreshPile(this.state.hand);
+        this.state.drawPile = refreshPile(this.state.drawPile);
+        this.state.discardPile = refreshPile(this.state.discardPile);
+
+        // Inject newly added deck cards so adding a skill/card live is testable right away
+        const currentCounts = new Map<string, number>();
+        for (const inst of [...this.state.hand, ...this.state.drawPile, ...this.state.discardPile]) {
+            currentCounts.set(inst.def.id, (currentCounts.get(inst.def.id) ?? 0) + 1);
+        }
+        const desiredCounts = new Map<string, number>();
+        for (const cardId of newConfig.hero.startingDeck) {
+            desiredCounts.set(cardId, (desiredCounts.get(cardId) ?? 0) + 1);
+        }
+        for (const [cardId, desiredCount] of desiredCounts.entries()) {
+            const existing = currentCounts.get(cardId) ?? 0;
+            const def = this.cardMap.get(cardId);
+            if (!def || desiredCount <= existing) continue;
+            const isBrandNewCardId = existing === 0;
+            for (let i = 0; i < desiredCount - existing; i++) {
+                const inst: CardInstance = { uid: nextCardUid(def.id), def };
+                if (this.state.hand.length < newConfig.rules.maxHandSize) {
+                    this.state.hand.push(inst);
+                } else if (isBrandNewCardId && i === 0 && this.state.hand.length > 0) {
+                    const swapped = this.state.hand.pop();
+                    if (swapped) this.state.drawPile.push(swapped);
+                    this.state.hand.push(inst);
+                } else {
+                    this.state.drawPile.push(inst);
+                }
+            }
+        }
+
+        const waveIdx = Math.min(this.state.wave.waveIndex, Math.max(0, task.waves.length - 1));
+        const waveConfig = task.waves[waveIdx] ?? task.waves[0];
+        const enemyDef = this.resolveEnemyDef(waveConfig.enemyId);
+        const prevEnemyMaxHp = this.state.wave.enemyMaxHp;
+        const nextEnemyMaxHp = Math.max(1, Math.round(enemyDef.maxHp * waveConfig.hpMultiplier));
+        const nextEnemyHp =
+            this.state.wave.enemyHp >= prevEnemyMaxHp
+                ? nextEnemyMaxHp
+                : Math.max(1, Math.min(nextEnemyMaxHp, this.state.wave.enemyHp));
+        const intentIdx = this.state.wave.intentIndex % Math.max(1, enemyDef.intentLoop.length);
+
+        this.state.wave = {
+            ...this.state.wave,
+            waveIndex: waveIdx,
+            totalWaves: task.waves.length,
+            waveConfig,
+            enemyDef,
+            enemyMaxHp: nextEnemyMaxHp,
+            enemyHp: nextEnemyHp,
+            intentIndex: intentIdx,
+            currentIntent: this.buildScaledIntent(enemyDef, intentIdx, waveConfig)
+        };
     }
 
     private resolveEnemyDef(enemyId: string): EnemyDef {

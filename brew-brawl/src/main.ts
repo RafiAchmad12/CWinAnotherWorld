@@ -76,9 +76,10 @@ async function bootstrap(): Promise<void> {
         },
         async loadConfig(rawConfig: unknown, label = 'custom') {
             isLiveEditedOverride = true;
+            const prevConfig = GameStore.getConfig();
             const bundle = resolveConfigBundle(rawConfig, label, query.demoOverride);
-            GameStore.applyBundle(bundle, true);
-            controller?.restartWithActiveConfig();
+            GameStore.applyBundle(bundle, false);
+            controller?.applyLiveConfigUpdate(prevConfig, bundle.activeConfig);
             syncDemoBar();
             emitGameOutput({
                 type: 'config:swapped',
@@ -88,6 +89,9 @@ async function bootstrap(): Promise<void> {
                     taskCount: bundle.activeConfig.tasks.length
                 }
             });
+        },
+        getTexturePreviewSource(key: string) {
+            return controller?.getTexturePreviewSource(key) ?? null;
         },
         onOutput(listener) {
             return subscribeGameOutput(listener);
@@ -99,7 +103,9 @@ async function bootstrap(): Promise<void> {
         controller?.getPhaserGame().scale.refresh();
     });
     controller = new BrewBrawlGameController('game-container');
-    controller.getPhaserGame().events.once('ready', syncDemoBar);
+    controller.getPhaserGame().events.once('ready', () => {
+        syncDemoBar();
+    });
 }
 
 document.addEventListener('DOMContentLoaded', () => {

@@ -253,6 +253,25 @@ function drawParticleTexture(scene: Scene): void {
 }
 
 /**
+ * Rebuilds procedural fallback textures immediately inside any active scene when palette
+ * colors or new custom keys are edited live, preserving any real external loaded textures.
+ */
+export function rebuildProceduralFallbacksInPlace(scene: Scene, config: GameConfig): void {
+    const generatedList = (scene.registry.get(GENERATED_REGISTRY_KEY) as string[] | undefined) ?? [];
+    const generatedSet = new Set(generatedList);
+    const loadedExternalKeys = new Set<string>();
+
+    for (const existingKey of scene.textures.getTextureKeys()) {
+        if (!generatedSet.has(existingKey) && existingKey !== '__DEFAULT' && existingKey !== '__MISSING') {
+            loadedExternalKeys.add(existingKey);
+        }
+    }
+
+    clearGeneratedFallbackTextures(scene);
+    ensureProceduralFallbacks(scene, config, loadedExternalKeys);
+}
+
+/**
  * Generates crisp procedural pixel-art fallbacks for every missing image, icon,
  * background, and 9-slice UI component defined in the active GameConfig.
  */

@@ -346,18 +346,8 @@ export function ensureProceduralFallbacks(scene: Scene, config: GameConfig, load
         ...config.enemies.map((e) => e.spriteKey),
         ...config.tasks.map((t) => t.menuIconKey),
         ...config.cards.map((c) => c.iconKey),
-        'intent_attack',
-        'intent_heavy',
-        'intent_block',
-        'icon_energy',
-        'icon_shield',
-        'icon_buff',
-        'icon_sound_on',
-        'icon_sound_off',
-        'icon_back',
-        'icon_star_filled',
-        'icon_star_empty',
-        'icon_check'
+        ...Object.values(config.ui.icons),
+        ...config.enemies.flatMap((e) => e.intentLoop.map((i) => i.iconKey))
     ]);
 
     const skipBgAndUi = new Set<string>([

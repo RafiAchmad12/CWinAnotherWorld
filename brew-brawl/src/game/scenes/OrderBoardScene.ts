@@ -126,7 +126,8 @@ export class OrderBoardScene extends Scene {
 
         const soundLabel = () =>
             GameStore.isSoundEnabled() ? config.ui.copy.soundOnLabel : config.ui.copy.soundOffLabel;
-        const soundIconKey = () => (GameStore.isSoundEnabled() ? 'icon_sound_on' : 'icon_sound_off');
+        const soundIconKey = () =>
+            GameStore.isSoundEnabled() ? config.ui.icons.soundOn : config.ui.icons.soundOff;
 
         const soundBtn = createNineSliceButton({
             scene: this,
@@ -257,9 +258,9 @@ export class OrderBoardScene extends Scene {
         const panelBg = createPanel(this, 0, 0, ticketWidth, height, config.ui.components.panel);
 
         if (isDone) {
-            panelBg.setTint(0xe8f5e9);
+            panelBg.setTint(hexToNumber(p.ticketDoneTint));
         } else if (!isUnlocked) {
-            panelBg.setTint(0xd0cbc6);
+            panelBg.setTint(hexToNumber(p.ticketLockedTint));
             container.setAlpha(0.75);
         }
         container.add(panelBg);
@@ -308,7 +309,8 @@ export class OrderBoardScene extends Scene {
         if (config.ui.layout.orderBoard.showDifficultyStars) {
             const maxStars = Math.max(3, task.difficulty);
             for (let s = 0; s < maxStars; s++) {
-                const starKey = s < task.difficulty ? 'icon_star_filled' : 'icon_star_empty';
+                const starKey =
+                    s < task.difficulty ? config.ui.icons.starFilled : config.ui.icons.starEmpty;
                 const starImg = this.add.image(metaX + 12 + s * 24, 34, starKey).setDisplaySize(20, 20);
                 container.add(starImg);
             }
@@ -365,7 +367,7 @@ export class OrderBoardScene extends Scene {
         container.add([ctaBtn, ctaText]);
 
         if (isDone) {
-            const checkImg = this.add.image(284, 0, 'icon_check').setDisplaySize(22, 22);
+            const checkImg = this.add.image(284, 0, config.ui.icons.check).setDisplaySize(22, 22);
             container.add(checkImg);
         }
 

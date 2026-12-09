@@ -1,6 +1,7 @@
 import { Scene } from 'phaser';
 import { hexToNumber } from '../config/ConfigLoader';
 import {
+    createEntityDisplay,
     createNineSliceButton,
     createPanel,
     createPixelSceneBackdrop,
@@ -52,13 +53,7 @@ export class TitleScene extends Scene {
         const badgePanel = createPanel(this, w / 2, 210, 640, 260, config.ui.components.panel);
         badgePanel.setDepth(2);
 
-        const tagBg = this.add
-            .rectangle(w / 2, 118, 280, 38, hexToNumber(p.accent))
-            .setStrokeStyle(4, hexToNumber(p.ink))
-            .setDepth(3);
-        void tagBg;
-
-        this.add
+        const tagText = this.add
             .text(w / 2, 118, config.meta.brandTag.toUpperCase(), {
                 fontFamily: font,
                 fontSize: '15px',
@@ -67,6 +62,10 @@ export class TitleScene extends Scene {
             })
             .setOrigin(0.5)
             .setDepth(4);
+        this.add
+            .rectangle(w / 2, 118, Math.max(240, Math.min(560, tagText.width + 48)), 38, hexToNumber(p.accent))
+            .setStrokeStyle(4, hexToNumber(p.ink))
+            .setDepth(3);
 
         this.add
             .text(w / 2, 182, config.meta.gameTitle, {
@@ -126,10 +125,7 @@ export class TitleScene extends Scene {
             });
         }
 
-        const heroSprite = this.add
-            .image(w / 2, portalY - 4, config.hero.spriteKey)
-            .setDisplaySize(164, 164)
-            .setDepth(5);
+        const heroSprite = createEntityDisplay(this, w / 2, portalY - 4, config.hero.spriteKey, 164, 164).setDepth(5);
 
         this.tweens.add({
             targets: heroSprite,

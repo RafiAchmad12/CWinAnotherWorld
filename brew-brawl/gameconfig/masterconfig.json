@@ -47,7 +47,9 @@
       "energyOrb": "#F2B705",
       "success": "#4EA862",
       "danger": "#D94343",
-      "receiptBg": "#FFFDF7"
+      "receiptBg": "#FFFDF7",
+      "ticketDoneTint": "#E8F5E9",
+      "ticketLockedTint": "#D0CBC6"
     },
     "typography": {
       "fontFamily": "Silkscreen",
@@ -129,6 +131,8 @@
         "textureKey": "ui_btn_primary",
         "nineSlice": { "left": 16, "right": 16, "top": 16, "bottom": 16 },
         "textColor": "#FFF8EC",
+        "strokeColor": "#1E1410",
+        "strokeThickness": 4,
         "fontSize": 22,
         "states": {
           "idleTint": "#FFFFFF",
@@ -142,6 +146,8 @@
         "textureKey": "ui_btn_secondary",
         "nineSlice": { "left": 16, "right": 16, "top": 16, "bottom": 16 },
         "textColor": "#2B1B17",
+        "strokeColor": "#1E1410",
+        "strokeThickness": 0,
         "fontSize": 18,
         "states": {
           "idleTint": "#FFFFFF",
@@ -155,6 +161,8 @@
         "textureKey": "ui_btn_endturn",
         "nineSlice": { "left": 14, "right": 14, "top": 14, "bottom": 14 },
         "textColor": "#FFF8EC",
+        "strokeColor": "#1E1410",
+        "strokeThickness": 4,
         "readyBgTint": "#4EA862",
         "fontSize": 16,
         "states": {
@@ -168,6 +176,8 @@
         "textureKey": "ui_btn_hud",
         "nineSlice": { "left": 10, "right": 10, "top": 10, "bottom": 10 },
         "textColor": "#2B1B17",
+        "strokeColor": "#1E1410",
+        "strokeThickness": 0,
         "fontSize": 18,
         "states": {
           "idleTint": "#FFFFFF",
@@ -194,6 +204,20 @@
         "textureKey": "ui_receipt_paper",
         "nineSlice": { "left": 18, "right": 18, "top": 18, "bottom": 18 }
       }
+    },
+    "icons": {
+      "energy": "icon_energy",
+      "shield": "icon_shield",
+      "buff": "icon_buff",
+      "soundOn": "icon_sound_on",
+      "soundOff": "icon_sound_off",
+      "back": "icon_back",
+      "starFilled": "icon_star_filled",
+      "starEmpty": "icon_star_empty",
+      "check": "icon_check",
+      "intentAttack": "intent_attack",
+      "intentHeavy": "intent_heavy",
+      "intentBlock": "intent_block"
     },
     "layout": {
       "title": {
@@ -258,6 +282,7 @@
       "floatBlockFormat": "+{value} BLK",
       "floatHealFormat": "+{value} HP",
       "floatBlockedText": "BLOCKED!",
+      "cardBoostedDamageFormat": "DMG {value}!",
       "payoffDropFormat": "{dropItemName} -> {menuName}!",
       "victoryTitle": "PESANAN SIAP SAJI!",
       "defeatTitle": "SHIFT GAGAL!",
@@ -305,7 +330,8 @@
       "cameraShakeDurationMs": 120,
       "knockbackPx": 18,
       "cardPlayAnimMs": 150,
-      "enemyTurnDelayMs": 360
+      "enemyTurnDelayMs": 360,
+      "hitFlashColor": "#FFFFFF"
     }
   },
   "hero": {

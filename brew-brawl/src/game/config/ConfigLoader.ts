@@ -23,6 +23,7 @@ import type {
     UiComponentConfig,
     UiComponentsMap,
     UiCopy,
+    UiIconsMap,
     UiLayoutConfig,
     UnlockRule
 } from '../types/config';
@@ -124,7 +125,9 @@ function normalizePalette(rawPalette: Record<string, unknown>): ThemePalette {
         energyOrb: asString(rawPalette.energyOrb, accent),
         success: asString(rawPalette.success, cardUtility),
         danger: asString(rawPalette.danger, hpBar),
-        receiptBg: asString(rawPalette.receiptBg, panelBg)
+        receiptBg: asString(rawPalette.receiptBg, panelBg),
+        ticketDoneTint: asString(rawPalette.ticketDoneTint, '#E8F5E9'),
+        ticketLockedTint: asString(rawPalette.ticketLockedTint, '#D0CBC6')
     };
 }
 
@@ -133,6 +136,8 @@ function normalizeUiComponent(
     defaultTextureKey: string,
     defaultSlice: number,
     defaultTextColor: string,
+    defaultStrokeColor: string,
+    defaultStrokeThickness: number,
     defaultFontSize: number
 ): UiComponentConfig {
     const rec = asRecord(rawComp);
@@ -147,6 +152,8 @@ function normalizeUiComponent(
             bottom: asNumber(ns.bottom, defaultSlice)
         },
         textColor: asString(rec.textColor, defaultTextColor),
+        strokeColor: asString(rec.strokeColor, defaultStrokeColor),
+        strokeThickness: asNumber(rec.strokeThickness, defaultStrokeThickness),
         readyBgTint: typeof rec.readyBgTint === 'string' ? rec.readyBgTint : undefined,
         fontSize: asNumber(rec.fontSize, defaultFontSize),
         states: {
@@ -163,13 +170,30 @@ function normalizeUiComponent(
 
 function normalizeUiComponents(rawComps: Record<string, unknown>, palette: ThemePalette): UiComponentsMap {
     return {
-        primaryButton: normalizeUiComponent(rawComps.primaryButton, 'ui_btn_primary', 16, palette.textLight, 22),
-        secondaryButton: normalizeUiComponent(rawComps.secondaryButton, 'ui_btn_secondary', 16, palette.textPrimary, 18),
-        endTurnButton: normalizeUiComponent(rawComps.endTurnButton, 'ui_btn_endturn', 14, palette.textLight, 16),
-        hudButton: normalizeUiComponent(rawComps.hudButton, 'ui_btn_hud', 10, palette.textPrimary, 18),
-        panel: normalizeUiComponent(rawComps.panel, 'ui_panel', 20, palette.textPrimary, 16),
-        cardFrame: normalizeUiComponent(rawComps.cardFrame, 'ui_card_frame', 12, palette.textPrimary, 14),
-        receiptPaper: normalizeUiComponent(rawComps.receiptPaper, 'ui_receipt_paper', 18, palette.textPrimary, 15)
+        primaryButton: normalizeUiComponent(rawComps.primaryButton, 'ui_btn_primary', 16, palette.textLight, palette.ink, 4, 22),
+        secondaryButton: normalizeUiComponent(rawComps.secondaryButton, 'ui_btn_secondary', 16, palette.textPrimary, palette.ink, 0, 18),
+        endTurnButton: normalizeUiComponent(rawComps.endTurnButton, 'ui_btn_endturn', 14, palette.textLight, palette.ink, 4, 16),
+        hudButton: normalizeUiComponent(rawComps.hudButton, 'ui_btn_hud', 10, palette.textPrimary, palette.ink, 0, 18),
+        panel: normalizeUiComponent(rawComps.panel, 'ui_panel', 20, palette.textPrimary, palette.ink, 0, 16),
+        cardFrame: normalizeUiComponent(rawComps.cardFrame, 'ui_card_frame', 12, palette.textPrimary, palette.ink, 0, 14),
+        receiptPaper: normalizeUiComponent(rawComps.receiptPaper, 'ui_receipt_paper', 18, palette.textPrimary, palette.ink, 0, 15)
+    };
+}
+
+function normalizeUiIcons(rawIcons: Record<string, unknown>): UiIconsMap {
+    return {
+        energy: asString(rawIcons.energy, 'icon_energy'),
+        shield: asString(rawIcons.shield, 'icon_shield'),
+        buff: asString(rawIcons.buff, 'icon_buff'),
+        soundOn: asString(rawIcons.soundOn, 'icon_sound_on'),
+        soundOff: asString(rawIcons.soundOff, 'icon_sound_off'),
+        back: asString(rawIcons.back, 'icon_back'),
+        starFilled: asString(rawIcons.starFilled, 'icon_star_filled'),
+        starEmpty: asString(rawIcons.starEmpty, 'icon_star_empty'),
+        check: asString(rawIcons.check, 'icon_check'),
+        intentAttack: asString(rawIcons.intentAttack, 'intent_attack'),
+        intentHeavy: asString(rawIcons.intentHeavy, 'intent_heavy'),
+        intentBlock: asString(rawIcons.intentBlock, 'intent_block')
     };
 }
 
@@ -229,6 +253,7 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
         floatBlockFormat: asString(rawCopy.floatBlockFormat, '+{value} BLK'),
         floatHealFormat: asString(rawCopy.floatHealFormat, '+{value} HP'),
         floatBlockedText: asString(rawCopy.floatBlockedText, 'BLOCKED!'),
+        cardBoostedDamageFormat: asString(rawCopy.cardBoostedDamageFormat, 'DMG {value}!'),
         payoffDropFormat: asString(rawCopy.payoffDropFormat, '{dropItemName} -> {menuName}!'),
         victoryTitle: asString(rawCopy.victoryTitle, 'ORDER COMPLETE!'),
         defeatTitle: asString(rawCopy.defeatTitle, 'SHIFT FAILED!'),
@@ -325,12 +350,13 @@ function normalizeCards(rawCards: unknown): CardDef[] {
             iconKey: asString(rec.iconKey, ''),
             shortLabel: asString(rec.shortLabel, ''),
             description: asString(rec.description, ''),
+            sfxKey: typeof rec.sfxKey === 'string' && rec.sfxKey.length > 0 ? rec.sfxKey : undefined,
             effects
         };
     });
 }
 
-function normalizeEnemies(rawEnemies: unknown): EnemyDef[] {
+function normalizeEnemies(rawEnemies: unknown, uiIcons: UiIconsMap): EnemyDef[] {
     if (!Array.isArray(rawEnemies) || rawEnemies.length === 0) {
         throw new Error('Config invalid: "enemies" must be a non-empty array.');
     }
@@ -353,15 +379,15 @@ function normalizeEnemies(rawEnemies: unknown): EnemyDef[] {
                           iconKey: asString(
                               iRec.iconKey,
                               type === 'BLOCK'
-                                  ? 'intent_block'
+                                  ? uiIcons.intentBlock
                                   : type === 'HEAVY_ATTACK'
-                                    ? 'intent_heavy'
-                                    : 'intent_attack'
+                                    ? uiIcons.intentHeavy
+                                    : uiIcons.intentAttack
                           ),
                           label: asString(iRec.label, type)
                       };
                   })
-                : [{ type: 'ATTACK', value: 5, iconKey: 'intent_attack', label: 'ATTACK' }];
+                : [{ type: 'ATTACK', value: 5, iconKey: uiIcons.intentAttack, label: 'ATTACK' }];
 
         const patternRaw = asString(rec.intentPattern, 'SEQUENTIAL').toUpperCase();
 
@@ -373,6 +399,14 @@ function normalizeEnemies(rawEnemies: unknown): EnemyDef[] {
             spriteKey: asString(rec.spriteKey, ''),
             dropItemId: asString(rec.dropItemId, ''),
             dropItemName: asString(rec.dropItemName, ''),
+            attackSfxKey:
+                typeof rec.attackSfxKey === 'string' && rec.attackSfxKey.length > 0
+                    ? rec.attackSfxKey
+                    : undefined,
+            blockSfxKey:
+                typeof rec.blockSfxKey === 'string' && rec.blockSfxKey.length > 0
+                    ? rec.blockSfxKey
+                    : undefined,
             intentPattern: patternRaw === 'RANDOM' ? 'RANDOM' : 'SEQUENTIAL',
             intentLoop
         };
@@ -583,12 +617,14 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
             cameraShakeDurationMs: Math.max(0, asNumber(rawJuice.cameraShakeDurationMs, 120)),
             knockbackPx: Math.max(0, asNumber(rawJuice.knockbackPx, 18)),
             cardPlayAnimMs: Math.max(40, asNumber(rawJuice.cardPlayAnimMs, 150)),
-            enemyTurnDelayMs: Math.max(60, asNumber(rawJuice.enemyTurnDelayMs, 360))
+            enemyTurnDelayMs: Math.max(60, asNumber(rawJuice.enemyTurnDelayMs, 360)),
+            hitFlashColor: asString(rawJuice.hitFlashColor, '#FFFFFF')
         }
     };
 
+    const uiIcons = normalizeUiIcons(asRecord(rawUi.icons));
     const cards = normalizeCards(rawInput.cards);
-    const enemies = normalizeEnemies(rawInput.enemies);
+    const enemies = normalizeEnemies(rawInput.enemies, uiIcons);
     const tasks = normalizeTasks(rawInput.tasks, enemies);
 
     const rawDeck = Array.isArray(rawHero.startingDeck)
@@ -637,6 +673,7 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
         audioSettings,
         ui: {
             components: normalizeUiComponents(asRecord(rawUi.components), palette),
+            icons: uiIcons,
             layout: normalizeUiLayout(asRecord(rawUi.layout)),
             copy: normalizeUiCopy(asRecord(rawUi.copy))
         },

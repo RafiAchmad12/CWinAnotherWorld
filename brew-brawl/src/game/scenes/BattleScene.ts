@@ -1,8 +1,10 @@
 import { GameObjects, Scene, TintModes } from 'phaser';
 import { formatCopy, hexToNumber } from '../config/ConfigLoader';
 import {
+    createEntityDisplay,
     createNineSliceButton,
     createPanel,
+    playEntityAnim,
     resolveFontFamily,
     ThemedButtonHandle
 } from '../graphics/ThemedUI';
@@ -41,7 +43,7 @@ export class BattleScene extends Scene {
 
     // Combatant UI
     private heroContainer!: GameObjects.Container;
-    private heroSprite!: GameObjects.Image;
+    private heroSprite!: GameObjects.Sprite;
     private heroBaseX = 185;
     private heroBaseY = 0;
     private heroHpFill!: GameObjects.Rectangle;
@@ -50,7 +52,7 @@ export class BattleScene extends Scene {
     private heroShieldText!: GameObjects.Text;
 
     private enemyContainer!: GameObjects.Container;
-    private enemySprite!: GameObjects.Image;
+    private enemySprite!: GameObjects.Sprite;
     private enemyBaseX = 535;
     private enemyBaseY = 0;
     private enemyNameText!: GameObjects.Text;
@@ -149,7 +151,7 @@ export class BattleScene extends Scene {
             component: config.ui.components.hudButton,
             label: '',
             fontFamily: font,
-            iconKey: 'icon_back',
+            iconKey: config.ui.icons.back,
             iconSize: 28,
             onClick: () => {
                 if (this.isAnimating) return;
@@ -198,7 +200,8 @@ export class BattleScene extends Scene {
             .setDepth(12);
 
         // Sound Toggle
-        const soundKey = () => (GameStore.isSoundEnabled() ? 'icon_sound_on' : 'icon_sound_off');
+        const soundKey = () =>
+            GameStore.isSoundEnabled() ? config.ui.icons.soundOn : config.ui.icons.soundOff;
         this.soundBtn = createNineSliceButton({
             scene: this,
             x: w - 54,
@@ -267,9 +270,14 @@ export class BattleScene extends Scene {
         // Hero Unit
         this.heroContainer = this.add.container(this.heroBaseX, this.heroBaseY).setDepth(6);
         const heroScale = config.ui.layout.battle.heroScale;
-        this.heroSprite = this.add
-            .image(0, 0, config.hero.spriteKey)
-            .setDisplaySize(156 * heroScale, 156 * heroScale);
+        this.heroSprite = createEntityDisplay(
+            this,
+            0,
+            0,
+            config.hero.spriteKey,
+            156 * heroScale,
+            156 * heroScale
+        );
         this.heroContainer.add(this.heroSprite);
 
         this.tweens.add({
@@ -287,13 +295,13 @@ export class BattleScene extends Scene {
         const hShieldBg = this.add
             .rectangle(0, 0, 84, 34, hexToNumber(p.shieldBar))
             .setStrokeStyle(3, hexToNumber(p.ink));
-        const hShieldIcon = this.add.image(-22, 0, 'icon_shield').setDisplaySize(22, 22);
+        const hShieldIcon = this.add.image(-22, 0, config.ui.icons.shield).setDisplaySize(22, 22);
         this.heroShieldText = this.add
             .text(12, 0, '0', {
                 fontFamily: font,
                 fontSize: '15px',
                 fontStyle: 'bold',
-                color: '#FFFFFF'
+                color: p.textLight
             })
             .setOrigin(0.5);
         this.heroShieldBadge.add([hShieldBg, hShieldIcon, this.heroShieldText]);
@@ -326,7 +334,7 @@ export class BattleScene extends Scene {
                 fontFamily: font,
                 fontSize: '14px',
                 fontStyle: 'bold',
-                color: '#FFFFFF',
+                color: p.textLight,
                 stroke: p.ink,
                 strokeThickness: 3
             })
@@ -336,9 +344,14 @@ export class BattleScene extends Scene {
         // Enemy Unit
         this.enemyContainer = this.add.container(this.enemyBaseX, this.enemyBaseY).setDepth(6);
         const enemyScale = config.ui.layout.battle.enemyScale;
-        this.enemySprite = this.add
-            .image(0, 0, this.engine.getState().wave.enemyDef.spriteKey)
-            .setDisplaySize(156 * enemyScale, 156 * enemyScale);
+        this.enemySprite = createEntityDisplay(
+            this,
+            0,
+            0,
+            this.engine.getState().wave.enemyDef.spriteKey,
+            156 * enemyScale,
+            156 * enemyScale
+        );
         this.enemyContainer.add(this.enemySprite);
 
         this.tweens.add({
@@ -356,13 +369,13 @@ export class BattleScene extends Scene {
         const eShieldBg = this.add
             .rectangle(0, 0, 84, 34, hexToNumber(p.shieldBar))
             .setStrokeStyle(3, hexToNumber(p.ink));
-        const eShieldIcon = this.add.image(-22, 0, 'icon_shield').setDisplaySize(22, 22);
+        const eShieldIcon = this.add.image(-22, 0, config.ui.icons.shield).setDisplaySize(22, 22);
         this.enemyShieldText = this.add
             .text(12, 0, '0', {
                 fontFamily: font,
                 fontSize: '15px',
                 fontStyle: 'bold',
-                color: '#FFFFFF'
+                color: p.textLight
             })
             .setOrigin(0.5);
         this.enemyShieldBadge.add([eShieldBg, eShieldIcon, this.enemyShieldText]);
@@ -373,13 +386,13 @@ export class BattleScene extends Scene {
         this.intentBg = this.add
             .rectangle(0, 0, 118, 44, hexToNumber(p.danger))
             .setStrokeStyle(4, hexToNumber(p.ink));
-        this.intentIcon = this.add.image(-26, 0, 'intent_attack').setDisplaySize(26, 26);
+        this.intentIcon = this.add.image(-26, 0, config.ui.icons.intentAttack).setDisplaySize(26, 26);
         this.intentValueText = this.add
             .text(18, 0, '6', {
                 fontFamily: font,
                 fontSize: '18px',
                 fontStyle: 'bold',
-                color: '#FFFFFF',
+                color: p.textLight,
                 stroke: p.ink,
                 strokeThickness: 3
             })
@@ -438,7 +451,7 @@ export class BattleScene extends Scene {
                 fontFamily: font,
                 fontSize: '14px',
                 fontStyle: 'bold',
-                color: '#FFFFFF',
+                color: p.textLight,
                 stroke: p.ink,
                 strokeThickness: 3
             })
@@ -480,7 +493,7 @@ export class BattleScene extends Scene {
             .rectangle(128, cy, 212, 74, hexToNumber(p.energyOrb))
             .setStrokeStyle(4, hexToNumber(p.ink))
             .setDepth(7);
-        this.add.image(54, cy, 'icon_energy').setDisplaySize(34, 34).setDepth(8);
+        this.add.image(54, cy, config.ui.icons.energy).setDisplaySize(34, 34).setDepth(8);
         this.energyText = this.add
             .text(146, cy, '', {
                 fontFamily: font,
@@ -497,7 +510,7 @@ export class BattleScene extends Scene {
         const buffBg = this.add
             .rectangle(0, 0, 128, 56, hexToNumber(p.cardBuff))
             .setStrokeStyle(4, hexToNumber(p.ink));
-        const buffIcon = this.add.image(-38, 0, 'icon_buff').setDisplaySize(24, 24);
+        const buffIcon = this.add.image(-38, 0, config.ui.icons.buff).setDisplaySize(24, 24);
         this.buffPillText = this.add
             .text(14, 0, '', {
                 fontFamily: font,
@@ -569,6 +582,7 @@ export class BattleScene extends Scene {
             this.enemySprite.setTexture(enemyDef.spriteKey);
             const enemyScale = config.ui.layout.battle.enemyScale;
             this.enemySprite.setDisplaySize(156 * enemyScale, 156 * enemyScale);
+            playEntityAnim(this, this.enemySprite, enemyDef.spriteKey, 'idle');
         }
         this.enemyNameText.setText(enemyDef.name);
         const enemyPct = Math.max(0, Math.min(1, state.wave.enemyHp / state.wave.enemyMaxHp));
@@ -785,7 +799,7 @@ export class BattleScene extends Scene {
                 fontFamily: font,
                 fontSize: '15px',
                 fontStyle: 'bold',
-                color: '#FFFFFF',
+                color: p.textLight,
                 stroke: p.ink,
                 strokeThickness: 3
             })
@@ -938,7 +952,8 @@ export class BattleScene extends Scene {
         const p = config.theme.palette;
         const juice = config.rules.juice;
 
-        AudioManager.playSfx(this, 'sfx_card_play');
+        const customCardSfx = outcome.card.def.sfxKey;
+        AudioManager.playSfx(this, customCardSfx || 'sfx_card_play');
 
         // Pop played card upward cleanly
         this.tweens.add({
@@ -954,9 +969,12 @@ export class BattleScene extends Scene {
         const hasBlock = outcome.shieldGained > 0;
         const hasHeal = outcome.healedAmount > 0 || outcome.card.def.effects.some((e) => e.type === 'HEAL');
         const hasBuff = outcome.multiplierApplied !== null;
+        const enemyDef = this.engine.getState().wave.enemyDef;
+        const flashColor = hexToNumber(juice.hitFlashColor, 0xffffff);
 
         if (hasAttack) {
-            AudioManager.playSfx(this, 'sfx_hit');
+            AudioManager.playSfx(this, customCardSfx || 'sfx_hit');
+            playEntityAnim(this, this.heroSprite, config.hero.spriteKey, 'attack');
 
             // Hero lunge toward enemy
             this.tweens.add({
@@ -967,7 +985,8 @@ export class BattleScene extends Scene {
                 ease: 'Quad.easeOut',
                 onComplete: () => {
                     // Hit-stop + Phaser 4 TintModes.FILL flash + knockback + camera shake
-                    this.enemySprite.setTint(0xffffff).setTintMode(TintModes.FILL);
+                    this.enemySprite.setTint(flashColor).setTintMode(TintModes.FILL);
+                    playEntityAnim(this, this.enemySprite, enemyDef.spriteKey, 'hit');
                     this.enemyContainer.x = this.enemyBaseX + juice.knockbackPx;
                     this.cameras.main.shake(juice.cameraShakeDurationMs, juice.cameraShakeIntensity);
                     this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.accent, 10);
@@ -1006,7 +1025,7 @@ export class BattleScene extends Scene {
         }
 
         if (hasBlock) {
-            AudioManager.playSfx(this, 'sfx_block');
+            AudioManager.playSfx(this, customCardSfx || 'sfx_block');
             this.spawnFloatingText(
                 this.heroBaseX,
                 this.heroBaseY - 76,
@@ -1017,7 +1036,7 @@ export class BattleScene extends Scene {
         }
 
         if (hasBuff && outcome.multiplierApplied) {
-            AudioManager.playSfx(this, 'sfx_buff');
+            AudioManager.playSfx(this, customCardSfx || 'sfx_buff');
             this.spawnFloatingText(
                 this.heroBaseX,
                 this.heroBaseY - 90,
@@ -1029,7 +1048,7 @@ export class BattleScene extends Scene {
         }
 
         if (hasHeal) {
-            AudioManager.playSfx(this, 'sfx_heal');
+            AudioManager.playSfx(this, customCardSfx || 'sfx_heal');
             const healDef = outcome.card.def.effects.find((e) => e.type === 'HEAL')?.value ?? outcome.healedAmount;
             this.spawnFloatingText(
                 this.heroBaseX,
@@ -1120,9 +1139,11 @@ export class BattleScene extends Scene {
 
         this.time.delayedCall(juice.enemyTurnDelayMs, () => {
             const enemyOutcome = this.engine.resolveEnemyTurn();
+            const currentEnemyDef = this.engine.getState().wave.enemyDef;
+            const flashColor = hexToNumber(juice.hitFlashColor, 0xffffff);
 
             if (enemyOutcome.enemyShieldGained > 0) {
-                AudioManager.playSfx(this, 'sfx_block');
+                AudioManager.playSfx(this, currentEnemyDef.blockSfxKey || 'sfx_block');
                 this.spawnFloatingText(
                     this.enemyBaseX,
                     this.enemyBaseY - 76,
@@ -1136,7 +1157,8 @@ export class BattleScene extends Scene {
                 return;
             }
 
-            AudioManager.playSfx(this, 'sfx_enemy_hit');
+            AudioManager.playSfx(this, currentEnemyDef.attackSfxKey || 'sfx_enemy_hit');
+            playEntityAnim(this, this.enemySprite, currentEnemyDef.spriteKey, 'attack');
             this.tweens.add({
                 targets: this.enemyContainer,
                 x: this.enemyBaseX - 52,
@@ -1144,7 +1166,8 @@ export class BattleScene extends Scene {
                 duration: 100,
                 ease: 'Quad.easeOut',
                 onComplete: () => {
-                    this.heroSprite.setTint(0xffffff).setTintMode(TintModes.FILL);
+                    this.heroSprite.setTint(flashColor).setTintMode(TintModes.FILL);
+                    playEntityAnim(this, this.heroSprite, config.hero.spriteKey, 'hit');
                     this.heroContainer.x = this.heroBaseX - juice.knockbackPx;
                     this.cameras.main.shake(juice.cameraShakeDurationMs, juice.cameraShakeIntensity);
 

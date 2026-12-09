@@ -165,12 +165,21 @@ class AudioManagerImpl {
                 ? isBattle
                     ? [293.66, 329.63, 392.0, 440.0, 587.33, 440.0, 392.0, 329.63]
                     : [293.66, 0, 329.63, 392.0, 440.0, 0, 392.0, 329.63]
-                : isBattle
-                  ? [261.63, 329.63, 392.0, 493.88, 523.25, 493.88, 392.0, 329.63]
-                  : [261.63, 0, 329.63, 392.0, 440.0, 0, 392.0, 329.63];
+                : preset === 'arcade_bright'
+                  ? isBattle
+                      ? [329.63, 392.0, 523.25, 659.25, 587.33, 523.25, 392.0, 440.0]
+                      : [329.63, 392.0, 440.0, 523.25, 440.0, 392.0, 329.63, 0]
+                  : isBattle
+                    ? [261.63, 329.63, 392.0, 493.88, 523.25, 493.88, 392.0, 329.63]
+                    : [261.63, 0, 329.63, 392.0, 440.0, 0, 392.0, 329.63];
 
-        const intervalMs = isBattle ? 260 : 420;
-        const wave: ToneWave = preset === 'taiko_dojo' && isBattle ? 'triangle' : 'sine';
+        const intervalMs = preset === 'arcade_bright' ? (isBattle ? 220 : 340) : isBattle ? 260 : 420;
+        const wave: ToneWave =
+            preset === 'taiko_dojo' && isBattle
+                ? 'triangle'
+                : preset === 'arcade_bright'
+                  ? 'square'
+                  : 'sine';
 
         this.bgmStep = 0;
         this.bgmTimer = window.setInterval(() => {

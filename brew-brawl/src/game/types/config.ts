@@ -20,6 +20,7 @@ export interface CardDef {
     iconKey: string;
     shortLabel: string;
     description: string;
+    sfxKey?: string;
     effects: CardEffect[];
 }
 
@@ -42,6 +43,8 @@ export interface EnemyDef {
     spriteKey: string;
     dropItemId: string;
     dropItemName: string;
+    attackSfxKey?: string;
+    blockSfxKey?: string;
     intentPattern: EnemyIntentPattern;
     intentLoop: EnemyIntent[];
 }
@@ -132,9 +135,26 @@ export interface UiComponentConfig {
     textureKey: string;
     nineSlice: NineSliceMargins;
     textColor: string;
+    strokeColor: string;
+    strokeThickness: number;
     readyBgTint?: string;
     fontSize: number;
     states: UiComponentStates;
+}
+
+export interface UiIconsMap {
+    energy: string;
+    shield: string;
+    buff: string;
+    soundOn: string;
+    soundOff: string;
+    back: string;
+    starFilled: string;
+    starEmpty: string;
+    check: string;
+    intentAttack: string;
+    intentHeavy: string;
+    intentBlock: string;
 }
 
 export interface UiComponentsMap {
@@ -200,6 +220,7 @@ export interface UiCopy {
     floatBlockFormat: string;
     floatHealFormat: string;
     floatBlockedText: string;
+    cardBoostedDamageFormat: string;
     payoffDropFormat: string;
     victoryTitle: string;
     defeatTitle: string;
@@ -264,6 +285,8 @@ export interface ThemePalette {
     success: string;
     danger: string;
     receiptBg: string;
+    ticketDoneTint: string;
+    ticketLockedTint: string;
 }
 
 export interface ThemeTypography {
@@ -324,6 +347,7 @@ export interface JuiceRules {
     knockbackPx: number;
     cardPlayAnimMs: number;
     enemyTurnDelayMs: number;
+    hitFlashColor: string;
 }
 
 export interface RulesConfig {
@@ -370,6 +394,7 @@ export interface GameConfig {
     audioSettings: AudioSettingsConfig;
     ui: {
         components: UiComponentsMap;
+        icons: UiIconsMap;
         layout: UiLayoutConfig;
         copy: UiCopy;
     };

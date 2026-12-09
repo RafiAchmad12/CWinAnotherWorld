@@ -137,9 +137,6 @@ export class ResultScene extends Scene {
 
         // Rank Badge & Comment
         const rankY = rowY + 56;
-        const rankBox = this.add
-            .rectangle(0, rankY, 440, 56, hexToNumber(p.accent))
-            .setStrokeStyle(4, hexToNumber(p.ink));
         const rankTxt = this.add
             .text(0, rankY, result.rankTitle, {
                 fontFamily: font,
@@ -148,6 +145,9 @@ export class ResultScene extends Scene {
                 color: p.ink
             })
             .setOrigin(0.5);
+        const rankBox = this.add
+            .rectangle(0, rankY, Math.max(360, Math.min(540, rankTxt.width + 52)), 56, hexToNumber(p.accent))
+            .setStrokeStyle(4, hexToNumber(p.ink));
         receiptContainer.add([rankBox, rankTxt]);
 
         const commentStr = result.victory && result.receiptNote ? `${result.rankComment}\n"${result.receiptNote}"` : result.rankComment;

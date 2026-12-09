@@ -1,3 +1,4 @@
+import { formatCopy } from '../config/ConfigLoader';
 import type { CardDef, EnemyDef, EnemyIntent, GameConfig, LevelWave, TaskDef } from '../types/config';
 import type {
     ActiveWaveState,
@@ -165,7 +166,8 @@ export class BattleEngine {
             return card.shortLabel;
         }
         const boosted = dmgEffect.value * this.state.nextAttackMultiplier;
-        return `${dmgEffect.value > 0 ? boosted : dmgEffect.value} DMG!`;
+        const val = dmgEffect.value > 0 ? boosted : dmgEffect.value;
+        return formatCopy(this.config.ui.copy.cardBoostedDamageFormat, { value: val });
     }
 
     public playCard(handIndex: number): CardPlayOutcome | null {

@@ -62,8 +62,8 @@ export function createNineSliceButton(opts: NineSliceButtonOptions): ThemedButto
             fontStyle: 'bold',
             color: component.textColor,
             align: 'center',
-            stroke: '#1E1410',
-            strokeThickness: component.textColor.toUpperCase() === '#2B1B17' ? 0 : 4
+            stroke: component.strokeColor,
+            strokeThickness: component.strokeThickness
         })
         .setOrigin(0.5);
 
@@ -175,4 +175,40 @@ export function createPixelSceneBackdrop(
     g.fillStyle(ink, 1);
     g.fillRect(0, Math.round(h * 0.72), w, 6);
     return g;
+}
+
+export function createEntityDisplay(
+    scene: Scene,
+    x: number,
+    y: number,
+    textureKey: string,
+    width: number,
+    height: number
+): GameObjects.Sprite {
+    const sprite = scene.add.sprite(x, y, textureKey).setDisplaySize(width, height);
+    const idleAnim = `${textureKey}:idle`;
+    if (scene.anims.exists(idleAnim)) {
+        sprite.play(idleAnim);
+    }
+    return sprite;
+}
+
+export function playEntityAnim(
+    scene: Scene,
+    sprite: GameObjects.Sprite,
+    textureKey: string,
+    animName: string
+): void {
+    const targetAnim = `${textureKey}:${animName}`;
+    if (!scene.anims.exists(targetAnim)) return;
+
+    sprite.play(targetAnim);
+    const idleAnim = `${textureKey}:idle`;
+    if (animName !== 'idle' && scene.anims.exists(idleAnim)) {
+        sprite.once(`animationcomplete-${targetAnim}`, () => {
+            if (sprite.scene) {
+                sprite.play(idleAnim);
+            }
+        });
+    }
 }

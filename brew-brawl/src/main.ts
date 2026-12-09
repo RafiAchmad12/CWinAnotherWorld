@@ -18,17 +18,75 @@ declare global {
     }
 }
 
+function mergeMissingAssetKeys(savedRaw: unknown, baseRaw: unknown): unknown {
+    if (!savedRaw || typeof savedRaw !== 'object' || Array.isArray(savedRaw)) return savedRaw;
+    if (!baseRaw || typeof baseRaw !== 'object' || Array.isArray(baseRaw)) return savedRaw;
+
+    const saved = savedRaw as Record<string, unknown>;
+    const base = baseRaw as Record<string, unknown>;
+
+    if (saved.assets && typeof saved.assets === 'object' && base.assets && typeof base.assets === 'object') {
+        const sAssets = saved.assets as Record<string, unknown>;
+        const bAssets = base.assets as Record<string, unknown>;
+        for (const bucket of ['images', 'spritesheets', 'audio'] as const) {
+            const bMap = bAssets[bucket];
+            if (bMap && typeof bMap === 'object' && !Array.isArray(bMap)) {
+                if (!sAssets[bucket] || typeof sAssets[bucket] !== 'object' || Array.isArray(sAssets[bucket])) {
+                    sAssets[bucket] = {};
+                }
+                const sMap = sAssets[bucket] as Record<string, unknown>;
+                for (const [k, v] of Object.entries(bMap as Record<string, unknown>)) {
+                    if (!(k in sMap)) {
+                        sMap[k] = v;
+                    }
+                }
+            }
+        }
+    }
+
+    if (saved.presets && typeof saved.presets === 'object' && base.presets && typeof base.presets === 'object') {
+        const sPresets = saved.presets as Record<string, unknown>;
+        const bPresets = base.presets as Record<string, unknown>;
+        for (const [pKey, pVal] of Object.entries(sPresets)) {
+            if (pKey in bPresets) {
+                mergeMissingAssetKeys(pVal, bPresets[pKey]);
+            }
+        }
+    }
+    return saved;
+}
+
 async function bootstrap(): Promise<void> {
     const query = resolveQueryParams();
     let initialBundle;
     let activeConfigUrl = query.configUrl;
     let isLiveEditedOverride = false;
 
+    let baseBundle = null;
+    try {
+        baseBundle = await fetchConfigBundleFromUrl(
+            activeConfigUrl,
+            query.presetKey,
+            query.demoOverride
+        );
+    } catch (err) {
+        console.warn('[BrewBrawl] Config load failed, falling back to masterconfig.json:', err);
+        activeConfigUrl = MASTER_CONFIG_URL;
+        baseBundle = await fetchConfigBundleFromUrl(
+            MASTER_CONFIG_URL,
+            query.presetKey,
+            query.demoOverride
+        );
+    }
+
     if (activeConfigUrl === MASTER_CONFIG_URL && typeof localStorage !== 'undefined') {
         try {
             const savedRawText = localStorage.getItem(SAVED_CONFIG_STORAGE_KEY);
             if (savedRawText) {
-                const parsed = JSON.parse(savedRawText) as unknown;
+                const parsed = mergeMissingAssetKeys(
+                    JSON.parse(savedRawText) as unknown,
+                    baseBundle.rawSource
+                );
                 initialBundle = resolveConfigBundle(parsed, query.presetKey, query.demoOverride);
                 isLiveEditedOverride = true;
             }
@@ -38,21 +96,7 @@ async function bootstrap(): Promise<void> {
     }
 
     if (!initialBundle) {
-        try {
-            initialBundle = await fetchConfigBundleFromUrl(
-                activeConfigUrl,
-                query.presetKey,
-                query.demoOverride
-            );
-        } catch (err) {
-            console.warn('[BrewBrawl] Config load failed, falling back to masterconfig.json:', err);
-            activeConfigUrl = MASTER_CONFIG_URL;
-            initialBundle = await fetchConfigBundleFromUrl(
-                MASTER_CONFIG_URL,
-                query.presetKey,
-                query.demoOverride
-            );
-        }
+        initialBundle = baseBundle;
     }
 
     GameStore.initBundle(initialBundle);

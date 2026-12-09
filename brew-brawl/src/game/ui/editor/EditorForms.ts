@@ -1662,12 +1662,21 @@ export class NonItEditorController {
                         bg_battle_volcano: 'embers',
                         bg_battle: 'steam'
                     };
-                    this.mutateTask(idx, (t) => {
-                        t.stageOverride = {
-                            ...(t.stageOverride ?? {}),
-                            bgKey: val,
-                            ambientFx: (ambientMap[val] ?? 'steam') as NonNullable<TaskDef['stageOverride']>['ambientFx']
-                        };
+                    this.cb.commitMutation((d) => {
+                        const assets = this.ensureObj(d, 'assets');
+                        const imgs = this.ensureObj(assets, 'images');
+                        if (!imgs[val]) {
+                            imgs[val] = `./assets/backgrounds/${val}.png`;
+                        }
+                        const list = this.ensureArray(d, 'tasks') as TaskDef[];
+                        const cur = list[idx];
+                        if (cur) {
+                            cur.stageOverride = {
+                                ...(cur.stageOverride ?? {}),
+                                bgKey: val,
+                                ambientFx: (ambientMap[val] ?? 'steam') as NonNullable<TaskDef['stageOverride']>['ambientFx']
+                            };
+                        }
                     });
                     this.cb.onSectionChanged('orders', 'BattleScene', { taskId: task.id });
                 }
@@ -1800,7 +1809,7 @@ export class NonItEditorController {
         for (const [key] of Object.entries(imgs)) {
             const card = el('div', 'asset-card');
             const thumb = el('div', 'asset-card-thumb');
-            thumb.appendChild(createTextureCanvas(key, 84));
+            thumb.appendChild(createTextureCanvas(key, 128));
 
             const uploadBtn = el('button', 'icon-action-btn');
             uploadBtn.type = 'button';

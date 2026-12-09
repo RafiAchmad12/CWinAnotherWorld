@@ -1,6 +1,6 @@
 # Kontrak Persyaratan & Panduan Produksi Aset — Brew Brawl: Shift Isekai
 
-> **Status Dokumen**: Referensi Teknis & Artistik v1.0 (Berlaku untuk Kanvas Logis `720 × 1280` / `9:16`, Phaser `4.0.0` `pixelArt: true`)  
+> **Status Dokumen**: Referensi Teknis & Artistik v1.2 (Terverifikasi untuk Kanvas Logis `720 × 1280` / `9:16`, Phaser `4.0.0` `pixelArt: true`)  
 > **Sumber Kebenaran Data**: [gameconfig/masterconfig.json](../gameconfig/masterconfig.json)  
 > **Panduan & Template Prompt Siap Pakai**: [PROMPT_ASSET.md](PROMPT_ASSET.md)
 
@@ -15,7 +15,8 @@ Saat booting ([AssetProbe.ts](../src/game/config/AssetProbe.ts) → [PreloadScen
 | Tipe Aset | Lokasi di `masterconfig.json` | Format yang Bisa Dibaca Browser | Mekanisme Fallback Otomatis |
 |---|---|---|---|
 | **Gambar Statis** (Sprite, Ikon, Backdrop, 9-Slice) | `assets.images.<key>` | `.png` *(disarankan)*, `.jpg`, `.webp`, `blob:`, `data:` | Jika URL kosong / `404` / gagal probe, otomatis pakai pixel matrix atau 9-slice prosedural ([ProceduralAssetGenerator.ts](../src/game/graphics/ProceduralAssetGenerator.ts)). |
-| **Spritesheet Animasi** *(opsional)* | `assets.spritesheets.<key>` | `.png` grid seragam (`frameWidth × frameHeight`) + daftar frame animasi (`idle`, `attack`, `hit`, `ko`) | Bila tidak didefinisikan, engine memakai gambar statis di `assets.images.<key>` + tween gerak ringan. |
+| **Spritesheet Animasi Unit** *(opsional)* | `assets.spritesheets.<key>` | `.png` horizontal seragam (`640 × 64 px` = `10` frame `64 × 64`) + animasi (`idle`, `attack`, `hit`, `dead`) | Bila tidak didefinisikan, engine memakai gambar statis di `assets.images.<key>` + tween gerak ringan. |
+| **Sprite Board / Portal Sheet** | `ui.components.cardSheet` / `ui.layout.title.portalSheetKey` | `.png` grid seragam (`284 × 190` `4×2` @ `71×95` untuk kartu, `576 × 96` `6×1` @ `96×96` untuk portal) | Di-slice otomatis di `PreloadScene`; jika absen, jatuh ke `ui_card_frame` 9-slice / ring portal prosedural. |
 | **Pixel Matrix Inline** *(opsional)* | `assets.pixelFallbacks.sprites.<key>` | Array string ASCII di dalam JSON (`customPalette` + matrix) | Dipakai jika file PNG eksternal belum tersedia di `public/assets/`. |
 | **Musik & SFX** | `assets.audio.<key>` | `.mp3`, `.wav`, `.ogg` *(tergantung dukungan codec WebView)* | Jika file absen/gagal load, otomatis disintesis via Web Audio 8-bit (`lofi_cafe`, `arcade_bright`, `taiko_dojo`). |
 | **Font Pixel / Display** | `theme.typography.fontUrl` | `.ttf`, `.woff2` | Jatuh ke `theme.typography.fallbackFont` (`monospace`). |
@@ -30,14 +31,14 @@ Saat booting ([AssetProbe.ts](../src/game/config/AssetProbe.ts) → [PreloadScen
 
 Apabila seorang Artist atau pengguna Non-IT memasukkan gambar **non-pixel** (misalnya ilustrasi digital resolusi tinggi `1024 × 1024 px` atau hasil *AI Image Generator* yang memiliki gradasi halus, tepi *anti-aliased*, atau latar belakang putih/hijau):
 
-1. **Apa yang terjadi sekarang di Dev Studio (`Ganti Gambar`)**:
-   - Upload lokal di [DemoBar.ts](../src/game/ui/DemoBar.ts) hanya membuat `URL.createObjectURL(file)` (`blob:...`) dan langsung memasukkannya ke `assets.images[key]`.
-   - [PreloadScene.ts](../src/game/scenes/PreloadScene.ts) langsung memuat gambar mentah via `this.load.image(key, url)` lalu [ThemedUI.ts](../src/game/graphics/ThemedUI.ts) mengecilkan tampilan dengan `.setDisplaySize(w, h)`.
+1. **Apa yang terjadi di Dev Studio (`Ganti Gambar` / `Upload Spritesheet`)**:
+   - Upload lokal di [DemoBar.ts](../src/game/ui/DemoBar.ts) kini membaca file melalui `FileReader.readAsDataURL` (`data:image/...;base64,...`) agar hasil upload **bertahan saat disimpan via tombol `Simpan`** (`localStorage` + `POST /__dev/save-config` di mode dev) dan langsung bisa dicoba di Mode Produksi (`?demo=0`).
+   - [PreloadScene.ts](../src/game/scenes/PreloadScene.ts) memuat gambar sesuai resolusi file lalu [ThemedUI.ts](../src/game/graphics/ThemedUI.ts) / scene menampilkan dengan mode `NEAREST` bila `pixelArt: true`.
 2. **Dampak visual jika file non-pixel dimasukkan mentah**:
    - **Tidak ada downsampling ke grid piksel (`64×64` / `32×32`)** — gambar tetap beresolusi tinggi dan hanya mengalami *nearest-neighbor decimation* kasar di GPU, menghasilkan piksel berkedip (*shimmering*) dan tidak menyatu dengan sprite piksel lain (*mixels*).
    - **Tidak ada penghapusan background otomatis** — JPG atau PNG tanpa alpha transparan akan tampil sebagai kotak solid menutupi latar panggung.
    - **Tidak ada binarisasi alpha (`0` vs `255`) maupun kuantisasi palet** — tepi halus (*semi-transparent fringe*) tetap terbawa.
-   - **URL `blob:` bersifat sementara** — jika `masterconfig.json` diunduh setelah memakai `Ganti Gambar`, URL `blob:` tidak akan terbawa saat dipindahkan ke server/build produksi.
+   - **Ukuran file JSON** — untuk file gambar besar (`> 1 MB`), `data:` URL membebani `localStorage`; untuk rilis final tetap taruh file PNG terkompresi di `public/assets/`.
 
 ### Solusi Saat Ini (Offline Converter di `pixelengine/`)
 Untuk mengubah konsep AI atau gambar non-pixel sebelum masuk ke `public/assets/`, project sudah memiliki alat bantu di `pixelengine/`:
@@ -50,24 +51,31 @@ Untuk mengubah konsep AI atau gambar non-pixel sebelum masuk ke `public/assets/`
 
 Semua ukuran di bawah dikalibrasi untuk **kanvas logis `720 × 1280 px`** (`pixelArt: true`, skala bulat `2×`, `3×`, `4×` agar tajam tanpa *mixels* dan **tanpa efek CRT**):
 
-### 3.1 Karakter, Monster, Item & Ikon
+### 3.1 Karakter, Monster, Portrait, Portal & Kartu
 
 | Key / Kategori | Ukuran Kanvas 1× (Wajib) | Ukuran Tampil di Game | Rasio & Alignment | Aturan Piksel |
 |---|---|---|---|---|
-| **Hero** (`hero_barista`) | **`64 × 64 px`** | `156–164 px` (`~2.5×`–`3×`) | `1:1`, kaki berpijak rata di `y ≈ 58–59` (`pivot [0.5, 0.92]`) | PNG RGBA lossless, alpha `0` atau `255` saja, outline gelap `#1E1410` 1px, maksimal 32 warna. |
-| **Monster** (`enemy_*`) | **`64 × 64 px`** | `156 px` (`Battle`), `32–34 px` (`Order`) | `1:1`, menghadap ke kiri (ke arah Hero) atau simetris depan | Hindari detail tipis `1px` melayang; gunakan 3-tone shading cahaya dari kiri-atas (`45°`). |
-| **Menu Item** (`menu_*`) | **`32 × 32 px`** | `86 px` (`Order`), `92 px` (`Result`) | `1:1`, terpusat dengan padding tepi `2–3 px` | Siluet mudah dikenali pada ukuran kecil di ponsel (`430px`). |
-| **Ikon Kartu** (`card_*`) | **`32 × 32 px`** | `48–54 px` (`Battle`) | `1:1`, padding tepi `2–3 px` | Warna ikon harus kontras di atas kotak latar `#F4E4C8`. |
+| **Hero & Monster (Statis)** (`hero_barista`, `enemy_*`) | **`64 × 64 px`** | `156 px` (`Battle`), `52 px` (`Order`) | `1:1`, kaki berpijak rata di `y ≈ 58–59` (`pivot [0.5, 0.92]`) | PNG RGBA lossless, alpha `0` atau `255` saja, outline gelap `#1E1410` 1px, maksimal 32 warna. |
+| **Spritesheet Tempur 4-State** (`hero_barista_sheet`, `enemy_*_sheet`) | **`640 × 64 px`** (`10` frame @ `64 × 64`) | `156 px` (1 frame aktif) | Frame `0–2` `idle`, `3–5` `attack`, `6–7` `hit`, `8–9` `dead` | Grid seragam tanpa spasi/margin antar frame; monster menghadap kiri, hero menghadap kanan. |
+| **Hero Portal Portrait (Non-Gameplay)** (`hero_barista_portrait`) | **`96 × 96 px`** | `304 × 304 px` (`~3.17×` di `TitleScene`, crop `79%` tinggi di tepi meja) | `1:1`, pose bersandar kanan mengajak ke kiri | Sprite key-art statis dengan pencahayaan rim biru dari arah portal; bebas dipakai ulang sebagai potret karakter. |
+| **Portal Isekai Dinamis** (`portal_isekai`) | **`576 × 96 px`** (`6` frame @ `96 × 96`) | `296 × 296 px` (`10 FPS` loop `'spin'`) | `6:1` strip horizontal | Pusaran biru & batu rune animasi halus per 60°, tanpa piksel semi-transparan. |
+| **Master Card Sheet** (`ui_card_sheet`) | **`284 × 190 px`** (`4×2` @ `71 × 95`) | `178 × 238 px` (`2.5×` di Fan Hand) | `71 : 95` (*Balatro* portrait card) | Frame `0` Blue (Defend), `1` Crimson (Attack), `2` Poly, `3` Mint Glass (Utility), `4` Steel, `5` Slate, `6` Gold (Buff), `7` Rose Glass. |
+| **Menu Item** (`menu_*`) | **`32 × 32 px`** | `72–86 px` (`Order`), `92 px` (`Result`) | `1:1`, terpusat dengan padding tepi `2–3 px` | Siluet mudah dikenali pada ukuran kecil di ponsel (`430px`). |
+| **Ikon Kartu** (`card_*`) | **`32 × 32 px`** | `54 px` (`Battle` kotak `74×74`) | `1:1`, padding tepi `2–3 px` | Warna ikon harus kontras di atas kotak latar `#FFF8EC`. |
 | **Ikon Intent & Micro HUD** (`intent_*`, `icon_*`) | **`24 × 24 px`** *(atau `16 × 16 px`)* | `22–34 px` | `1:1`, simetris / terpusat | Minimalis, maksimal 4–6 warna agar jelas saat jadi badge HP/energi/bintang. |
-| **Brand Logo** (`brand_logo`) | **`120 × 48 px`** *(atau `240 × 96 px`)* | Dinamis di Dev Studio / Title | `2.5 : 1` horizontal | Transparan atau badge berbingkai `#1E1410`. |
+| **Brand Logo** (`brand_logo`) | **`120 × 48 px`** *(atau `240 × 96 px`)* | Header Dev Studio | `2.5 : 1` horizontal | Transparan atau badge berbingkai `#1E1410`. |
 
-### 3.2 Background & Stage
+### 3.2 Background & Biome Tempur
 
 | Key | Ukuran 1× Disarankan | Ukuran Tampil | Rasio | Panduan Komposisi Artistik |
 |---|---|---|---|---|
-| **`bg_title`** | **`180 × 320 px`** *(atau `360 × 640 px`)* | `720 × 1280 px` (`4×` / `2×`) | **`9 : 16`** | Area atas (`y 0..90` pada 1×) akan tertutup signboard judul; area bawah (`y 255..320`) adalah lantai gelap tenang agar tombol `MULAI SHIFT` & panduan 3 langkah tetap kontras. |
-| **`bg_board`** | **`180 × 320 px`** *(atau `360 × 640 px`)* | `720 × 1280 px` | **`9 : 16`** | Gunakan tekstur kayu/papan gelap bernilai rendah kontras agar deretan kartu pesanan `#FFF8EC` langsung menonjol. |
-| **`bg_battle`** | **`360 × 275 px`** | `720 × 550 px` (`2×`, `stageHeightRatio: 0.43`) | **`~1.31 : 1`** | **Garis lantai wajib berada di `~72%` tinggi gambar (`y ≈ 198` pada `360×275`)** agar kaki Hero & Monster berpijak tepat di lantai. Area tengah di belakang karakter harus cukup gelap/tenang agar bar HP & nama terbaca. |
+| **`bg_title`** | **`180 × 320 px`** | `720 × 1280 px` (`4×`) | **`9 : 16`** | Area atas (`y 0..64`) plum gelap tenang untuk **judul teks murni `BREW BRAWL`** (tanpa kotak board). Jendela malam berbintang di kiri-tengah (di belakang portal biru), rak & meja counter lengkung crimson di kanan (`x 102..180, y 164..188`) tempat Hero bersandar, serta papan kayu gelap + pantulan biru di bawah. |
+| **`bg_board`** | **`180 × 320 px`** | `720 × 1280 px` (`4×`) | **`9 : 16`** | Tekstur papan kayu gelap bernilai kontras rendah agar deretan tiket pesanan `#FFF8EC` langsung menonjol. |
+| **`bg_battle`** *(Klasik Kafe)* | **`360 × 275 px`** | `720 × 640 px` (`stageHeightRatio: 0.50`) | `~1.31 : 1` | Fallback interior kafe malam dengan lampu Edison & uap kopi (`ambientFx: "steam"`). |
+| **`bg_battle_meadow`** *(Padang Rumput)* | **`360 × 320 px`** | `720 × 640 px` (`2×` tepat) | **`9 : 8`** | Langit biru cerah, awan piksel, gunung bersalju & bukit hijau (`ambientFx: "breeze"`). **Garis lantai di `y ≈ 200`**, jalur tanah gelap `y 224..320` agar nama & HP bar kontras. |
+| **`bg_battle_forest`** *(Hutan Magis)* | **`360 × 320 px`** | `720 × 640 px` (`2×` tepat) | **`9 : 8`** | Kanopi hutan senja, monolit rune biru, jamur bercahaya (`ambientFx: "fireflies"`), tepi rumput & tanah gelap `y 200..320`. |
+| **`bg_battle_barren`** *(Tanah Gersang)* | **`360 × 320 px`** | `720 × 640 px` (`2×` tepat) | **`9 : 8`** | Langit senja merah-amber, mesa ngarai, pohon mati & tanah retak (`ambientFx: "dust"`), lantai gelap `y 200..320`. |
+| **`bg_battle_volcano`** *(Volcano Ridge)* | **`360 × 320 px`** | `720 × 640 px` (`2×` tepat) | **`9 : 8`** | Kaldera obsidian kembar, aliran lava berkelok, retakan magma di lantai batu gelap `y 200..320` (`ambientFx: "embers"`). |
 
 ### 3.3 Komponen UI 9-Slice (`public/assets/ui/`)
 
@@ -104,16 +112,17 @@ Untuk menjaga seluruh aset dari Artist maupun generator prosedural tetap serasi,
 ## 5. Cara Memproduksi & Menguji Aset (Workflow Lengkap)
 
 ### Jalur A — Produksi Aset via `pixelengine/` *(Tool Internal Lokal, di-gitignore dari Produksi)*
-1. Edit atau tambah builder di `pixelengine/studio/` (`builders_sprites.py`, `builders_icons.py`, `builders_ui.py`).
+1. Edit atau tambah builder di `pixelengine/studio/` (`builders_sprites.py`, `combat_sheets.py`, `portal_hero_art.py`, `biome_backgrounds.py`, `builders_card_board.py`, `builders_icons.py`, `builders_ui.py`).
 2. Jalankan kompilasi ke `public/assets/`:
    ```bash
    python pixelengine/studio/brew_brawl_assets.py
    ```
-3. Jalankan audit QA otomatis (cek seluruh 40 key `masterconfig.json`, `0` piksel semi-transparan, dimensi exact):
+3. Jalankan audit QA otomatis + unit test (cek seluruh 47 key `assets.images` & 6 `assets.spritesheets` di `masterconfig.json`, `0` piksel semi-transparan, dimensi exact, serta batas palet `<= 32` warna):
    ```bash
+   python pixelengine/studio/test_studio.py
    python pixelengine/studio/qa_audit.py
    ```
-4. Buka lembar inspeksi `4×` di `pixelengine/previews/` (`characters_4x.png`, `icons_4x.png`, `ui_frames_3x.png`) untuk pemeriksaan visual.
+4. Buka lembar inspeksi di `pixelengine/previews/` (`characters_4x.png`, `combat_sheets_3x.png`, `hero_portrait_3x.png`, `portal_sheet_2x.png`, `battle_biomes_sheet.png`, `card_textures_board_4x.png`, `icons_4x.png`, `ui_frames_3x.png`) untuk pemeriksaan visual.
 
 ### Jalur B — Produksi Manual oleh Artist (Aseprite / Pixel Editor)
 1. Muat palet `pixelengine/palettes/brew_brawl_16bit.json`.

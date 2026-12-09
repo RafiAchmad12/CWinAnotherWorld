@@ -1,7 +1,12 @@
-# Rencana Rombak UI/UX: Mobile Fan Hand (*Slay the Spire 2* × *Balatro*)
+# Rencana Rombak UI/UX: Portal, Mobile Fan Hand & Polish Produksi
 
-> **Status**: Rencana Terkunci (Akan dieksekusi pada fase UI/UX berikutnya setelah fitur animasi tempur selesai)  
-> **Aset Referensi yang Sudah Siap**: [card_textures_sheet.png](../public/assets/ui/card_textures_sheet.png) (`71 × 95 px` per kartu, `4 × 2` sprite board)
+> **Status Sprint Saat Ini (Terupdate 2026-12-09)**:
+> - **[SELESAI]** Animasi Tempur 4-State (`idle`, `attack`, `hit`, `dead`) + Dev Studio Animation Preview & Sprite Swapper (`combat_sheets.py`)
+> - **[SELESAI]** *BattleScene* Mobile Arched **Fan Hand** (*Slay the Spire 2* × *Balatro*) memakai frame [card_textures_sheet.png](../public/assets/ui/card_textures_sheet.png) (`71 × 95 px` @ `2.5×` = `178 × 238 px`), 2-step touch inspect/swipe-up + desktop click/drag, corner `Dek`/`Buang` pills, serta perbaikan jarak kaki sprite terhadap label nama unit
+> - **[SELESAI]** Rombak Layar **Portal (`TitleScene`)**: tipografi `BREW BRAWL` murni tanpa board putih, interior kafe malam + meja counter lengkung crimson (`bg_title.png`), sprite key-art Hero statis bersandar (`hero_barista_portrait.png`), dan portal biru 6-frame berputar + partikel (`portal_isekai_sheet.png`)
+> - **[SELESAI]** 4 Lingkungan **Biome Tempur Dinamis** (`bg_battle_meadow`, `bg_battle_forest`, `bg_battle_barren`, `bg_battle_volcano`) + efek ambien hidup (`breeze`, `fireflies`, `dust`, `embers`, `steam`) + dropdown Biome di Dev Studio
+> - **[SELESAI]** Perbaikan **Dev Studio Non-JSON**: tombol **Simpan** (`localStorage` + `masterconfig.json` dev writeback + asset backfill), angka stepper bersih tanpa spinner bawaan, grid `.subitem-row` anti-overflow, serta thumbnail galeri tajam
+> - **[BERIKUTNYA — Sprint Lanjutan]**: Polish `OrderBoardScene`, perombakan tepi gerigi & layout struk kertas thermal `ResultScene`, serta opsi *Client-Side Auto-Pixelizer* di Dev Studio
 
 ---
 

@@ -14,7 +14,7 @@ Setiap aset visual yang dibuat (manual maupun AI) **wajib** mematuhi 6 aturan in
 2. **Arah Cahaya Baku**: Cahaya datang dari **kiri-atas (`45°`)**, bayangan jatuh ke **kanan-bawah**. Gunakan 3 tingkat warna (*Highlight → Base → Shadow*).
 3. **Outline Universal**: Gunakan garis luar gelap espresso **`#1E1410`** selebar `1 px` (hindari `#000000` murni di bagian dalam).
 4. **Latar Belakang Sprite/Ikon**: Harus **transparan bersih (`alpha = 0` atau `255` saja, tidak ada pinggiran setengah transparan/buram)**. Jika AI generator tidak mendukung PNG transparan, wajib minta **latar warna solid rata** (mis. `#00FF00` hijau neon atau `#FF00FF` magenta) — **JANGAN pernah minta background kotak catur (*checkerboard*)** karena sering ikut tergambar sebagai piksel!
-5. **Skala Piksel Tunggal (*No Mixels*)**: Export file PNG akhir pada **ukuran 1× aslinya** (`64×64`, `32×32`, `24×24`, `360×275`, `180×320`), jangan disimpan sebagai gambar `1024×1024` yang diperkecil paksa dengan anti-aliasing.
+5. **Skala Piksel Tunggal (*No Mixels*)**: Export file PNG akhir pada **ukuran 1× aslinya** (`64×64`, `640×64`, `96×96`, `576×96`, `284×190`, `32×32`, `24×24`, `360×320`, `180×320`), jangan disimpan sebagai gambar `1024×1024` yang diperkecil paksa dengan anti-aliasing.
 6. **Tidak Ada Teks di Dalam Gambar**: Jangan memasukkan teks nama kartu, HP, atau tulisan "BURU!" di dalam gambar sprite/ikon/tombol karena seluruh teks dirender dinamis oleh game.
 
 ---
@@ -52,6 +52,10 @@ Requirements:
 - Warm cafe-fantasy palette (#FFF8EC, #D97736, #F2B705, #4EA862, #6B4226).
 - Isolated on a completely flat solid #00FF00 chroma-key background (NO checkerboard, NO floor shadow, NO text).
 ```
+
+### Template 1B — Art Portrait Hero Non-Gameplay Layar Portal (`96 × 96 px`) & Spritesheet 4-State (`640 × 64 px`)
+- **Portrait Key-Art (`hero_barista_portrait.png` — `96 × 96 px`)**: Sprite statis non-gameplay bergaya *character showcase*; karakter bersandar santai di kanan menggesturkan tangan ke kiri menuju portal biru, bagian bawah (`> 79%` tinggi) terselip di belakang meja counter lengkung. Gunakan pencahayaan rim `#6CB2F0` tipis pada sisi kiri yang menghadap portal.
+- **Spritesheet Animasi Tempur (`*_sheet.png` — `640 × 64 px`, `10` frame @ `64 × 64 px`)**: Susun horizontal berurutan tanpa jarak antar sel: frame `0–2` (*Idle*), `3–5` (*Attack* ayunan/terjang), `6–7` (*Hit* tersentak), `8–9` (*Dead/KO* tumbang).
 
 ---
 
@@ -112,24 +116,23 @@ Requirements:
 
 ---
 
-### Template 6 — Background Panggung Pertarungan (`360 × 275 px`) & Layar Penuh (`180 × 320 px`)
+### Template 6 — Background Biome Pertarungan (`360 × 320 px`) & Layar Penuh (`180 × 320 px`)
 
-**A. Background Battle Stage (`bg_battle.png` — `360 × 275 px`)**
+**A. Background Biome Tempur (`bg_battle_meadow.png`, `bg_battle_forest.png`, `bg_battle_barren.png`, `bg_battle_volcano.png` — `360 × 320 px`)**
 ```text
-Create a 16-bit pixel art 2D RPG battle stage background depicting [TEMA KAFE/DAPUR FANTASI, mis: a cozy evening fantasy ramen & espresso tavern interior].
+Create a 16-bit pixel art 2D RPG battle stage background depicting [TEMA BIOME, mis: an enchanted twilight forest clearing with mossy trees and glowing blue rune monolith / scorched desert canyon / sunlit grassy meadow / jagged obsidian volcano caldera with lava streams].
 CRITICAL LAYOUT RULES:
-- Exact 360x275 aspect ratio (scaled 2x to 720x550), NO characters, NO monsters, NO UI boxes, NO text.
-- The floor line MUST sit at exactly 72% height from the top (around y=198 of 275px), with a dark checkered/wooden floor below it.
-- Keep the upper/middle wall moody, low-contrast, and calm (#26182B, #3B2640, #422513) with subtle shelves/arched windows and warm hanging lanterns so foreground sprites, HP bars, and text remain 100% legible.
-- Pure pixel art grid, NO CRT scanlines, NO blur.
+- Exact 360x320 aspect ratio (scaled 2x cleanly to 720x640), NO characters, NO monsters, NO UI boxes, NO text.
+- Ground horizon line MUST sit around y=200 of 320px (~62.5% height), with a rich dark earthy/stone band across y=220..320 so unit names and HP bars stay 100% readable.
+- Use crisp layered convex pixel shapes and 16-bit dithering, NO CRT scanlines, NO blur.
 ```
 
-**B. Background Title / Order Board (`bg_title.png` / `bg_board.png` — `180 × 320 px`)**
+**B. Background Portal & Order Board (`bg_title.png` / `bg_board.png` — `180 × 320 px`)**
 ```text
-Create a vertical 9:16 16-bit pixel art background of [TEMA, mis: cozy fantasy coffee shop shelves, warm wooden counter, and dark wood plank floor].
+Create a vertical 9:16 16-bit pixel art background of [TEMA: for bg_title, dark plum cafe ceiling & lanterns at top, starry arched cafe window on middle-left behind a portal, and a curved crimson mahogany counter on middle-right above dark wood floorboards].
 CRITICAL LAYOUT RULES:
 - Exact 9:16 portrait ratio (180x320 native pixel grid).
-- Leave the top 25% darker/calm (for the game title signboard) and the bottom 25% as a clean dark wood plank floor (for CTA button & guide bar).
+- For bg_title: leave the top 22% dark and clean for text-only game title typography (no signboard panel), and keep the bottom wood floor dark for the CTA button and 3-step guide.
 - NO characters, NO UI buttons, NO text, NO CRT scanlines.
 ```
 
@@ -169,12 +172,12 @@ Jika aset dihasilkan oleh AI image generator (biasanya keluar sebagai `1024×102
 1. **Pisahkan Background**:
    - Gunakan tools penghapus latar solid/chroma atau jalankan ekstraktor palet internal (bila tersedia di lingkungan produksi lokal: `python pixelengine/studio/extract_palette.py <file> --out palette.json`).
 2. **Perkecil ke Ukuran 1× dengan `Nearest Neighbor`**:
-   - Di Aseprite / Photoshop / GIMP, ubah ukuran kanvas ke **`64×64`** (Hero/Monster), **`32×32`** (Item/Kartu), **`24×24`** (Micro Icon), atau **`360×275`** (`bg_battle`) menggunakan resampling **`Nearest Neighbor`** (bukan Bicubic/Bilinear!).
+   - Di Aseprite / Photoshop / GIMP, ubah ukuran kanvas ke **`64×64`** (Hero/Monster), **`96×96`** (`hero_barista_portrait`), **`32×32`** (Item/Kartu), **`24×24`** (Micro Icon), **`360×320`** (Biome Battle), atau **`180×320`** (`bg_title`/`bg_board`) menggunakan resampling **`Nearest Neighbor`** (bukan Bicubic/Bilinear!).
 3. **Binarisasi Alpha & Rapikan Outline**:
    - Pastikan tidak ada piksel setengah transparan (`alpha` hanya `0` atau `255` — di Aseprite bisa pakai *Posterize Alpha* / *Threshold*).
    - Pertegas garis luar dengan `#1E1410` selebar `1px` dan hapus piksel liar (*orphan pixels*) yang terlepas dari siluet.
 4. **Simpan & Uji di Brew Brawl**:
-   - Simpan sebagai **PNG RGBA 8-bit skala `1×`** ke folder `public/assets/...` sesuai `masterconfig.json`, atau uji cepat via tab **Gambar & Audio → Ganti Gambar** di Dev Studio *(catatan: upload lokal memakai URL sementara browser untuk pratinjau cepat; untuk rilis permanen, taruh file PNG ke `public/assets/` dan pertahankan path relatif `./assets/...` di `masterconfig.json`)*.
+   - Simpan sebagai **PNG RGBA 8-bit skala `1×`** ke folder `public/assets/...` sesuai `masterconfig.json`, atau uji langsung via **`Gambar & Audio → Ganti Gambar`** maupun **`Upload Spritesheet`** di Dev Studio (kini disimpan sebagai `data:` URL dan bisa ditekan **`Simpan`** agar langsung aktif di `Mode Produksi` / `?demo=0`). Untuk build produksi final yang ramping, taruh PNG ke `public/assets/` dan pakai path relatif `./assets/...` di `masterconfig.json`.
 
 ---
 
@@ -200,7 +203,7 @@ Jika ingin menambah **1 Monster + 1 Menu Level + 1 Kartu Skill baru** ke `gameco
   ]
 }
 ```
-*(Jangan lupa daftarkan `"enemy_caramel_slime": "./assets/characters/enemies/enemy_caramel_slime.png"` di blok `assets.images`!)*
+*(Jangan lupa daftarkan `"enemy_caramel_slime": "./assets/characters/enemies/enemy_caramel_slime.png"` di blok `assets.images`, serta opsional entri animasi 4-state di `assets.spritesheets` dan `"stageOverride": { "bgKey": "bg_battle_forest", "ambientFx": "fireflies" }` pada item `tasks[]`!)*
 
 ### Tambah Kartu Skill Baru (`cards[]`)
 ```json

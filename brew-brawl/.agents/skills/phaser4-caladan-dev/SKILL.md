@@ -28,11 +28,11 @@ description: >-
 
 ## 2. Mobile-First Portrait Layout (`720 x 1280` Logical Resolution)
 Keep all interactive elements inside the `720x1280` logical canvas (`Phaser.Scale.FIT`, `Phaser.Scale.CENTER_BOTH`).
-Battle Arena zone proportions from GDD:
-- **Top HUD (~12% / ~154px)**: Back button, active menu target pill, turn counter pill, audio mute toggle.
-- **Battle Stage (~43% / ~550px)**: Interior background, Hero (left), Enemy (right) + Enemy Intent badge (tappable for tooltip) + HP bars + Shield badges + Helper prompt strip + floating damage/particles layer.
-- **Status / Action Strip (~10% / ~128px)**: Energy badge (`3/3`), active buff pill (`2x ATK`), and thumb-reachable End Turn button on the right.
-- **Card Hand / Thumb Zone (~35% / ~448px)**: Spacious `2x2` grid for up to 4 cards with color-coded category stripe (`cardAttack`, `cardDefend`, `cardUtility`), cost badge, icon, title, and short effect badge. Single-tap execution.
+Battle Arena zone proportions (`ui.layout.battle`):
+- **Top HUD (~10% / ~128px)**: Back button, active menu target pill, turn counter pill, audio mute toggle.
+- **Battle Stage (~50% / ~640px)**: Dynamic biome background + live ambient FX (`breeze`, `fireflies`, `dust`, `embers`, `steam`), Hero (left), Enemy (right) + Enemy Intent badge (tappable for tooltip) + HP bars + Shield badges + Helper prompt strip + floating damage/particles layer.
+- **Status / Action Strip (~8% / ~102px)**: Energy badge (`3/3`), active buff pill (`2x ATK`), and thumb-reachable End Turn button on the right.
+- **Card Hand / Thumb Zone (~32% / ~410px)**: Arched Fan Hand (`handMode: "fan"`, with `"grid"` fallback) using `card_textures_sheet` (`71×95` @ `2.5×`) portrait frames, 2-step touch inspect/swipe-up + desktop hover/click, and corner `Dek`/`Buang` pills.
 
 ## 3. Fighting-Game Juice Pattern
 From `rules.juice` in JSON config:

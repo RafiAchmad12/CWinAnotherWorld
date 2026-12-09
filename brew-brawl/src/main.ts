@@ -93,6 +93,15 @@ async function bootstrap(): Promise<void> {
         getTexturePreviewSource(key: string) {
             return controller?.getTexturePreviewSource(key) ?? null;
         },
+        jumpToScene(sceneKey, opts) {
+            controller?.jumpToScene(sceneKey, opts);
+        },
+        getActiveSceneKey() {
+            return controller?.getActiveSceneKey() ?? null;
+        },
+        previewAudioKey(audioKey: string) {
+            controller?.previewAudioKey(audioKey);
+        },
         onOutput(listener) {
             return subscribeGameOutput(listener);
         }

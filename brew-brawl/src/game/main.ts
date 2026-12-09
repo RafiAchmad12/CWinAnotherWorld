@@ -9,6 +9,7 @@ import { TitleScene } from './scenes/TitleScene';
 import { AudioManager } from './systems/AudioManager';
 import { GameStore } from './systems/GameStore';
 import type { GameConfig } from './types/config';
+import type { ShiftCompletedPayload, StudioSceneTarget } from './types/game';
 
 export class BrewBrawlGameController {
     private game: Game;
@@ -126,6 +127,86 @@ export class BrewBrawlGameController {
         }
 
         playable.scene.restart(returnData as Record<string, unknown> | undefined);
+    }
+
+    public getActiveSceneKey(): StudioSceneTarget | null {
+        const active = this.game.scene.getScenes(true);
+        const match = active.find((s) =>
+            ['TitleScene', 'OrderBoardScene', 'BattleScene', 'ResultScene'].includes(s.scene.key)
+        );
+        return (match?.scene.key as StudioSceneTarget | undefined) ?? null;
+    }
+
+    public jumpToScene(
+        sceneKey: StudioSceneTarget,
+        opts?: { taskId?: string; victory?: boolean }
+    ): void {
+        const active = this.game.scene.getScenes(true);
+        if (active.some((s) => s.scene.key === 'BootScene' || s.scene.key === 'PreloadScene')) {
+            return;
+        }
+
+        const cfg = GameStore.getConfig();
+        const task =
+            (opts?.taskId ? GameStore.getTaskById(opts.taskId) : undefined) ?? cfg.tasks[0];
+
+        if (sceneKey === 'ResultScene') {
+            const victory = opts?.victory ?? true;
+            const turns = victory ? Math.min(3, cfg.receiptRanks[0]?.maxTurns ?? 3) : 6;
+            const heroMaxHp = Math.max(1, cfg.hero.maxHp + task.modifiers.heroMaxHpDelta);
+            const rank = victory
+                ? cfg.receiptRanks.find((r) => turns <= r.maxTurns) ??
+                  cfg.receiptRanks[cfg.receiptRanks.length - 1]
+                : cfg.defeatRank;
+            const enemyNames = task.waves.map(
+                (w) => (cfg.enemies.find((e) => e.id === w.enemyId) ?? cfg.enemies[0]).name
+            );
+            const previewResult: ShiftCompletedPayload = {
+                configId: cfg.meta.configId,
+                taskId: task.id,
+                menuName: task.menuName,
+                enemyNames,
+                victory,
+                wavesCleared: victory ? task.waves.length : 0,
+                totalWaves: task.waves.length,
+                turns,
+                heroHpRemaining: victory ? Math.max(1, heroMaxHp - 6) : 0,
+                heroMaxHp,
+                totalDamageBlocked: victory ? 12 : 6,
+                score: victory ? task.rewardPoints + 190 : 0,
+                rankTitle: rank.title,
+                rankComment: rank.comment,
+                receiptNote: task.receiptNote,
+                completedTaskIds: GameStore.getSession().completedTaskIds,
+                allTasksCompleted: false
+            };
+            GameStore.setLastResult(previewResult);
+        }
+
+        const currentPlayable = this.getActiveSceneKey();
+        if (currentPlayable === sceneKey && sceneKey !== 'ResultScene' && !opts?.taskId) {
+            return;
+        }
+
+        for (const scene of active) {
+            this.game.scene.stop(scene.scene.key);
+        }
+        if (sceneKey === 'BattleScene') {
+            this.game.scene.start('BattleScene', { taskId: task.id });
+        } else {
+            this.game.scene.start(sceneKey);
+        }
+    }
+
+    public previewAudioKey(audioKey: string): void {
+        const active = this.game.scene.getScenes(true)[0];
+        if (!active) return;
+        AudioManager.unlock();
+        if (audioKey.startsWith('bgm_')) {
+            AudioManager.startBgm(active, audioKey, GameStore.getConfig());
+        } else {
+            AudioManager.playSfx(active, audioKey);
+        }
     }
 
     public getTexturePreviewSource(key: string): HTMLImageElement | HTMLCanvasElement | null {

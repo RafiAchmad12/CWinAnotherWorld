@@ -9,84 +9,88 @@
 </head>
 <body>
     <div id="app">
+        <!-- Slim Top Bar (Dev Studio) -->
         <header id="demo-bar" class="demo-bar" style="display: none;">
             <div class="demo-brand-group">
-                <span class="demo-badge">DEV STUDIO</span>
-                <span id="demo-config-title" class="demo-label">MASTER CONFIG</span>
-                <span class="demo-sync-pill"><span class="sync-dot"></span>Auto Live Sync</span>
+                <div class="demo-logo-mark">BB</div>
+                <span id="demo-config-title" class="demo-label">Brew Brawl Workbench</span>
+                <span class="demo-sync-pill"><span class="sync-dot"></span>Tersinkron</span>
             </div>
             <div class="demo-actions">
                 <div id="demo-preset-buttons" class="demo-actions"></div>
-                <button id="btnResetConfig" class="demo-btn" type="button" title="Muat ulang masterconfig.json asli">Reset</button>
-                <button id="btnDownloadJson" class="demo-btn download-btn" type="button" title="Unduh masterconfig.json hasil edit">Unduh Config</button>
-                <button id="btnToggleProdView" class="demo-btn prod-btn" type="button" title="Pratinjau tampilan mobile WebView produksi">Mode Produksi (Mobile)</button>
+                <button id="btnOpenJson" class="demo-btn json-btn" type="button" title="Inspeksi & edit raw masterconfig.json">JSON</button>
+                <button id="btnResetConfig" class="demo-btn ghost-btn" type="button" title="Kembalikan ke masterconfig.json asli">Reset</button>
+                <button id="btnDownloadJson" class="demo-btn primary-btn" type="button" title="Unduh file masterconfig.json">Unduh Config</button>
+                <button id="btnToggleProdView" class="demo-btn prod-btn" type="button" title="Pratinjau tampilan mobile WebView produksi">Mode Produksi</button>
             </div>
         </header>
 
+        <!-- Main 3-Zone Workbench -->
         <main id="workbench" class="workbench">
-            <section id="editor-pane" class="editor-pane" style="display: none;" aria-label="Editor Konfigurasi Non-IT">
-                <nav id="editor-cat-tabs" class="editor-cat-tabs" aria-label="Kategori Konfigurasi"></nav>
-                <div id="editor-entity-bar" class="editor-entity-bar"></div>
-                <div id="editor-card-workspace" class="editor-card-workspace">
-                    <aside class="editor-preview-rail">
-                        <div class="preview-frame-label" id="editor-preview-label">PRATINJAU VISUAL</div>
-                        <div id="editor-preview-box" class="editor-preview-box">
-                            <canvas id="editor-preview-canvas" width="128" height="128"></canvas>
-                            <div id="editor-palette-preview" class="editor-palette-preview" style="display: none;"></div>
-                        </div>
-                        <div id="editor-preview-key" class="editor-preview-key">-</div>
-                        <label id="editor-upload-label" class="editor-upload-btn" style="display: none;">
-                            Uji Gambar Lokal
-                            <input id="editor-upload-input" type="file" accept="image/*" hidden />
-                        </label>
-                        <button id="btnOpenJson" class="demo-btn json-inspector-btn" type="button">
-                            JSON INSPECTOR
-                        </button>
-                    </aside>
+            <!-- 1. Left Vertical Navigation Rail -->
+            <aside id="editor-nav-rail" class="editor-nav-rail" style="display: none;" aria-label="Area Studio"></aside>
 
-                    <div class="editor-entity-body">
-                        <div class="editor-entity-header">
-                            <div>
-                                <div id="editor-entity-kicker" class="editor-entity-kicker">KONFIGURASI</div>
-                                <h2 id="editor-entity-title" class="editor-entity-title">-</h2>
-                            </div>
-                            <button id="btnDeleteEntity" class="editor-delete-btn" type="button" style="display: none;">Hapus Item</button>
-                        </div>
-                        <div id="editor-form-fields" class="editor-form-fields"></div>
-                    </div>
-                </div>
+            <!-- 2. Center Visual Workbench -->
+            <section id="editor-pane" class="editor-pane" style="display: none;" aria-label="Editor Konfigurasi Non-IT">
+                <div id="editor-workbench-center" class="editor-workbench-center"></div>
             </section>
 
+            <!-- 3. Right Live Device Preview Dock -->
             <section id="preview-pane" class="preview-pane">
-                <div id="preview-pane-label" class="preview-pane-label" style="display: none;">LIVE GAME PREVIEW</div>
-                <div id="game-container"></div>
+                <div id="preview-dock-header" class="preview-dock-header" style="display: none;">
+                    <div class="preview-dock-title-row">
+                        <span class="preview-pane-label">LIVE DEVICE PREVIEW</span>
+                        <span class="preview-autosync-badge">Auto-Sync Aktif</span>
+                    </div>
+                    <div id="scene-jump-bar" class="scene-jump-bar" role="tablist" aria-label="Lompat Layar Preview">
+                        <button type="button" class="scene-tab-btn" data-scene="TitleScene">Title</button>
+                        <button type="button" class="scene-tab-btn" data-scene="OrderBoardScene">Order</button>
+                        <button type="button" class="scene-tab-btn" data-scene="BattleScene">Battle</button>
+                        <button type="button" class="scene-tab-btn" data-scene="ResultScene">Struk</button>
+                    </div>
+                </div>
+
+                <div id="phone-bezel" class="phone-bezel">
+                    <div id="game-container"></div>
+                </div>
+
+                <div id="result-toggle-bar" class="result-toggle-bar" style="display: none;">
+                    <span class="result-toggle-label">Simulasi Hasil:</span>
+                    <button id="btnSimWin" type="button" class="sim-outcome-btn win active">Menang</button>
+                    <button id="btnSimLose" type="button" class="sim-outcome-btn lose">Kalah</button>
+                </div>
             </section>
         </main>
 
+        <input id="studio-local-upload" type="file" accept="image/*" hidden />
+
         <button id="btnBackToDev" class="back-to-dev-btn" type="button" style="display: none;">
-            &lt; Kembali ke Editor
+            Kembali ke Studio
         </button>
+
+        <div id="studio-toast" class="studio-toast" role="status" aria-live="polite"></div>
     </div>
 
+    <!-- JSON Inspector Modal (Dev-Only Overlay, Hidden Unless Opened) -->
     <div id="json-modal-backdrop" class="json-modal-backdrop">
         <div class="json-modal">
             <div class="json-modal-header">
                 <div class="json-modal-title-wrap">
-                    <h3>JSON INSPECTOR</h3>
+                    <h3 id="json-modal-heading">JSON INSPECTOR</h3>
                     <div class="json-scope-toggle">
-                        <button id="btnJsonScopeItem" class="demo-btn active" type="button">Item Aktif</button>
+                        <button id="btnJsonScopeItem" class="demo-btn active" type="button">Area Aktif</button>
                         <button id="btnJsonScopeFull" class="demo-btn" type="button">Full masterconfig.json</button>
                     </div>
                 </div>
-                <button id="btnCloseJsonModal" class="demo-btn" type="button">Tutup (X)</button>
+                <button id="btnCloseJsonModal" class="demo-btn ghost-btn" type="button">Tutup</button>
             </div>
             <textarea id="json-textarea" class="json-textarea" spellcheck="false"></textarea>
             <div id="json-error-bar" class="json-error-bar"></div>
             <div class="json-modal-footer">
-                <span class="json-live-hint">Perubahan JSON valid otomatis sinkron ke game</span>
+                <span class="json-live-hint">Perubahan JSON valid otomatis sinkron ke preview game</span>
                 <div class="json-footer-actions">
-                    <button id="btnCopyJsonModal" class="demo-btn" type="button">Copy</button>
-                    <button id="btnResetJsonModal" class="demo-btn" type="button">Reset Master</button>
+                    <button id="btnCopyJsonModal" class="demo-btn" type="button">Copy JSON</button>
+                    <button id="btnResetJsonModal" class="demo-btn ghost-btn" type="button">Reset Master</button>
                 </div>
             </div>
         </div>

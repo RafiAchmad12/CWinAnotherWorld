@@ -1,7 +1,7 @@
 import { isMasterConfig, MASTER_CONFIG_URL } from '../config/ConfigLoader';
 import { GameStore } from '../systems/GameStore';
-import type { BrewBrawlApi } from '../types/game';
-import { cloneJson, type NonItEditorController } from './editor/EditorForms';
+import type { BrewBrawlApi, StudioSceneTarget } from '../types/game';
+import type { NonItEditorController } from './editor/EditorForms';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
     return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -10,27 +10,33 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () => void {
     const bar = document.getElementById('demo-bar');
     const configTitleEl = document.getElementById('demo-config-title');
+    const navRail = document.getElementById('editor-nav-rail');
     const editorPane = document.getElementById('editor-pane');
+    const workbenchCenter = document.getElementById('editor-workbench-center');
+
     const previewPane = document.getElementById('preview-pane');
-    const previewLabel = document.getElementById('preview-pane-label');
+    const previewHeader = document.getElementById('preview-dock-header');
+    const phoneBezel = document.getElementById('phone-bezel');
     const gameContainer = document.getElementById('game-container');
     const presetContainer = document.getElementById('demo-preset-buttons');
 
+    const sceneJumpBar = document.getElementById('scene-jump-bar');
+    const resultToggleBar = document.getElementById('result-toggle-bar');
+    const btnSimWin = document.getElementById('btnSimWin');
+    const btnSimLose = document.getElementById('btnSimLose');
+
+    const btnOpenJson = document.getElementById('btnOpenJson');
     const btnResetTop = document.getElementById('btnResetConfig');
     const btnDownload = document.getElementById('btnDownloadJson');
     const btnProdToggle = document.getElementById('btnToggleProdView');
     const btnBackToDev = document.getElementById('btnBackToDev');
 
-    // Preview rail + JSON inspector elements
-    const previewCanvas = document.getElementById('editor-preview-canvas') as HTMLCanvasElement | null;
-    const palettePreview = document.getElementById('editor-palette-preview');
-    const previewKeyEl = document.getElementById('editor-preview-key');
-    const uploadLabel = document.getElementById('editor-upload-label');
-    const uploadInput = document.getElementById('editor-upload-input') as HTMLInputElement | null;
-    const btnOpenJson = document.getElementById('btnOpenJson');
+    const localUploadInput = document.getElementById('studio-local-upload') as HTMLInputElement | null;
+    const toastEl = document.getElementById('studio-toast');
 
     // JSON Inspector modal elements
     const backdrop = document.getElementById('json-modal-backdrop');
+    const modalHeading = document.getElementById('json-modal-heading');
     const textarea = document.getElementById('json-textarea') as HTMLTextAreaElement | null;
     const errorBar = document.getElementById('json-error-bar');
     const btnClose = document.getElementById('btnCloseJsonModal');
@@ -45,14 +51,28 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
     let isCommittingFromForm = false;
     let isApplyingFromJson = false;
     let jsonScope: 'item' | 'full' = 'item';
+    let simVictory = true;
+    let lastKnownScene: StudioSceneTarget = 'TitleScene';
+    let pendingUploadKey: string | null = null;
     let lastUploadObjectUrl: string | null = null;
+    let toastTimer: number | null = null;
+
+    const showToast = (msg: string) => {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        if (toastTimer !== null) window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => {
+            toastEl.classList.remove('show');
+        }, 2100);
+    };
 
     const getRawRoot = (): Record<string, unknown> => {
         const raw = GameStore.getRawConfig();
         if (isRecord(raw)) {
-            return cloneJson(raw);
+            return JSON.parse(JSON.stringify(raw)) as Record<string, unknown>;
         }
-        return cloneJson(GameStore.getConfig() as unknown as Record<string, unknown>);
+        return JSON.parse(JSON.stringify(GameStore.getConfig())) as Record<string, unknown>;
     };
 
     const getEditableTarget = (rawRoot: Record<string, unknown>): Record<string, unknown> => {
@@ -64,6 +84,49 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
             }
         }
         return rawRoot;
+    };
+
+    const drawTextureToCanvas = (cv: HTMLCanvasElement, key: string) => {
+        const ctx = cv.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        ctx.imageSmoothingEnabled = false;
+
+        const src = key ? api.getTexturePreviewSource?.(key) : null;
+        if (!src) return;
+
+        const sw = src instanceof HTMLImageElement ? src.naturalWidth || src.width : src.width;
+        const sh = src instanceof HTMLImageElement ? src.naturalHeight || src.height : src.height;
+        if (sw <= 0 || sh <= 0) return;
+
+        const scale = Math.min(cv.width / sw, cv.height / sh);
+        const dw = Math.round(sw * scale);
+        const dh = Math.round(sh * scale);
+        const dx = Math.floor((cv.width - dw) / 2);
+        const dy = Math.floor((cv.height - dh) / 2);
+        ctx.drawImage(src, dx, dy, dw, dh);
+    };
+
+    const syncSceneJumpUi = (forcedScene?: StudioSceneTarget) => {
+        const resolved = forcedScene ?? api.getActiveSceneKey?.() ?? lastKnownScene;
+        lastKnownScene = resolved;
+        const activeScene = resolved;
+        sceneJumpBar?.querySelectorAll<HTMLButtonElement>('.scene-tab-btn').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.scene === activeScene);
+        });
+        if (resultToggleBar) {
+            resultToggleBar.style.display = activeScene === 'ResultScene' ? 'flex' : 'none';
+        }
+        btnSimWin?.classList.toggle('active', simVictory);
+        btnSimLose?.classList.toggle('active', !simVictory);
+    };
+
+    const jumpPreviewScene = (targetScene: StudioSceneTarget, victoryOverride?: boolean) => {
+        if (victoryOverride !== undefined) {
+            simVictory = victoryOverride;
+        }
+        api.jumpToScene?.(targetScene, { victory: simVictory });
+        syncSceneJumpUi(targetScene);
     };
 
     const commitMutation = (mutator: (draft: Record<string, unknown>) => void) => {
@@ -85,104 +148,50 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
     const ensureEditorMounted = async () => {
         if (editorController) return;
         if (!editorLoadPromise) {
-            editorLoadPromise = import('./editor/EditorForms').then(({ NonItEditorController }) => {
-                const catTabs = document.getElementById('editor-cat-tabs');
-                const entityBar = document.getElementById('editor-entity-bar');
-                const entityKicker = document.getElementById('editor-entity-kicker');
-                const entityTitle = document.getElementById('editor-entity-title');
-                const btnDelete = document.getElementById('btnDeleteEntity') as HTMLButtonElement | null;
-                const formFields = document.getElementById('editor-form-fields');
-                if (!catTabs || !entityBar || !entityKicker || !entityTitle || !btnDelete || !formFields) {
-                    return;
-                }
+            editorLoadPromise = Promise.all([
+                import('./editor/EditorForms'),
+                import('./editor/lucideIcons'),
+                import('lucide')
+            ]).then(([{ NonItEditorController }, { setButtonWithIcon }, lucideIcons]) => {
+                // Hydrate shell controls with crisp Lucide icons (zero emoji)
+                setButtonWithIcon(btnOpenJson, lucideIcons.Code2, 'JSON', 14);
+                setButtonWithIcon(btnResetTop, lucideIcons.RotateCcw, 'Reset', 14);
+                setButtonWithIcon(btnDownload, lucideIcons.Download, 'Unduh Config', 14);
+                setButtonWithIcon(btnProdToggle, lucideIcons.Smartphone, 'Mode Produksi', 14);
+                setButtonWithIcon(btnBackToDev, lucideIcons.ArrowLeft, 'Kembali ke Studio', 14);
+                setButtonWithIcon(modalHeading, lucideIcons.Code2, 'JSON INSPECTOR', 15);
+                setButtonWithIcon(btnClose, lucideIcons.X, 'Tutup', 14);
+                setButtonWithIcon(btnCopyModal, lucideIcons.Copy, 'Copy JSON', 14);
+                setButtonWithIcon(btnResetModal, lucideIcons.RotateCcw, 'Reset Master', 14);
 
-                editorController = new NonItEditorController(
-                    {
-                        catTabs,
-                        entityBar,
-                        entityKicker,
-                        entityTitle,
-                        btnDelete,
-                        formFields
+                if (!navRail || !workbenchCenter) return;
+
+                editorController = new NonItEditorController(navRail, workbenchCenter, {
+                    getEditableRoot: () => getEditableTarget(getRawRoot()),
+                    getNormalized: () => GameStore.getConfig(),
+                    commitMutation,
+                    drawTexture: drawTextureToCanvas,
+                    requestImageUpload: (textureKey: string) => {
+                        pendingUploadKey = textureKey;
+                        localUploadInput?.click();
                     },
-                    () => getEditableTarget(getRawRoot()),
-                    () => GameStore.getConfig(),
-                    commitMutation
-                );
+                    previewAudio: (audioKey: string) => {
+                        api.previewAudioKey?.(audioKey);
+                        showToast(`Memutar pratinjau ${audioKey}`);
+                    },
+                    onSectionChanged: (_section, targetScene) => {
+                        if (targetScene) {
+                            jumpPreviewScene(targetScene);
+                        } else {
+                            syncSceneJumpUi();
+                        }
+                    }
+                });
                 editorController.render(false);
-                syncPreviewBox();
+                syncSceneJumpUi();
             });
         }
         await editorLoadPromise;
-    };
-
-    const syncPreviewBox = () => {
-        if (!editorController) return;
-        const info = editorController.getPreviewInfo();
-        const cfg = GameStore.getConfig();
-
-        if (previewKeyEl) {
-            previewKeyEl.textContent = info.label;
-        }
-        if (uploadLabel) {
-            uploadLabel.style.display = info.allowUpload ? 'block' : 'none';
-        }
-
-        if (info.mode === 'palette') {
-            if (previewCanvas) previewCanvas.style.display = 'none';
-            if (palettePreview) {
-                palettePreview.style.display = 'grid';
-                palettePreview.innerHTML = '';
-                const p = cfg.theme.palette;
-                const swatches = [
-                    p.primary,
-                    p.secondary,
-                    p.accent,
-                    p.bgStageTop,
-                    p.bgStageBottom,
-                    p.panelBg,
-                    p.cardAttack,
-                    p.cardDefend,
-                    p.cardUtility
-                ];
-                for (const hex of swatches) {
-                    const box = document.createElement('div');
-                    box.className = 'palette-swatch-mini';
-                    box.style.backgroundColor = hex;
-                    box.title = hex;
-                    palettePreview.appendChild(box);
-                }
-            }
-            return;
-        }
-
-        if (palettePreview) palettePreview.style.display = 'none';
-        if (previewCanvas) {
-            previewCanvas.style.display = 'block';
-            const ctx = previewCanvas.getContext('2d');
-            if (!ctx) return;
-            ctx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
-            ctx.imageSmoothingEnabled = false;
-
-            const src = info.textureKey ? api.getTexturePreviewSource?.(info.textureKey) : null;
-            if (src) {
-                const sw = src instanceof HTMLImageElement ? src.naturalWidth || src.width : src.width;
-                const sh = src instanceof HTMLImageElement ? src.naturalHeight || src.height : src.height;
-                if (sw > 0 && sh > 0) {
-                    const scale = Math.min(previewCanvas.width / sw, previewCanvas.height / sh);
-                    const dw = Math.round(sw * scale);
-                    const dh = Math.round(sh * scale);
-                    const dx = Math.floor((previewCanvas.width - dw) / 2);
-                    const dy = Math.floor((previewCanvas.height - dh) / 2);
-                    ctx.drawImage(src, dx, dy, dw, dh);
-                }
-            } else {
-                ctx.fillStyle = 'rgba(255,255,255,0.28)';
-                ctx.font = 'bold 12px monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText('Loading...', previewCanvas.width / 2, previewCanvas.height / 2);
-            }
-        }
     };
 
     const renderPresetButtons = () => {
@@ -191,9 +200,7 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         const activeKey = api.getSessionState().presetKey;
         presetContainer.innerHTML = '';
 
-        if (presets.length <= 1) {
-            return;
-        }
+        if (presets.length <= 1) return;
 
         for (const preset of presets) {
             const btn = document.createElement('button');
@@ -217,10 +224,19 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         let availH = window.innerHeight;
 
         if (isDevMode && previewPane) {
-            const rect = previewPane.getBoundingClientRect();
-            const labelH = previewLabel ? previewLabel.getBoundingClientRect().height + 10 : 0;
-            availW = Math.max(200, Math.floor(rect.width - 28));
-            availH = Math.max(200, Math.floor(rect.height - labelH - 24));
+            const paneRect = previewPane.getBoundingClientRect();
+            const headerH = previewHeader ? previewHeader.getBoundingClientRect().height + 12 : 0;
+            const resH =
+                resultToggleBar && resultToggleBar.style.display !== 'none'
+                    ? resultToggleBar.getBoundingClientRect().height + 12
+                    : 0;
+            availW = Math.max(180, Math.floor(paneRect.width - 52));
+            availH = Math.max(220, Math.floor(paneRect.height - headerH - resH - 46));
+            if (phoneBezel) {
+                phoneBezel.style.maxHeight = `${availH + 22}px`;
+            }
+        } else if (phoneBezel) {
+            phoneBezel.style.maxHeight = '';
         }
 
         let boxW = Math.floor(availH * aspect);
@@ -243,10 +259,11 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         const isDevMode = cfg.meta.showDemoBar && !prodPreviewHidden;
 
         if (bar) bar.style.display = isDevMode ? 'flex' : 'none';
+        if (navRail) navRail.style.display = isDevMode ? 'flex' : 'none';
         if (editorPane) editorPane.style.display = isDevMode ? 'flex' : 'none';
-        if (previewLabel) previewLabel.style.display = isDevMode ? 'block' : 'none';
+        if (previewHeader) previewHeader.style.display = isDevMode ? 'flex' : 'none';
         if (btnBackToDev) {
-            btnBackToDev.style.display = cfg.meta.showDemoBar && prodPreviewHidden ? 'inline-block' : 'none';
+            btnBackToDev.style.display = cfg.meta.showDemoBar && prodPreviewHidden ? 'inline-flex' : 'none';
         }
         if (configTitleEl) {
             configTitleEl.textContent = `${cfg.meta.brandName} • ${cfg.meta.gameTitle}`;
@@ -260,9 +277,9 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
                 if (!isCommittingFromForm) {
                     editorController?.render(true);
                 } else {
-                    editorController?.updateTitleAndPillsOnly();
+                    editorController?.refreshLivePreviewsOnly();
                 }
-                syncPreviewBox();
+                syncSceneJumpUi();
                 if (backdrop?.classList.contains('open') && !isApplyingFromJson) {
                     populateJsonTextarea();
                 }
@@ -322,10 +339,22 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
                 populateJsonTextarea();
             }
             showError(null);
+            showToast('Konfigurasi dikembalikan ke masterconfig.json');
         } catch (err) {
             showError(err instanceof Error ? err.message : String(err));
         }
     };
+
+    // Scene Jump & Result outcome listeners
+    sceneJumpBar?.querySelectorAll<HTMLButtonElement>('.scene-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const target = btn.dataset.scene as StudioSceneTarget | undefined;
+            if (target) jumpPreviewScene(target);
+        });
+    });
+
+    btnSimWin?.addEventListener('click', () => jumpPreviewScene('ResultScene', true));
+    btnSimLose?.addEventListener('click', () => jumpPreviewScene('ResultScene', false));
 
     btnOpenJson?.addEventListener('click', openModal);
     btnClose?.addEventListener('click', closeModal);
@@ -377,14 +406,11 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
     btnCopyModal?.addEventListener('click', () => {
         if (!textarea) return;
         void navigator.clipboard?.writeText(textarea.value);
+        showToast('JSON disalin ke clipboard');
     });
 
-    btnResetModal?.addEventListener('click', () => {
-        void resetToMasterFile();
-    });
-    btnResetTop?.addEventListener('click', () => {
-        void resetToMasterFile();
-    });
+    btnResetModal?.addEventListener('click', () => void resetToMasterFile());
+    btnResetTop?.addEventListener('click', () => void resetToMasterFile());
 
     btnDownload?.addEventListener('click', () => {
         const raw = getRawRoot();
@@ -397,20 +423,18 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
+        showToast('masterconfig.json berhasil diunduh');
     });
 
-    uploadInput?.addEventListener('change', () => {
-        const file = uploadInput.files?.[0];
-        if (!file || !editorController) return;
-        const info = editorController.getPreviewInfo();
-        if (!info.textureKey) return;
+    localUploadInput?.addEventListener('change', () => {
+        const file = localUploadInput.files?.[0];
+        if (!file || !pendingUploadKey) return;
 
-        if (lastUploadObjectUrl) {
-            URL.revokeObjectURL(lastUploadObjectUrl);
-        }
+        if (lastUploadObjectUrl) URL.revokeObjectURL(lastUploadObjectUrl);
         const objUrl = URL.createObjectURL(file);
         lastUploadObjectUrl = objUrl;
-        const targetKey = info.textureKey;
+        const targetKey = pendingUploadKey;
+        pendingUploadKey = null;
 
         commitMutation((draft) => {
             if (!isRecord(draft.assets)) draft.assets = {};
@@ -418,8 +442,8 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
             if (!isRecord(assets.images)) assets.images = {};
             (assets.images as Record<string, string>)[targetKey] = objUrl;
         });
-        editorController.render(true);
-        uploadInput.value = '';
+        showToast(`Gambar uji terpasang untuk ${targetKey}`);
+        localUploadInput.value = '';
     });
 
     btnProdToggle?.addEventListener('click', () => {
@@ -434,13 +458,13 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
 
     api.onOutput((ev) => {
         if (ev.type === 'game:ready' || ev.type === 'config:swapped') {
-            syncPreviewBox();
+            editorController?.refreshAllCanvases();
+            syncSceneJumpUi();
+        } else if (ev.type === 'shift:started') {
+            syncSceneJumpUi('BattleScene');
+        } else if (ev.type === 'shift:completed') {
+            syncSceneJumpUi('ResultScene');
         }
-    });
-
-    // Click preview rail or switch tabs -> ensure preview stays fresh on tab clicks
-    editorPane?.addEventListener('click', () => {
-        window.requestAnimationFrame(syncPreviewBox);
     });
 
     window.addEventListener('resize', syncLayout);

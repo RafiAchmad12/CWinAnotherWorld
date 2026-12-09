@@ -105,6 +105,8 @@ export type GameOutputEvent =
 
 export type GameOutputListener = (event: GameOutputEvent) => void;
 
+export type StudioSceneTarget = 'TitleScene' | 'OrderBoardScene' | 'BattleScene' | 'ResultScene';
+
 export interface BrewBrawlApi {
     getActiveConfig(): GameConfig;
     getPresets(): PresetDescriptor[];
@@ -112,5 +114,8 @@ export interface BrewBrawlApi {
     switchPreset(presetKey: string): Promise<void>;
     loadConfig(rawConfig: unknown, label?: string): Promise<void>;
     getTexturePreviewSource?(key: string): HTMLImageElement | HTMLCanvasElement | null;
+    jumpToScene?(sceneKey: StudioSceneTarget, opts?: { taskId?: string; victory?: boolean }): void;
+    getActiveSceneKey?(): StudioSceneTarget | null;
+    previewAudioKey?(audioKey: string): void;
     onOutput(listener: GameOutputListener): () => void;
 }

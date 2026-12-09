@@ -723,6 +723,36 @@ html, body {
     background: var(--studio-hover);
 }
 
+.anim-preview-bar {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.anim-state-btn {
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--studio-border-strong);
+    background: var(--studio-surface-2);
+    color: var(--studio-text-body);
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.anim-state-btn:hover {
+    background: var(--studio-hover);
+}
+
+.anim-state-btn.active {
+    background: var(--studio-accent-bg);
+    border-color: var(--studio-accent);
+    color: #ffffff;
+}
+
 /* Pill Toggle Switch (Modern Non-IT UX) */
 .toggle-row {
     display: flex;

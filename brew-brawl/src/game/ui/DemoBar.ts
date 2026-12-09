@@ -1,6 +1,6 @@
 import { isMasterConfig, MASTER_CONFIG_URL } from '../config/ConfigLoader';
 import { GameStore } from '../systems/GameStore';
-import type { BrewBrawlApi, StudioSceneTarget } from '../types/game';
+import type { BrewBrawlApi, StudioSceneTarget, UnitAnimState } from '../types/game';
 import type { NonItEditorController } from './editor/EditorForms';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -54,6 +54,7 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
     let simVictory = true;
     let lastKnownScene: StudioSceneTarget = 'TitleScene';
     let pendingUploadKey: string | null = null;
+    let pendingUploadMode: 'image' | 'spritesheet' = 'image';
     let lastUploadObjectUrl: string | null = null;
     let toastTimer: number | null = null;
 
@@ -86,11 +87,23 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         return rawRoot;
     };
 
-    const drawTextureToCanvas = (cv: HTMLCanvasElement, key: string) => {
+    const drawTextureToCanvas = (cv: HTMLCanvasElement, key: string, frameIndex = 0) => {
         const ctx = cv.getContext('2d');
         if (!ctx) return;
         ctx.clearRect(0, 0, cv.width, cv.height);
         ctx.imageSmoothingEnabled = false;
+
+        const info = key ? api.getTextureFrameInfo?.(key, frameIndex) : null;
+        if (info) {
+            if (info.sw <= 0 || info.sh <= 0) return;
+            const scale = Math.min(cv.width / info.sw, cv.height / info.sh);
+            const dw = Math.round(info.sw * scale);
+            const dh = Math.round(info.sh * scale);
+            const dx = Math.floor((cv.width - dw) / 2);
+            const dy = Math.floor((cv.height - dh) / 2);
+            ctx.drawImage(info.source, info.sx, info.sy, info.sw, info.sh, dx, dy, dw, dh);
+            return;
+        }
 
         const src = key ? api.getTexturePreviewSource?.(key) : null;
         if (!src) return;
@@ -178,9 +191,13 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
                     getNormalized: () => GameStore.getConfig(),
                     commitMutation,
                     drawTexture: drawTextureToCanvas,
-                    requestImageUpload: (textureKey: string) => {
+                    requestImageUpload: (textureKey: string, mode: 'image' | 'spritesheet' = 'image') => {
                         pendingUploadKey = textureKey;
+                        pendingUploadMode = mode;
                         localUploadInput?.click();
+                    },
+                    previewUnitAnim: (unit: 'hero' | 'enemy', animName: UnitAnimState) => {
+                        api.previewUnitAnim?.(unit, animName);
                     },
                     previewAudio: (audioKey: string) => {
                         api.previewAudioKey?.(audioKey);
@@ -441,15 +458,55 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         const objUrl = URL.createObjectURL(file);
         lastUploadObjectUrl = objUrl;
         const targetKey = pendingUploadKey;
+        const mode = pendingUploadMode;
         pendingUploadKey = null;
+        pendingUploadMode = 'image';
 
-        commitMutation((draft) => {
-            if (!isRecord(draft.assets)) draft.assets = {};
-            const assets = draft.assets as Record<string, unknown>;
-            if (!isRecord(assets.images)) assets.images = {};
-            (assets.images as Record<string, string>)[targetKey] = objUrl;
-        });
-        showToast(`Gambar uji terpasang untuk ${targetKey}`);
+        if (mode === 'spritesheet') {
+            const probeImg = new Image();
+            probeImg.onload = () => {
+                const fh = Math.max(16, probeImg.naturalHeight || 64);
+                const fw = probeImg.naturalWidth >= fh * 2 ? fh : Math.max(16, probeImg.naturalWidth || 64);
+                const framesCount = Math.max(1, Math.floor((probeImg.naturalWidth || fw) / fw));
+                commitMutation((draft) => {
+                    if (!isRecord(draft.assets)) draft.assets = {};
+                    const assets = draft.assets as Record<string, unknown>;
+                    if (!isRecord(assets.spritesheets)) assets.spritesheets = {};
+                    const sheets = assets.spritesheets as Record<string, unknown>;
+                    const prevSheet = isRecord(sheets[targetKey]) ? (sheets[targetKey] as Record<string, unknown>) : {};
+                    const defaultAnims =
+                        framesCount >= 10
+                            ? {
+                                  idle: { start: 0, end: 2, frameRate: 5, repeat: -1 },
+                                  attack: { start: 3, end: 5, frameRate: 12, repeat: 0 },
+                                  hit: { start: 6, end: 7, frameRate: 10, repeat: 0 },
+                                  dead: { start: 8, end: 9, frameRate: 6, repeat: 0 }
+                              }
+                            : {
+                                  idle: { start: 0, end: Math.max(0, framesCount - 1), frameRate: 5, repeat: -1 }
+                              };
+                    sheets[targetKey] = {
+                        url: objUrl,
+                        frameWidth: fw,
+                        frameHeight: fh,
+                        animations: isRecord(prevSheet.animations) ? prevSheet.animations : defaultAnims
+                    };
+                });
+                showToast(`Spritesheet terpasang untuk ${targetKey} (${framesCount} frame)`);
+            };
+            probeImg.src = objUrl;
+        } else {
+            commitMutation((draft) => {
+                if (!isRecord(draft.assets)) draft.assets = {};
+                const assets = draft.assets as Record<string, unknown>;
+                if (!isRecord(assets.images)) assets.images = {};
+                (assets.images as Record<string, string>)[targetKey] = objUrl;
+                if (isRecord(assets.spritesheets)) {
+                    delete (assets.spritesheets as Record<string, unknown>)[targetKey];
+                }
+            });
+            showToast(`Gambar statis terpasang untuk ${targetKey}`);
+        }
         localUploadInput.value = '';
     });
 

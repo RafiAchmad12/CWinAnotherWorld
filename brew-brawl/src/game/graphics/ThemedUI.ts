@@ -187,11 +187,14 @@ export function createEntityDisplay(
     y: number,
     textureKey: string,
     width: number,
-    height: number
+    height: number,
+    playIdle = true
 ): GameObjects.Sprite {
-    const sprite = scene.add.sprite(x, y, textureKey).setDisplaySize(width, height);
+    const tex = scene.textures.exists(textureKey) ? scene.textures.get(textureKey) : null;
+    const initialFrame = tex && tex.has('0') ? 0 : undefined;
+    const sprite = scene.add.sprite(x, y, textureKey, initialFrame).setDisplaySize(width, height);
     const idleAnim = `${textureKey}:idle`;
-    if (scene.anims.exists(idleAnim)) {
+    if (playIdle && scene.anims.exists(idleAnim)) {
         sprite.play(idleAnim);
     }
     return sprite;
@@ -203,12 +206,16 @@ export function playEntityAnim(
     textureKey: string,
     animName: string
 ): void {
-    const targetAnim = `${textureKey}:${animName}`;
+    let targetAnim = `${textureKey}:${animName}`;
+    if (!scene.anims.exists(targetAnim) && animName === 'dead') {
+        targetAnim = `${textureKey}:ko`;
+    }
     if (!scene.anims.exists(targetAnim)) return;
 
     sprite.play(targetAnim);
+    const isTerminal = animName === 'dead' || animName === 'ko';
     const idleAnim = `${textureKey}:idle`;
-    if (animName !== 'idle' && scene.anims.exists(idleAnim)) {
+    if (!isTerminal && animName !== 'idle' && scene.anims.exists(idleAnim)) {
         sprite.once(`animationcomplete-${targetAnim}`, () => {
             if (sprite.scene) {
                 sprite.play(idleAnim);

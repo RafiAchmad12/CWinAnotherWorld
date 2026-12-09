@@ -1,6 +1,7 @@
 import { Cameras, GameObjects, Scene } from 'phaser';
 import { formatCopy, hexToNumber } from '../config/ConfigLoader';
 import {
+    createEntityDisplay,
     createNineSliceButton,
     createPanel,
     createPixelSceneBackdrop,
@@ -291,7 +292,7 @@ export class OrderBoardScene extends Scene {
         container.add(titleTxt);
 
         if (config.ui.layout.orderBoard.showEnemyPreview) {
-            const previewSprite = this.add.image(-158, -10, enemy.spriteKey).setDisplaySize(34, 34);
+            const previewSprite = createEntityDisplay(this, -158, -10, enemy.spriteKey, 34, 34, false);
             const enemyLabel = formatCopy(config.ui.copy.taskEnemyFormat, { enemyName: enemy.name });
             const waveSuffix =
                 task.waves.length > 1

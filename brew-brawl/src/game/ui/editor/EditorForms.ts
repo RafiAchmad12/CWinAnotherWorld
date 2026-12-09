@@ -23,7 +23,7 @@ import type {
     TaskDef,
     UnlockRuleType
 } from '../../types/config';
-import type { StudioSceneTarget } from '../../types/game';
+import type { StudioSceneTarget, UnitAnimState } from '../../types/game';
 import { makeLucideIcon } from './lucideIcons';
 import {
     createAddRowButton,
@@ -96,8 +96,9 @@ export interface EditorWorkbenchCallbacks {
     getEditableRoot: () => Record<string, unknown>;
     getNormalized: () => GameConfig;
     commitMutation: (mutator: (draft: Record<string, unknown>) => void) => void;
-    drawTexture: (canvas: HTMLCanvasElement, key: string) => void;
-    requestImageUpload: (textureKey: string) => void;
+    drawTexture: (canvas: HTMLCanvasElement, key: string, frameIndex?: number) => void;
+    requestImageUpload: (textureKey: string, mode?: 'image' | 'spritesheet') => void;
+    previewUnitAnim?: (unit: 'hero' | 'enemy', animName: UnitAnimState) => void;
     previewAudio: (audioKey: string) => void;
     onSectionChanged: (
         section: EditorSectionId,
@@ -119,6 +120,8 @@ export class NonItEditorController {
 
     private livePreviewHost: HTMLElement | null = null;
     private liveThemeSwatchHost: HTMLElement | null = null;
+    private previewAnimTimer: number | null = null;
+    private activeUnitAnim: UnitAnimState = 'idle';
 
     constructor(
         private readonly navRail: HTMLElement,
@@ -269,6 +272,7 @@ export class NonItEditorController {
 
     public render(preserveScroll = true): void {
         const scrollTop = preserveScroll ? this.centerPane.scrollTop : 0;
+        this.stopSpriteAnimTimer();
         this.renderNavRail();
         this.livePreviewHost = null;
         this.liveThemeSwatchHost = null;
@@ -307,7 +311,7 @@ export class NonItEditorController {
         if (this.livePreviewHost) {
             if (this.state.section === 'cards') {
                 if (this.state.heroSelected) {
-                    this.populateSpriteStage(this.livePreviewHost, cfg.hero.spriteKey, 'Karakter Hero');
+                    this.populateSpriteStage(this.livePreviewHost, cfg.hero.spriteKey, 'Karakter Hero', 'hero');
                 } else {
                     const card = cfg.cards[this.clampIdx(this.state.cardIndex, cfg.cards.length)];
                     if (card) this.populateWysiwygCard(this.livePreviewHost, card, cfg);
@@ -315,7 +319,7 @@ export class NonItEditorController {
             } else if (this.state.section === 'orders') {
                 if (this.state.orderTab === 'monsters') {
                     const enemy = cfg.enemies[this.clampIdx(this.state.enemyIndex, cfg.enemies.length)];
-                    if (enemy) this.populateSpriteStage(this.livePreviewHost, enemy.spriteKey, `Sprite: ${enemy.name}`);
+                    if (enemy) this.populateSpriteStage(this.livePreviewHost, enemy.spriteKey, `Sprite: ${enemy.name}`, 'enemy');
                 } else {
                     const task = cfg.tasks[this.clampIdx(this.state.taskIndex, cfg.tasks.length)];
                     if (task) this.populateSpriteStage(this.livePreviewHost, task.menuIconKey, `Ikon: ${task.menuName}`);
@@ -757,12 +761,16 @@ export class NonItEditorController {
         const controlsCol = el('div', 'wysiwyg-controls-col');
 
         if (this.state.heroSelected) {
-            this.populateSpriteStage(previewSlot, cfg.hero.spriteKey, 'Karakter Hero');
+            this.populateSpriteStage(previewSlot, cfg.hero.spriteKey, 'Karakter Hero', 'hero');
+            const sheetBtn = el('button', 'icon-action-btn');
+            sheetBtn.type = 'button';
+            sheetBtn.append(makeLucideIcon(Upload, 14), el('span', undefined, 'Upload Spritesheet'));
+            sheetBtn.addEventListener('click', () => this.cb.requestImageUpload(cfg.hero.spriteKey, 'spritesheet'));
             const uploadBtn = el('button', 'icon-action-btn');
             uploadBtn.type = 'button';
-            uploadBtn.append(makeLucideIcon(Upload, 14), el('span', undefined, 'Ganti Gambar Hero'));
-            uploadBtn.addEventListener('click', () => this.cb.requestImageUpload(cfg.hero.spriteKey));
-            previewCol.append(previewSlot, uploadBtn);
+            uploadBtn.append(makeLucideIcon(Upload, 14), el('span', undefined, 'Ganti Gambar Statis'));
+            uploadBtn.addEventListener('click', () => this.cb.requestImageUpload(cfg.hero.spriteKey, 'image'));
+            previewCol.append(previewSlot, sheetBtn, uploadBtn);
             this.buildHeroControls(controlsCol, cfg);
         } else {
             const card = cfg.cards[this.state.cardIndex];
@@ -808,12 +816,175 @@ export class NonItEditorController {
         container.appendChild(box);
     }
 
-    private populateSpriteStage(container: HTMLElement, textureKey: string, label: string): void {
+    private stopSpriteAnimTimer(): void {
+        if (this.previewAnimTimer !== null) {
+            window.clearInterval(this.previewAnimTimer);
+            this.previewAnimTimer = null;
+        }
+    }
+
+    private populateSpriteStage(
+        container: HTMLElement,
+        textureKey: string,
+        label: string,
+        unitKind?: 'hero' | 'enemy'
+    ): void {
+        this.stopSpriteAnimTimer();
         container.innerHTML = '';
         container.appendChild(el('div', 'wysiwyg-col-label', label));
         const stage = el('div', 'wysiwyg-sprite-stage');
-        stage.appendChild(createTextureCanvas(textureKey, 132));
+        const cv = createTextureCanvas(textureKey, 132);
+        stage.appendChild(cv);
         container.appendChild(stage);
+
+        if (!unitKind) return;
+
+        const cfg = this.cb.getNormalized();
+        const sheet = cfg.assets.spritesheets[textureKey];
+        const anims = sheet?.animations;
+
+        const bar = el('div', 'anim-preview-bar');
+        const states: Array<{ id: UnitAnimState; label: string }> = [
+            { id: 'idle', label: 'Idle' },
+            { id: 'attack', label: 'Serang' },
+            { id: 'hit', label: 'Hit' },
+            { id: 'dead', label: 'Mati' }
+        ];
+
+        const playLocalAnim = (animName: UnitAnimState) => {
+            this.stopSpriteAnimTimer();
+            this.activeUnitAnim = animName;
+            bar.querySelectorAll<HTMLButtonElement>('.anim-state-btn').forEach((b) => {
+                b.classList.toggle('active', b.dataset.anim === animName);
+            });
+            this.cb.previewUnitAnim?.(unitKind, animName);
+
+            const animDef = anims?.[animName] ?? (animName === 'dead' ? anims?.ko : undefined);
+            if (!animDef) {
+                this.cb.drawTexture(cv, textureKey, 0);
+                return;
+            }
+
+            let cur = animDef.start;
+            this.cb.drawTexture(cv, textureKey, cur);
+            const intervalMs = Math.max(70, Math.round(1000 / Math.max(1, animDef.frameRate)));
+            this.previewAnimTimer = window.setInterval(() => {
+                if (!cv.isConnected) {
+                    this.stopSpriteAnimTimer();
+                    return;
+                }
+                if (cur < animDef.end) {
+                    cur += 1;
+                    this.cb.drawTexture(cv, textureKey, cur);
+                } else if (animDef.repeat === -1) {
+                    cur = animDef.start;
+                    this.cb.drawTexture(cv, textureKey, cur);
+                } else {
+                    this.stopSpriteAnimTimer();
+                }
+            }, intervalMs);
+        };
+
+        states.forEach((st) => {
+            const btn = el('button', `anim-state-btn${this.activeUnitAnim === st.id ? ' active' : ''}`, st.label);
+            btn.type = 'button';
+            btn.dataset.anim = st.id;
+            btn.addEventListener('click', () => playLocalAnim(st.id));
+            bar.appendChild(btn);
+        });
+        container.appendChild(bar);
+        playLocalAnim(this.activeUnitAnim);
+    }
+
+    private getCharacterSpriteOptions(cfg: GameConfig): Array<{ value: string; label: string }> {
+        const known = new Set<string>([
+            'hero_barista',
+            'enemy_bean_grizzly',
+            'enemy_leaf_slime',
+            'enemy_butter_golem',
+            'enemy_chashu_boar',
+            'enemy_nori_kraken',
+            cfg.hero.spriteKey,
+            ...cfg.enemies.map((e) => e.spriteKey),
+            ...Object.keys(cfg.assets.spritesheets)
+        ]);
+        return Array.from(known)
+            .filter(Boolean)
+            .map((key) => {
+                const hasAnim = Boolean(cfg.assets.spritesheets[key]);
+                return { value: key, label: hasAnim ? `${key} (Animasi 4-State)` : key };
+            });
+    }
+
+    private buildSpritesheetTechFields(cfg: GameConfig, targetKey: string): HTMLElement {
+        const sheet = cfg.assets.spritesheets[targetKey];
+        const wrap = el('div', 'subitem-list');
+        if (!sheet) {
+            wrap.appendChild(
+                el(
+                    'div',
+                    'field-hint',
+                    'Unit ini memakai gambar statis 1 frame. Klik "Upload Spritesheet" untuk mengaktifkan animasi Idle, Serang, Hit, dan Mati.'
+                )
+            );
+            return wrap;
+        }
+
+        const mutateSheet = (fn: (s: Record<string, unknown>) => void) => {
+            this.cb.commitMutation((d) => {
+                const assets = this.ensureObj(d, 'assets');
+                const sheets = this.ensureObj(assets, 'spritesheets');
+                const cur = this.ensureObj(sheets, targetKey);
+                fn(cur);
+            });
+        };
+
+        const row1 = el('div', 'form-grid');
+        row1.append(
+            createTextField(
+                'URL Spritesheet Animasi',
+                sheet.url,
+                (val) => mutateSheet((s) => { s.url = val; }),
+                { fullSpan: true, mono: true }
+            ),
+            createNumberStepperField('Lebar Frame (px)', sheet.frameWidth, 8, 512, 8, (val) =>
+                mutateSheet((s) => { s.frameWidth = Math.max(8, Math.round(val)); })
+            ),
+            createNumberStepperField('Tinggi Frame (px)', sheet.frameHeight, 8, 512, 8, (val) =>
+                mutateSheet((s) => { s.frameHeight = Math.max(8, Math.round(val)); })
+            )
+        );
+        wrap.appendChild(row1);
+
+        const anims = sheet.animations ?? {};
+        const animDefs: Array<{ key: UnitAnimState; label: string }> = [
+            { key: 'idle', label: 'Animasi Idle' },
+            { key: 'attack', label: 'Animasi Serang' },
+            { key: 'hit', label: 'Animasi Hit' },
+            { key: 'dead', label: 'Animasi Mati' }
+        ];
+        const animGrid = el('div', 'form-grid');
+        animDefs.forEach((a) => {
+            const cur = anims[a.key] ?? { start: 0, end: 0, frameRate: 8, repeat: a.key === 'idle' ? -1 : 0 };
+            animGrid.append(
+                createNumberStepperField(`${a.label} (Frame Awal)`, cur.start, 0, 99, 1, (val) =>
+                    mutateSheet((s) => {
+                        const aMap = this.ensureObj(s, 'animations');
+                        const entry = this.ensureObj(aMap, a.key);
+                        entry.start = Math.max(0, Math.round(val));
+                    })
+                ),
+                createNumberStepperField(`${a.label} (Frame Akhir)`, cur.end, 0, 99, 1, (val) =>
+                    mutateSheet((s) => {
+                        const aMap = this.ensureObj(s, 'animations');
+                        const entry = this.ensureObj(aMap, a.key);
+                        entry.end = Math.max(0, Math.round(val));
+                    })
+                )
+            );
+        });
+        wrap.appendChild(animGrid);
+        return wrap;
     }
 
     private buildHeroControls(col: HTMLElement, cfg: GameConfig): void {
@@ -897,6 +1068,20 @@ export class NonItEditorController {
         );
         deckGrp.append(chipWrap, addRow);
 
+        const spriteChoice = createSelectField(
+            'Pilih Sprite / Animasi Karakter',
+            cfg.hero.spriteKey,
+            this.getCharacterSpriteOptions(cfg),
+            (val) => {
+                this.cb.commitMutation((d) => {
+                    this.ensureObj(d, 'hero').spriteKey = val;
+                });
+                this.render(false);
+                this.cb.onSectionChanged('cards', 'BattleScene');
+            }
+        );
+        grp.appendChild(spriteChoice);
+
         const advGrid = el('div', 'form-grid');
         advGrid.append(
             createTextField('Sprite Key Hero', cfg.hero.spriteKey, (val) =>
@@ -904,7 +1089,7 @@ export class NonItEditorController {
                     this.ensureObj(d, 'hero').spriteKey = val;
                 }), { mono: true }
             ),
-            createTextField('Path File PNG Hero', heroUrl, (val) =>
+            createTextField('Path File PNG Statis Hero', heroUrl, (val) =>
                 this.cb.commitMutation((d) => {
                     const assets = this.ensureObj(d, 'assets');
                     this.ensureObj(assets, 'images')[cfg.hero.spriteKey] = val;
@@ -912,7 +1097,14 @@ export class NonItEditorController {
             )
         );
 
-        col.append(grp, deckGrp, createCollapsibleAdvanced('Pengaturan Teknis Aset Hero', [advGrid]));
+        col.append(
+            grp,
+            deckGrp,
+            createCollapsibleAdvanced('Pengaturan Teknis Aset & Animasi Hero', [
+                advGrid,
+                this.buildSpritesheetTechFields(cfg, cfg.hero.spriteKey)
+            ])
+        );
     }
 
     private buildCardControls(col: HTMLElement, cfg: GameConfig, idx: number, card: CardDef): void {
@@ -1130,13 +1322,18 @@ export class NonItEditorController {
         const previewCol = el('div', 'wysiwyg-preview-col');
         const previewSlot = el('div');
         this.livePreviewHost = previewSlot;
-        this.populateSpriteStage(previewSlot, enemy.spriteKey, `Sprite: ${enemy.name}`);
+        this.populateSpriteStage(previewSlot, enemy.spriteKey, `Sprite: ${enemy.name}`, 'enemy');
+
+        const sheetBtn = el('button', 'icon-action-btn');
+        sheetBtn.type = 'button';
+        sheetBtn.append(makeLucideIcon(Upload, 14), el('span', undefined, 'Upload Spritesheet'));
+        sheetBtn.addEventListener('click', () => this.cb.requestImageUpload(enemy.spriteKey, 'spritesheet'));
 
         const uploadBtn = el('button', 'icon-action-btn');
         uploadBtn.type = 'button';
-        uploadBtn.append(makeLucideIcon(Upload, 14), el('span', undefined, 'Ganti Gambar Monster'));
-        uploadBtn.addEventListener('click', () => this.cb.requestImageUpload(enemy.spriteKey));
-        previewCol.append(previewSlot, uploadBtn);
+        uploadBtn.append(makeLucideIcon(Upload, 14), el('span', undefined, 'Ganti Gambar Statis'));
+        uploadBtn.addEventListener('click', () => this.cb.requestImageUpload(enemy.spriteKey, 'image'));
+        previewCol.append(previewSlot, sheetBtn, uploadBtn);
 
         const controlsCol = el('div', 'wysiwyg-controls-col');
         const root = this.cb.getEditableRoot();
@@ -1194,6 +1391,18 @@ export class NonItEditorController {
                     this.mutateEnemy(idx, (e) => {
                         e.intentPattern = val === 'RANDOM' ? 'RANDOM' : 'SEQUENTIAL';
                     })
+            ),
+            createSelectField(
+                'Pilih Sprite / Animasi Monster',
+                enemy.spriteKey,
+                this.getCharacterSpriteOptions(cfg),
+                (val) => {
+                    this.mutateEnemy(idx, (e) => {
+                        e.spriteKey = val;
+                    });
+                    this.render(false);
+                    this.cb.onSectionChanged('orders', 'BattleScene', { enemyId: enemy.id });
+                }
             )
         );
         infoGrp.appendChild(gridForm);
@@ -1278,7 +1487,10 @@ export class NonItEditorController {
         controlsCol.append(
             infoGrp,
             intentGrp,
-            createCollapsibleAdvanced('Pengaturan Teknis Aset Monster', [advGrid])
+            createCollapsibleAdvanced('Pengaturan Teknis Aset & Animasi Monster', [
+                advGrid,
+                this.buildSpritesheetTechFields(cfg, enemy.spriteKey)
+            ])
         );
         split.append(previewCol, controlsCol);
         this.centerPane.appendChild(split);

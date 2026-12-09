@@ -10,7 +10,7 @@ import { AudioManager } from './systems/AudioManager';
 import { subscribeGameOutput } from './systems/EventBus';
 import { GameStore } from './systems/GameStore';
 import type { GameConfig } from './types/config';
-import type { ShiftCompletedPayload, StudioSceneTarget } from './types/game';
+import type { ShiftCompletedPayload, StudioSceneTarget, TextureFrameSourceInfo, UnitAnimState } from './types/game';
 
 export class BrewBrawlGameController {
     private game: Game;
@@ -229,6 +229,38 @@ export class BrewBrawlGameController {
         } else {
             AudioManager.playSfx(active, audioKey);
         }
+    }
+
+    public previewUnitAnim(unit: 'hero' | 'enemy', animName: UnitAnimState): void {
+        const battle = this.game.scene.getScene('BattleScene');
+        if (battle instanceof BattleScene && battle.scene.isActive()) {
+            battle.previewUnitAnim(unit, animName);
+        }
+    }
+
+    public getTextureFrameInfo(key: string, frameIndex = 0): TextureFrameSourceInfo | null {
+        if (!key || !this.game.textures.exists(key)) return null;
+        const tex = this.game.textures.get(key);
+        const src = tex.getSourceImage();
+        if (!(src instanceof HTMLImageElement || src instanceof HTMLCanvasElement)) {
+            return null;
+        }
+        const totalFrames = Math.max(1, tex.frameTotal - 1); // exclude __BASE
+        if (tex.has('0')) {
+            const safeIdx = Math.max(0, Math.min(totalFrames - 1, frameIndex));
+            const frame = tex.get(safeIdx);
+            return {
+                source: src,
+                sx: frame.cutX,
+                sy: frame.cutY,
+                sw: frame.cutWidth,
+                sh: frame.cutHeight,
+                frameCount: totalFrames
+            };
+        }
+        const sw = src instanceof HTMLImageElement ? src.naturalWidth || src.width : src.width;
+        const sh = src instanceof HTMLImageElement ? src.naturalHeight || src.height : src.height;
+        return { source: src, sx: 0, sy: 0, sw, sh, frameCount: 1 };
     }
 
     public getTexturePreviewSource(key: string): HTMLImageElement | HTMLCanvasElement | null {

@@ -90,6 +90,16 @@ export class BattleScene extends Scene {
         return this.isAnimating;
     }
 
+    public previewUnitAnim(unit: 'hero' | 'enemy', animName: 'idle' | 'attack' | 'hit' | 'dead'): void {
+        const config = GameStore.getConfig();
+        if (unit === 'hero') {
+            playEntityAnim(this, this.heroSprite, config.hero.spriteKey, animName);
+        } else {
+            const enemyKey = this.engine.getState().wave.enemyDef.spriteKey;
+            playEntityAnim(this, this.enemySprite, enemyKey, animName);
+        }
+    }
+
     public create(data?: BattleSceneInitData): void {
         const config = GameStore.getConfig();
         const isLiveSyncRestore = Boolean(data?.preservedEngine);
@@ -1149,28 +1159,31 @@ export class BattleScene extends Scene {
 
         AudioManager.playSfx(this, 'sfx_serve');
         this.showTurnBanner(config.ui.copy.waveClearBanner, p.success);
+        playEntityAnim(this, this.enemySprite, this.engine.getState().wave.enemyDef.spriteKey, 'dead');
 
-        this.tweens.add({
-            targets: this.enemyContainer,
-            alpha: 0,
-            scale: 0.4,
-            duration: 260,
-            onComplete: () => {
-                const healed = this.engine.advanceToNextWave();
-                this.enemyContainer.setAlpha(1).setScale(1);
+        this.time.delayedCall(260, () => {
+            this.tweens.add({
+                targets: this.enemyContainer,
+                alpha: 0,
+                scale: 0.4,
+                duration: 240,
+                onComplete: () => {
+                    const healed = this.engine.advanceToNextWave();
+                    this.enemyContainer.setAlpha(1).setScale(1);
 
-                if (healed > 0) {
-                    this.spawnFloatingText(
-                        this.heroBaseX,
-                        this.heroBaseY - 76,
-                        formatCopy(config.ui.copy.floatHealFormat, { value: healed }),
-                        p.success
-                    );
+                    if (healed > 0) {
+                        this.spawnFloatingText(
+                            this.heroBaseX,
+                            this.heroBaseY - 76,
+                            formatCopy(config.ui.copy.floatHealFormat, { value: healed }),
+                            p.success
+                        );
+                    }
+
+                    this.isAnimating = false;
+                    this.refreshAllUI();
                 }
-
-                this.isAnimating = false;
-                this.refreshAllUI();
-            }
+            });
         });
     }
 
@@ -1321,14 +1334,17 @@ export class BattleScene extends Scene {
             payload: result
         });
 
-        // Brew & Serve Payoff Animation (Enemy drops ingredient -> flies into menu dish)
+        // Brew & Serve Payoff Animation (Enemy plays KO/dead -> drops ingredient -> flies into menu dish)
         AudioManager.playSfx(this, 'sfx_serve');
+        playEntityAnim(this, this.enemySprite, state.wave.enemyDef.spriteKey, 'dead');
 
-        this.tweens.add({
-            targets: this.enemyContainer,
-            alpha: 0,
-            scale: 0.3,
-            duration: 280
+        this.time.delayedCall(260, () => {
+            this.tweens.add({
+                targets: this.enemyContainer,
+                alpha: 0,
+                scale: 0.3,
+                duration: 280
+            });
         });
 
         const w = config.render.logicalWidth;
@@ -1406,14 +1422,16 @@ export class BattleScene extends Scene {
         });
 
         AudioManager.playSfx(this, 'sfx_defeat');
-        this.tweens.add({
-            targets: this.heroContainer,
-            angle: -20,
-            alpha: 0.4,
-            duration: 360,
-            onComplete: () => {
-                this.scene.start('ResultScene');
-            }
+        playEntityAnim(this, this.heroSprite, GameStore.getConfig().hero.spriteKey, 'dead');
+        this.time.delayedCall(260, () => {
+            this.tweens.add({
+                targets: this.heroContainer,
+                alpha: 0.45,
+                duration: 280,
+                onComplete: () => {
+                    this.scene.start('ResultScene');
+                }
+            });
         });
     }
 }

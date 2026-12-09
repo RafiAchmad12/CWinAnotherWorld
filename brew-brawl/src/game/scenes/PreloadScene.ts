@@ -1,4 +1,4 @@
-import { GameObjects, Scene } from 'phaser';
+import { GameObjects, Scene, Textures } from 'phaser';
 import type { AvailableAssetsResult } from '../config/AssetProbe';
 import { hexToNumber } from '../config/ConfigLoader';
 import {
@@ -97,17 +97,38 @@ export class PreloadScene extends Scene {
         // Queue images (only those verified as real assets, avoiding SPA HTML decode errors)
         const available = this.availableAssets;
         const sheets = config.assets.spritesheets;
+        const removeUnitAnims = (unitKey: string) => {
+            for (const animKey of ['idle', 'attack', 'hit', 'dead', 'ko']) {
+                const fullKey = `${unitKey}:${animNameOr(animKey)}`;
+                if (this.anims.exists(fullKey)) {
+                    this.anims.remove(fullKey);
+                }
+            }
+        };
+        function animNameOr(k: string): string {
+            return k;
+        }
+
         for (const [key, url] of Object.entries(config.assets.images)) {
             if (!url || sheets[key]) continue;
             if (available && !available.images.has(key)) continue;
             nextImageUrls[key] = url;
             if (prevImageUrls[key] && prevImageUrls[key] !== url && this.textures.exists(key)) {
                 this.textures.remove(key);
+                removeUnitAnims(key);
             }
             if (!this.textures.exists(key)) {
                 this.load.image(key, url);
             } else {
-                this.loadedImageKeys.add(key);
+                const tex = this.textures.get(key);
+                if (tex.frameTotal > 2) {
+                    // Was previously a spritesheet; replace with static image
+                    this.textures.remove(key);
+                    removeUnitAnims(key);
+                    this.load.image(key, url);
+                } else {
+                    this.loadedImageKeys.add(key);
+                }
             }
         }
 
@@ -116,8 +137,9 @@ export class PreloadScene extends Scene {
             if (!sheet.url) continue;
             if (available && !available.spritesheets.has(key)) continue;
             nextImageUrls[key] = sheet.url;
-            if (prevImageUrls[key] && prevImageUrls[key] !== sheet.url && this.textures.exists(key)) {
+            if (prevImageUrls[key] !== sheet.url && this.textures.exists(key)) {
                 this.textures.remove(key);
+                removeUnitAnims(key);
             }
             if (!this.textures.exists(key)) {
                 this.load.spritesheet(key, sheet.url, {
@@ -125,7 +147,18 @@ export class PreloadScene extends Scene {
                     frameHeight: sheet.frameHeight
                 });
             } else {
-                this.loadedSheetKeys.add(key);
+                const tex = this.textures.get(key);
+                const firstFrame = tex.get(0);
+                if (!firstFrame || firstFrame.width !== sheet.frameWidth || firstFrame.height !== sheet.frameHeight) {
+                    this.textures.remove(key);
+                    removeUnitAnims(key);
+                    this.load.spritesheet(key, sheet.url, {
+                        frameWidth: sheet.frameWidth,
+                        frameHeight: sheet.frameHeight
+                    });
+                } else {
+                    this.loadedSheetKeys.add(key);
+                }
             }
         }
 
@@ -163,20 +196,25 @@ export class PreloadScene extends Scene {
 
         // Register optional spritesheet animations when loaded
         for (const [key, sheet] of Object.entries(config.assets.spritesheets)) {
-            if (!this.loadedSheetKeys.has(key) || !sheet.animations) continue;
+            if (!this.loadedSheetKeys.has(key)) continue;
+            if (config.render.pixelArt && this.textures.exists(key)) {
+                this.textures.get(key).setFilter(Textures.FilterMode.NEAREST);
+            }
+            if (!sheet.animations) continue;
             for (const [animName, anim] of Object.entries(sheet.animations)) {
                 const fullKey = `${key}:${animName}`;
-                if (!this.anims.exists(fullKey)) {
-                    this.anims.create({
-                        key: fullKey,
-                        frames: this.anims.generateFrameNumbers(key, {
-                            start: anim.start,
-                            end: anim.end
-                        }),
-                        frameRate: anim.frameRate,
-                        repeat: anim.repeat
-                    });
+                if (this.anims.exists(fullKey)) {
+                    this.anims.remove(fullKey);
                 }
+                this.anims.create({
+                    key: fullKey,
+                    frames: this.anims.generateFrameNumbers(key, {
+                        start: anim.start,
+                        end: anim.end
+                    }),
+                    frameRate: anim.frameRate,
+                    repeat: anim.repeat
+                });
             }
         }
 

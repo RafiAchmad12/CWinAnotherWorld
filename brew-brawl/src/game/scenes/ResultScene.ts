@@ -1,6 +1,7 @@
 import { Scene } from 'phaser';
 import { hexToNumber } from '../config/ConfigLoader';
 import {
+    createEntityDisplay,
     createNineSliceButton,
     createPanel,
     createPixelSceneBackdrop,
@@ -71,7 +72,7 @@ export class ResultScene extends Scene {
             .rectangle(0, showcaseY, 124, 124, hexToNumber(p.secondary))
             .setStrokeStyle(4, hexToNumber(p.ink));
         const showcaseKey = result.victory ? task.menuIconKey : firstEnemy.spriteKey;
-        const showcaseImg = this.add.image(0, showcaseY, showcaseKey).setDisplaySize(92, 92);
+        const showcaseImg = createEntityDisplay(this, 0, showcaseY, showcaseKey, 92, 92, false);
         receiptContainer.add([iconBox, showcaseImg]);
 
         // Headline

@@ -107,6 +107,17 @@ export type GameOutputListener = (event: GameOutputEvent) => void;
 
 export type StudioSceneTarget = 'TitleScene' | 'OrderBoardScene' | 'BattleScene' | 'ResultScene';
 
+export type UnitAnimState = 'idle' | 'attack' | 'hit' | 'dead';
+
+export interface TextureFrameSourceInfo {
+    source: HTMLImageElement | HTMLCanvasElement;
+    sx: number;
+    sy: number;
+    sw: number;
+    sh: number;
+    frameCount: number;
+}
+
 export interface BrewBrawlApi {
     getActiveConfig(): GameConfig;
     getPresets(): PresetDescriptor[];
@@ -114,6 +125,8 @@ export interface BrewBrawlApi {
     switchPreset(presetKey: string): Promise<void>;
     loadConfig(rawConfig: unknown, label?: string): Promise<void>;
     getTexturePreviewSource?(key: string): HTMLImageElement | HTMLCanvasElement | null;
+    getTextureFrameInfo?(key: string, frameIndex?: number): TextureFrameSourceInfo | null;
+    previewUnitAnim?(unit: 'hero' | 'enemy', animName: UnitAnimState): void;
     jumpToScene?(
         sceneKey: StudioSceneTarget,
         opts?: { taskId?: string; enemyId?: string; victory?: boolean }

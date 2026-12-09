@@ -93,6 +93,12 @@ async function bootstrap(): Promise<void> {
         getTexturePreviewSource(key: string) {
             return controller?.getTexturePreviewSource(key) ?? null;
         },
+        getTextureFrameInfo(key: string, frameIndex?: number) {
+            return controller?.getTextureFrameInfo(key, frameIndex) ?? null;
+        },
+        previewUnitAnim(unit, animName) {
+            controller?.previewUnitAnim(unit, animName);
+        },
         jumpToScene(sceneKey, opts) {
             controller?.jumpToScene(sceneKey, opts);
         },

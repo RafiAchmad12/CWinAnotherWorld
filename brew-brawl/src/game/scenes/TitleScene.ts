@@ -49,28 +49,31 @@ export class TitleScene extends Scene {
             });
         }
 
-        // 3. Brand Header Badge Panel
+        // 3. Brand Header Badge Panel (with Balatro-style offset drop shadow)
+        this.add
+            .rectangle(w / 2 + 4, 218, 640, 260, hexToNumber(p.ink), 0.55)
+            .setDepth(1);
         const badgePanel = createPanel(this, w / 2, 210, 640, 260, config.ui.components.panel);
         badgePanel.setDepth(2);
 
         const tagText = this.add
             .text(w / 2, 118, config.meta.brandTag.toUpperCase(), {
                 fontFamily: font,
-                fontSize: '15px',
+                fontSize: '17px',
                 fontStyle: 'bold',
                 color: p.ink
             })
             .setOrigin(0.5)
             .setDepth(4);
         this.add
-            .rectangle(w / 2, 118, Math.max(240, Math.min(560, tagText.width + 48)), 38, hexToNumber(p.accent))
+            .rectangle(w / 2, 118, Math.max(250, Math.min(560, tagText.width + 54)), 40, hexToNumber(p.accent))
             .setStrokeStyle(4, hexToNumber(p.ink))
             .setDepth(3);
 
         this.add
             .text(w / 2, 182, config.meta.gameTitle, {
                 fontFamily: font,
-                fontSize: '40px',
+                fontSize: '46px',
                 fontStyle: 'bold',
                 color: p.primary,
                 stroke: p.ink,
@@ -83,9 +86,9 @@ export class TitleScene extends Scene {
 
         const subLine = [config.meta.brandName, config.meta.subtitle].filter(Boolean).join(' • ');
         this.add
-            .text(w / 2, 238, subLine, {
+            .text(w / 2, 240, subLine, {
                 fontFamily: font,
-                fontSize: '18px',
+                fontSize: '20px',
                 fontStyle: 'bold',
                 color: p.textPrimary,
                 align: 'center'
@@ -94,9 +97,9 @@ export class TitleScene extends Scene {
             .setDepth(4);
 
         this.add
-            .text(w / 2, 284, config.ui.copy.tagline, {
+            .text(w / 2, 286, config.ui.copy.tagline, {
                 fontFamily: font,
-                fontSize: '16px',
+                fontSize: '18px',
                 color: p.textMuted,
                 align: 'center',
                 wordWrap: { width: 580 }
@@ -139,13 +142,13 @@ export class TitleScene extends Scene {
 
         const heroTag = [config.hero.name, config.hero.role].filter(Boolean).join(' — ');
         this.add
-            .rectangle(w / 2, portalY + 178, 360, 40, hexToNumber(p.ink), 0.88)
+            .rectangle(w / 2, portalY + 178, 410, 46, hexToNumber(p.ink), 0.92)
             .setStrokeStyle(3, hexToNumber(p.accent))
             .setDepth(5);
         this.add
             .text(w / 2, portalY + 178, heroTag, {
                 fontFamily: font,
-                fontSize: '16px',
+                fontSize: '18px',
                 fontStyle: 'bold',
                 color: p.textLight
             })
@@ -159,11 +162,11 @@ export class TitleScene extends Scene {
             x: w / 2,
             y: ctaY,
             width: 560,
-            height: 98,
+            height: 102,
             component: config.ui.components.primaryButton,
             label: config.ui.copy.startButton,
             fontFamily: font,
-            fontSize: 26,
+            fontSize: 28,
             onClick: () => {
                 AudioManager.unlock();
                 AudioManager.playSfx(this, 'sfx_ui_tap');
@@ -177,39 +180,39 @@ export class TitleScene extends Scene {
         });
         startBtn.container.setDepth(6);
 
-        // 6. Micro Guide (3 Steps)
+        // 6. Micro Guide (3 Steps) cleanly integrated over wooden floor
         if (config.ui.layout.title.showMicroGuide && config.ui.copy.microGuide.length > 0) {
-            const guideY = 1090;
+            const guideY = 1136;
             this.add
-                .rectangle(w / 2, guideY, 640, 148, hexToNumber(p.ink), 0.86)
-                .setStrokeStyle(4, hexToNumber(p.ink))
+                .rectangle(w / 2, guideY, 648, 138, hexToNumber(p.ink), 0.88)
+                .setStrokeStyle(4, hexToNumber(p.primaryDark))
                 .setDepth(4);
 
             const steps = config.ui.copy.microGuide.slice(0, 3);
-            const colWidth = 600 / steps.length;
+            const colWidth = 608 / steps.length;
             steps.forEach((step, idx) => {
-                const cx = w / 2 - 300 + colWidth * (idx + 0.5);
+                const cx = w / 2 - 304 + colWidth * (idx + 0.5);
                 this.add
-                    .rectangle(cx, guideY - 26, 44, 34, hexToNumber(p.accent))
+                    .rectangle(cx, guideY - 26, 46, 36, hexToNumber(p.accent))
                     .setStrokeStyle(3, hexToNumber(p.ink))
                     .setDepth(5);
                 this.add
                     .text(cx, guideY - 26, step.step, {
                         fontFamily: font,
-                        fontSize: '16px',
+                        fontSize: '18px',
                         fontStyle: 'bold',
                         color: p.ink
                     })
                     .setOrigin(0.5)
                     .setDepth(6);
                 this.add
-                    .text(cx, guideY + 26, step.label, {
+                    .text(cx, guideY + 28, step.label, {
                         fontFamily: font,
-                        fontSize: '17px',
+                        fontSize: '18px',
                         fontStyle: 'bold',
                         color: p.textLight,
                         align: 'center',
-                        wordWrap: { width: colWidth - 18 }
+                        wordWrap: { width: colWidth - 14 }
                     })
                     .setOrigin(0.5)
                     .setDepth(6);

@@ -36,6 +36,7 @@ export class BattleScene extends Scene {
     private targetPillText!: GameObjects.Text;
     private turnPillText!: GameObjects.Text;
     private soundBtn!: ThemedButtonHandle;
+    private energyOrbSprites: GameObjects.Image[] = [];
     private energyText!: GameObjects.Text;
     private buffPillContainer!: GameObjects.Container;
     private buffPillText!: GameObjects.Text;
@@ -211,7 +212,7 @@ export class BattleScene extends Scene {
         this.targetPillText = this.add
             .text(292, cy, '', {
                 fontFamily: font,
-                fontSize: '16px',
+                fontSize: '18px',
                 fontStyle: 'bold',
                 color: p.textPrimary,
                 align: 'center',
@@ -228,7 +229,7 @@ export class BattleScene extends Scene {
         this.turnPillText = this.add
             .text(546, cy, '', {
                 fontFamily: font,
-                fontSize: '14px',
+                fontSize: '17px',
                 fontStyle: 'bold',
                 color: p.ink,
                 align: 'center'
@@ -344,12 +345,12 @@ export class BattleScene extends Scene {
         this.heroShieldBadge.add([hShieldBg, hShieldIcon, this.heroShieldText]);
         this.heroContainer.add(this.heroShieldBadge);
 
-        // Hero Name + HP Bar
+        // Hero Name + HP Bar (Larger 38px bar + 18px legible readout)
         const heroBarY = unitBottomY + 42;
         this.add
-            .text(this.heroBaseX, heroBarY - 26, config.hero.name, {
+            .text(this.heroBaseX, heroBarY - 32, config.hero.name, {
                 fontFamily: font,
-                fontSize: '16px',
+                fontSize: '18px',
                 fontStyle: 'bold',
                 color: p.textLight,
                 stroke: p.ink,
@@ -359,21 +360,21 @@ export class BattleScene extends Scene {
             .setDepth(6);
 
         this.add
-            .rectangle(this.heroBaseX, heroBarY, 236, 30, hexToNumber(p.bgDark))
+            .rectangle(this.heroBaseX, heroBarY, 240, 38, hexToNumber(p.bgDark))
             .setStrokeStyle(4, hexToNumber(p.ink))
             .setDepth(6);
         this.heroHpFill = this.add
-            .rectangle(this.heroBaseX - 114, heroBarY, 228, 22, hexToNumber(p.hpBarHero))
+            .rectangle(this.heroBaseX - 116, heroBarY, 232, 30, hexToNumber(p.hpBarHero))
             .setOrigin(0, 0.5)
             .setDepth(7);
         this.heroHpText = this.add
             .text(this.heroBaseX, heroBarY, '', {
                 fontFamily: font,
-                fontSize: '14px',
+                fontSize: '18px',
                 fontStyle: 'bold',
                 color: p.textLight,
                 stroke: p.ink,
-                strokeThickness: 3
+                strokeThickness: 4
             })
             .setOrigin(0.5)
             .setDepth(8);
@@ -462,11 +463,11 @@ export class BattleScene extends Scene {
             .setOrigin(0.5);
         this.intentTooltipContainer.add([ttBg, this.intentTooltipText]);
 
-        // Enemy Name + HP Bar
+        // Enemy Name + HP Bar (Larger 38px bar + 18px legible readout)
         this.enemyNameText = this.add
-            .text(this.enemyBaseX, heroBarY - 26, '', {
+            .text(this.enemyBaseX, heroBarY - 32, '', {
                 fontFamily: font,
-                fontSize: '16px',
+                fontSize: '18px',
                 fontStyle: 'bold',
                 color: p.textLight,
                 stroke: p.ink,
@@ -476,36 +477,36 @@ export class BattleScene extends Scene {
             .setDepth(6);
 
         this.add
-            .rectangle(this.enemyBaseX, heroBarY, 236, 30, hexToNumber(p.bgDark))
+            .rectangle(this.enemyBaseX, heroBarY, 240, 38, hexToNumber(p.bgDark))
             .setStrokeStyle(4, hexToNumber(p.ink))
             .setDepth(6);
         this.enemyHpFill = this.add
-            .rectangle(this.enemyBaseX - 114, heroBarY, 228, 22, hexToNumber(p.hpBarEnemy))
+            .rectangle(this.enemyBaseX - 116, heroBarY, 232, 30, hexToNumber(p.hpBarEnemy))
             .setOrigin(0, 0.5)
             .setDepth(7);
         this.enemyHpText = this.add
             .text(this.enemyBaseX, heroBarY, '', {
                 fontFamily: font,
-                fontSize: '14px',
+                fontSize: '18px',
                 fontStyle: 'bold',
                 color: p.textLight,
                 stroke: p.ink,
-                strokeThickness: 3
+                strokeThickness: 4
             })
             .setOrigin(0.5)
             .setDepth(8);
 
-        // Optional Helper Prompt Strip
+        // Optional Helper Prompt Strip (High-contrast espresso + gold border + 16px text)
         if (config.ui.layout.battle.showHelperStrip) {
             const stripY = this.stripTopY - 34;
             this.add
-                .rectangle(w / 2, stripY, w - 32, 46, hexToNumber(p.ink), 0.88)
-                .setStrokeStyle(3, hexToNumber(p.ink))
+                .rectangle(w / 2, stripY, w - 32, 48, hexToNumber(p.ink), 0.94)
+                .setStrokeStyle(3, hexToNumber(p.accent))
                 .setDepth(7);
             this.helperText = this.add
                 .text(w / 2, stripY, config.ui.copy.helperDefault, {
                     fontFamily: font,
-                    fontSize: '13px',
+                    fontSize: '16px',
                     fontStyle: 'bold',
                     color: p.textLight,
                     align: 'center',
@@ -525,50 +526,54 @@ export class BattleScene extends Scene {
         this.add.rectangle(w / 2, cy, w, stripH, hexToNumber(p.panelBg)).setDepth(5);
         this.add.rectangle(w / 2, this.handTopY - 2, w, 4, hexToNumber(p.ink)).setDepth(6);
 
-        // Energy Badge (Left)
-        this.add
-            .rectangle(128, cy, 212, 74, hexToNumber(p.energyOrb))
-            .setStrokeStyle(4, hexToNumber(p.ink))
-            .setDepth(7);
-        this.add.image(54, cy, config.ui.icons.energy).setDisplaySize(34, 34).setDepth(8);
+        // Energy Orbs + Readout (Read-only HUD indicator, clearly distinct from buttons)
+        this.energyOrbSprites = [];
+        const maxOrbs = Math.max(1, this.engine.getState().maxEnergy);
+        for (let i = 0; i < maxOrbs; i++) {
+            const orb = this.add
+                .image(44 + i * 38, cy - 16, config.ui.icons.energy)
+                .setDisplaySize(32, 32)
+                .setDepth(8);
+            this.energyOrbSprites.push(orb);
+        }
         this.energyText = this.add
-            .text(146, cy, '', {
+            .text(28, cy + 20, '', {
                 fontFamily: font,
-                fontSize: '17px',
+                fontSize: '18px',
                 fontStyle: 'bold',
-                color: p.ink,
-                align: 'center'
+                color: p.textPrimary,
+                align: 'left'
             })
-            .setOrigin(0.5)
+            .setOrigin(0, 0.5)
             .setDepth(8);
 
         // Multiplier Buff Badge
-        this.buffPillContainer = this.add.container(312, cy).setDepth(8).setVisible(false);
+        this.buffPillContainer = this.add.container(320, cy).setDepth(8).setVisible(false);
         const buffBg = this.add
-            .rectangle(0, 0, 128, 56, hexToNumber(p.cardBuff))
+            .rectangle(0, 0, 140, 56, hexToNumber(p.cardBuff))
             .setStrokeStyle(4, hexToNumber(p.ink));
-        const buffIcon = this.add.image(-38, 0, config.ui.icons.buff).setDisplaySize(24, 24);
+        const buffIcon = this.add.image(-42, 0, config.ui.icons.buff).setDisplaySize(26, 26);
         this.buffPillText = this.add
             .text(14, 0, '', {
                 fontFamily: font,
-                fontSize: '13px',
+                fontSize: '16px',
                 fontStyle: 'bold',
                 color: p.ink
             })
             .setOrigin(0.5);
         this.buffPillContainer.add([buffBg, buffIcon, this.buffPillText]);
 
-        // End Turn Button (Right thumb zone)
+        // End Turn Button (Right thumb zone — sole tactile Balatro button on strip)
         this.endTurnBtn = createNineSliceButton({
             scene: this,
-            x: w - 144,
+            x: w - 150,
             y: cy,
-            width: 248,
-            height: 76,
+            width: 264,
+            height: 78,
             component: config.ui.components.endTurnButton,
             label: config.ui.copy.endTurnButton,
             fontFamily: font,
-            fontSize: 16,
+            fontSize: 19,
             onClick: () => {
                 this.handleEndTurn();
             }
@@ -608,7 +613,7 @@ export class BattleScene extends Scene {
 
         // Hero Bars & Shield
         const heroPct = Math.max(0, Math.min(1, state.heroHp / state.heroMaxHp));
-        this.heroHpFill.setDisplaySize(Math.max(0, 228 * heroPct), 22);
+        this.heroHpFill.setDisplaySize(Math.max(0, 232 * heroPct), 30);
         this.heroHpText.setText(`${state.heroHp}/${state.heroMaxHp}`);
         this.heroShieldBadge.setVisible(state.heroShield > 0);
         this.heroShieldText.setText(String(state.heroShield));
@@ -623,7 +628,7 @@ export class BattleScene extends Scene {
         }
         this.enemyNameText.setText(enemyDef.name);
         const enemyPct = Math.max(0, Math.min(1, state.wave.enemyHp / state.wave.enemyMaxHp));
-        this.enemyHpFill.setDisplaySize(Math.max(0, 228 * enemyPct), 22);
+        this.enemyHpFill.setDisplaySize(Math.max(0, 232 * enemyPct), 30);
         this.enemyHpText.setText(`${state.wave.enemyHp}/${state.wave.enemyMaxHp}`);
         this.enemyShieldBadge.setVisible(state.wave.enemyShield > 0);
         this.enemyShieldText.setText(String(state.wave.enemyShield));
@@ -656,12 +661,17 @@ export class BattleScene extends Scene {
             });
         }
 
-        // Energy & Buff
+        // Energy Orbs & Buff
         const energyVal = formatCopy(config.ui.copy.energyValueFormat, {
             energy: state.energy,
             maxEnergy: state.maxEnergy
         });
-        this.energyText.setText(`${config.ui.copy.energyLabel}\n${energyVal}`);
+        this.energyText.setText(`${config.ui.copy.energyLabel}: ${energyVal}`);
+        this.energyOrbSprites.forEach((orb, idx) => {
+            const active = idx < state.energy;
+            orb.setAlpha(active ? 1 : 0.28);
+            orb.setScale(active ? 1 : 0.82);
+        });
 
         if (state.nextAttackMultiplier > 1) {
             this.buffPillContainer.setVisible(true);
@@ -776,7 +786,10 @@ export class BattleScene extends Scene {
         );
         const stripeHex = this.getCardAccentHex(cardInstance.def.category, isBuffCard);
 
-        const container = this.add.container(cx, cy);
+        const baseAngle = handIndex % 2 === 0 ? -0.9 : 0.9;
+        const container = this.add.container(cx, cy).setAngle(baseAngle);
+        const cardShadow = this.add.rectangle(4, 6, cardW, cardH, hexToNumber(inkHex), 0.35);
+        container.add(cardShadow);
         const bg = this.add
             .nineslice(0, 0, frameComp.textureKey, undefined, cardW, cardH, ns.left, ns.right, ns.top, ns.bottom)
             .setOrigin(0.5);
@@ -790,9 +803,9 @@ export class BattleScene extends Scene {
 
         // Card Name (Top Left)
         const nameTxt = this.add
-            .text(-cardW / 2 + 16, -cardH / 2 + 46, cardInstance.def.name, {
+            .text(-cardW / 2 + 16, -cardH / 2 + 44, cardInstance.def.name, {
                 fontFamily: font,
-                fontSize: '16px',
+                fontSize: '18px',
                 fontStyle: 'bold',
                 color: p.textPrimary,
                 wordWrap: { width: cardW - 76 }
@@ -802,12 +815,12 @@ export class BattleScene extends Scene {
 
         // Cost Orb (Top Right)
         const costBox = this.add
-            .rectangle(cardW / 2 - 30, -cardH / 2 + 44, 40, 40, hexToNumber(p.energyOrb))
+            .rectangle(cardW / 2 - 30, -cardH / 2 + 44, 42, 42, hexToNumber(p.energyOrb))
             .setStrokeStyle(3, hexToNumber(inkHex));
         const costTxt = this.add
             .text(cardW / 2 - 30, -cardH / 2 + 44, String(cardInstance.def.cost), {
                 fontFamily: font,
-                fontSize: '17px',
+                fontSize: '19px',
                 fontStyle: 'bold',
                 color: p.ink
             })
@@ -815,39 +828,39 @@ export class BattleScene extends Scene {
         container.add([costBox, costTxt]);
 
         // Icon Box (Bottom Left)
-        const iconY = 22;
+        const iconY = 24;
         const iconBox = this.add
-            .rectangle(-cardW / 2 + 46, iconY, 64, 64, hexToNumber(p.secondary))
+            .rectangle(-cardW / 2 + 48, iconY, 68, 68, hexToNumber(p.secondary))
             .setStrokeStyle(3, hexToNumber(inkHex));
         const iconImg = this.add
-            .image(-cardW / 2 + 46, iconY, cardInstance.def.iconKey)
-            .setDisplaySize(48, 48);
+            .image(-cardW / 2 + 48, iconY, cardInstance.def.iconKey)
+            .setDisplaySize(54, 54);
         container.add([iconBox, iconImg]);
 
         // Effect Pill (Bottom Right)
-        const pillW = cardW - 114;
-        const pillX = 36;
+        const pillW = cardW - 118;
+        const pillX = 38;
         const previewLabel = this.engine.getCardPreviewLabel(cardInstance.def);
         const pillBg = this.add
-            .rectangle(pillX, iconY - 16, pillW, 38, hexToNumber(stripeHex))
+            .rectangle(pillX, iconY - 18, pillW, 40, hexToNumber(stripeHex))
             .setStrokeStyle(3, hexToNumber(inkHex));
         const pillTxt = this.add
-            .text(pillX, iconY - 16, previewLabel, {
+            .text(pillX, iconY - 18, previewLabel, {
                 fontFamily: font,
-                fontSize: '15px',
+                fontSize: '17px',
                 fontStyle: 'bold',
                 color: p.textLight,
                 stroke: p.ink,
-                strokeThickness: 3
+                strokeThickness: 4
             })
             .setOrigin(0.5);
         container.add([pillBg, pillTxt]);
 
-        // Short description below pill
+        // Short description below pill (legible 14px)
         const descTxt = this.add
-            .text(pillX, iconY + 28, cardInstance.def.description, {
+            .text(pillX, iconY + 26, cardInstance.def.description, {
                 fontFamily: font,
-                fontSize: '11px',
+                fontSize: '14px',
                 color: p.textMuted,
                 align: 'center',
                 wordWrap: { width: pillW + 4 }
@@ -862,16 +875,28 @@ export class BattleScene extends Scene {
             container.setInteractive({ useHandCursor: true });
 
             container.on('pointerover', () => {
-                if (!this.isAnimating) container.setScale(frameComp.states.hoverScale);
+                if (!this.isAnimating) {
+                    container.setScale(frameComp.states.hoverScale);
+                    container.setAngle(0);
+                    container.setY(cy - 6);
+                }
             });
             container.on('pointerout', () => {
                 container.setScale(frameComp.states.idleScale);
+                container.setAngle(baseAngle);
+                container.setY(cy);
             });
             container.on('pointerdown', () => {
-                if (!this.isAnimating) container.setScale(frameComp.states.pressedScale);
+                if (!this.isAnimating) {
+                    container.setScale(frameComp.states.pressedScale);
+                    container.setAngle(0);
+                    container.setY(cy + 4);
+                }
             });
             container.on('pointerup', () => {
                 container.setScale(frameComp.states.idleScale);
+                container.setAngle(baseAngle);
+                container.setY(cy);
                 if (!this.isAnimating && state.status === 'PLAYER_TURN') {
                     this.handlePlayCard(handIndex, container);
                 }

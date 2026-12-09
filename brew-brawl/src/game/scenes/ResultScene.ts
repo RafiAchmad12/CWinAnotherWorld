@@ -80,11 +80,11 @@ export class ResultScene extends Scene {
         const headlineTxt = this.add
             .text(0, showcaseY + 96, headlineStr, {
                 fontFamily: font,
-                fontSize: '25px',
+                fontSize: '28px',
                 fontStyle: 'bold',
                 color: headlineColor,
                 stroke: p.ink,
-                strokeThickness: 4,
+                strokeThickness: 5,
                 align: 'center',
                 wordWrap: { width: receiptW - 64 }
             })
@@ -115,7 +115,7 @@ export class ResultScene extends Scene {
             const left = this.add
                 .text(-receiptW / 2 + 44, rowY, key, {
                     fontFamily: font,
-                    fontSize: '17px',
+                    fontSize: '19px',
                     fontStyle: 'bold',
                     color: p.textMuted
                 })
@@ -123,7 +123,7 @@ export class ResultScene extends Scene {
             const right = this.add
                 .text(receiptW / 2 - 44, rowY, val, {
                     fontFamily: font,
-                    fontSize: '17px',
+                    fontSize: '19px',
                     fontStyle: 'bold',
                     color: p.textPrimary,
                     align: 'right'
@@ -140,13 +140,13 @@ export class ResultScene extends Scene {
         const rankTxt = this.add
             .text(0, rankY, result.rankTitle, {
                 fontFamily: font,
-                fontSize: '19px',
+                fontSize: '21px',
                 fontStyle: 'bold',
                 color: p.ink
             })
             .setOrigin(0.5);
         const rankBox = this.add
-            .rectangle(0, rankY, Math.max(360, Math.min(540, rankTxt.width + 52)), 56, hexToNumber(p.accent))
+            .rectangle(0, rankY, Math.max(360, Math.min(540, rankTxt.width + 52)), 58, hexToNumber(p.accent))
             .setStrokeStyle(4, hexToNumber(p.ink));
         receiptContainer.add([rankBox, rankTxt]);
 
@@ -154,7 +154,7 @@ export class ResultScene extends Scene {
         const commentTxt = this.add
             .text(0, rankY + 64, commentStr, {
                 fontFamily: font,
-                fontSize: '14px',
+                fontSize: '16px',
                 color: p.textMuted,
                 align: 'center',
                 wordWrap: { width: receiptW - 80 }

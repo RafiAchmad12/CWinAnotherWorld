@@ -61,7 +61,7 @@ export class OrderBoardScene extends Scene {
         this.add
             .text(56, headerY - 30, config.ui.copy.taskBoardTitle, {
                 fontFamily: font,
-                fontSize: '21px',
+                fontSize: '23px',
                 fontStyle: 'bold',
                 color: p.primary,
                 wordWrap: { width: 420 }
@@ -72,7 +72,7 @@ export class OrderBoardScene extends Scene {
         this.add
             .text(56, headerY + 20, config.ui.copy.taskBoardHint, {
                 fontFamily: font,
-                fontSize: '15px',
+                fontSize: '16px',
                 color: p.textMuted,
                 wordWrap: { width: 430 }
             })
@@ -86,13 +86,13 @@ export class OrderBoardScene extends Scene {
         });
 
         this.add
-            .rectangle(594, headerY, 168, 52, hexToNumber(p.accent))
+            .rectangle(594, headerY, 174, 56, hexToNumber(p.accent))
             .setStrokeStyle(4, hexToNumber(p.ink))
             .setDepth(21);
         this.add
             .text(594, headerY, progressStr, {
                 fontFamily: font,
-                fontSize: '15px',
+                fontSize: '17px',
                 fontStyle: 'bold',
                 color: p.ink
             })
@@ -178,6 +178,11 @@ export class OrderBoardScene extends Scene {
                 .rectangle(trackX, this.scrollTrackTop, 10, thumbHeight, hexToNumber(p.accent))
                 .setStrokeStyle(2, hexToNumber(p.ink))
                 .setDepth(15);
+
+            // Bottom scroll affordance fade bar above footer
+            this.add
+                .rectangle(w / 2, listBottom - 14, w, 28, hexToNumber(p.ink), 0.35)
+                .setDepth(16);
         }
 
         const chromeObjects = [...this.children.list];
@@ -277,25 +282,25 @@ export class OrderBoardScene extends Scene {
         const titleTxt = this.add
             .text(-174, -56, `${titlePrefix}${task.menuName}`, {
                 fontFamily: font,
-                fontSize: '20px',
+                fontSize: '22px',
                 fontStyle: 'bold',
                 color: p.textPrimary,
-                wordWrap: { width: 320 }
+                wordWrap: { width: 326 }
             })
             .setOrigin(0, 0.5);
         container.add(titleTxt);
 
         if (config.ui.layout.orderBoard.showEnemyPreview) {
-            const previewSprite = this.add.image(-160, -10, enemy.spriteKey).setDisplaySize(32, 32);
+            const previewSprite = this.add.image(-158, -10, enemy.spriteKey).setDisplaySize(34, 34);
             const enemyLabel = formatCopy(config.ui.copy.taskEnemyFormat, { enemyName: enemy.name });
             const waveSuffix =
                 task.waves.length > 1
                     ? ` • ${formatCopy(config.ui.copy.taskWaveFormat, { waves: task.waves.length })}`
                     : '';
             const enemyTxt = this.add
-                .text(-134, -10, `${enemyLabel}${waveSuffix}`, {
+                .text(-132, -10, `${enemyLabel}${waveSuffix}`, {
                     fontFamily: font,
-                    fontSize: '15px',
+                    fontSize: '16px',
                     fontStyle: 'bold',
                     color: p.textMuted,
                     wordWrap: { width: 280 }
@@ -311,7 +316,7 @@ export class OrderBoardScene extends Scene {
             for (let s = 0; s < maxStars; s++) {
                 const starKey =
                     s < task.difficulty ? config.ui.icons.starFilled : config.ui.icons.starEmpty;
-                const starImg = this.add.image(metaX + 12 + s * 24, 34, starKey).setDisplaySize(20, 20);
+                const starImg = this.add.image(metaX + 12 + s * 24, 30, starKey).setDisplaySize(22, 22);
                 container.add(starImg);
             }
             metaX += maxStars * 24 + 10;
@@ -323,9 +328,9 @@ export class OrderBoardScene extends Scene {
                 ? ` • ${task.rewardPoints} ${config.ui.copy.receiptLabels.scoreUnit}`
                 : '';
         const metaTxt = this.add
-            .text(metaX, 34, `${hpStr}${ptsStr}`, {
+            .text(metaX, 30, `${hpStr}${ptsStr}`, {
                 fontFamily: font,
-                fontSize: '14px',
+                fontSize: '16px',
                 fontStyle: 'bold',
                 color: p.primaryDark
             })
@@ -334,17 +339,17 @@ export class OrderBoardScene extends Scene {
 
         if (task.flavorText) {
             const flavorTxt = this.add
-                .text(-174, 68, task.flavorText, {
+                .text(-174, 66, task.flavorText, {
                     fontFamily: font,
-                    fontSize: '12px',
+                    fontSize: '14px',
                     color: p.textMuted,
-                    wordWrap: { width: 330 }
+                    wordWrap: { width: 334 }
                 })
                 .setOrigin(0, 0.5);
             container.add(flavorTxt);
         }
 
-        // Right CTA Pill
+        // Right CTA Pill (Balatro tactile drop shadow + top highlight bevel)
         const ctaColor = !isUnlocked ? p.textMuted : isDone ? p.success : p.primary;
         const ctaLabel = !isUnlocked
             ? config.ui.copy.taskCtaLocked
@@ -352,19 +357,23 @@ export class OrderBoardScene extends Scene {
               ? config.ui.copy.taskCtaDone
               : config.ui.copy.taskCtaPlay;
 
+        const ctaShadow = this.add.rectangle(238, 5, 140, 74, hexToNumber(p.ink), 0.75);
         const ctaBtn = this.add
             .rectangle(238, 0, 140, 72, hexToNumber(ctaColor))
             .setStrokeStyle(4, hexToNumber(p.ink));
+        const ctaHighlight = this.add.rectangle(238, -28, 128, 6, 0xffffff, 0.28);
         const ctaText = this.add
             .text(isDone ? 228 : 238, 0, ctaLabel, {
                 fontFamily: font,
-                fontSize: '15px',
+                fontSize: '18px',
                 fontStyle: 'bold',
                 color: p.textLight,
+                stroke: p.ink,
+                strokeThickness: 3,
                 align: 'center'
             })
             .setOrigin(0.5);
-        container.add([ctaBtn, ctaText]);
+        container.add([ctaShadow, ctaBtn, ctaHighlight, ctaText]);
 
         if (isDone) {
             const checkImg = this.add.image(284, 0, config.ui.icons.check).setDisplaySize(22, 22);

@@ -133,12 +133,12 @@
         "textColor": "#FFF8EC",
         "strokeColor": "#1E1410",
         "strokeThickness": 4,
-        "fontSize": 22,
+        "fontSize": 24,
         "states": {
           "idleTint": "#FFFFFF",
           "hoverTint": "#FFE8D1",
           "pressedTint": "#D9C3B0",
-          "pressedScale": 0.94,
+          "pressedScale": 0.96,
           "disabledAlpha": 0.45
         }
       },
@@ -148,12 +148,12 @@
         "textColor": "#2B1B17",
         "strokeColor": "#1E1410",
         "strokeThickness": 0,
-        "fontSize": 18,
+        "fontSize": 19,
         "states": {
           "idleTint": "#FFFFFF",
           "hoverTint": "#F4E4C8",
           "pressedTint": "#D9C3B0",
-          "pressedScale": 0.94,
+          "pressedScale": 0.96,
           "disabledAlpha": 0.45
         }
       },
@@ -164,11 +164,12 @@
         "strokeColor": "#1E1410",
         "strokeThickness": 4,
         "readyBgTint": "#4EA862",
-        "fontSize": 16,
+        "fontSize": 18,
         "states": {
-          "idleTint": "#FFFFFF",
-          "pressedTint": "#D9D9D9",
-          "pressedScale": 0.94,
+          "idleTint": "#D97736",
+          "hoverTint": "#F08C48",
+          "pressedTint": "#A4471E",
+          "pressedScale": 0.96,
           "disabledAlpha": 0.5
         }
       },

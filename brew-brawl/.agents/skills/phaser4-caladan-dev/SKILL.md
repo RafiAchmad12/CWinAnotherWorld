@@ -23,6 +23,7 @@ description: >-
   Use `this.textures.createCanvas(key, width, height)` (check `!this.textures.exists(key)` first), draw crisp pixel art onto `canvasTex.getContext()`, set `imageSmoothingEnabled = false`, and call `canvasTex.refresh()`.
   Call `canvasTex.setFilter(Phaser.Textures.FilterMode.NEAREST)` when `render.pixelArt` is true.
 - **No `Phaser.Geom.Point`**: Use `Phaser.Math.Vector2`.
+- **Scroll Clipping**: Do NOT call `enableFilters()` on `Phaser.GameObjects.Layer` (crashes with `willRoundVertices is not a function`). Use a dedicated `Camera` viewport (`this.cameras.add(x, y, w, h)` + `ignore(...)`) for clean WebGL/Canvas scroll clipping.
 - **Camera Shake**: `this.cameras.main.shake(durationMs, intensity)`.
 
 ## 2. Mobile-First Portrait Layout (`720 x 1280` Logical Resolution)

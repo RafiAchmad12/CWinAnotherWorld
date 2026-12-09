@@ -4,7 +4,7 @@
 > **Scope**: Pure Game Engine (Input–Output Only — tanpa currency, wallet, IAP, atau business backend)  
 > **Target Engine**: Phaser `4.0.0` ("Caladan") + TypeScript + Vite  
 
-Dokumen ini menjadi kontrak data tunggal (*Single Source of Truth*) agar engine game **100% agnostik**. Seluruh preset tema (seperti `cafe` dan `ramen`), konfigurasi bersama (`shared`), palet warna, tipografi, tombol, 9-slice, ikon, gambar, musik/SFX, teks UI, parameter game feel, kartu, monster, formula skor, switcher mode demo/prod, hingga penambahan level/wave disatukan ke dalam satu berkas [masterconfig.json](../gameconfig/masterconfig.json) tanpa mengubah kode di `src/`.
+Dokumen ini menjadi kontrak data tunggal (*Single Source of Truth*) agar engine game **100% agnostik**. Seluruh palet warna, tipografi, tombol, 9-slice, ikon, gambar, musik/SFX, teks UI, parameter game feel, hero, kartu, monster, formula skor, switcher mode demo/prod, hingga penambahan level/wave disatukan ke dalam satu berkas [masterconfig.json](../gameconfig/masterconfig.json) tanpa mengubah kode di `src/`.
 
 ---
 
@@ -12,23 +12,23 @@ Dokumen ini menjadi kontrak data tunggal (*Single Source of Truth*) agar engine 
 
 ```mermaid
 flowchart LR
-    IN["Input: gameconfig/masterconfig.json\n(shared + presets via ?preset=, ?config=, atau Live Switcher)"] --> ENGINE["Agnostic Phaser 4 Engine\n(ConfigLoader -> AssetProbe -> BattleEngine -> Scenes)"]
+    IN["Input: gameconfig/masterconfig.json\n(atau ?configUrl= / Live JSON Editor)"] --> ENGINE["Agnostic Phaser 4 Engine\n(ConfigLoader -> AssetProbe -> BattleEngine -> Scenes)"]
     ENGINE --> FALLBACK["Auto-Fallback Renderer & 8-bit Synth\n(Aktif otomatis jika PNG/WAV/TTF belum ada)"]
     ENGINE --> UI["4 Layar WebView 9:16\nTitle -> Dynamic Order Board -> Battle -> Receipt"]
     ENGINE --> OUT["Output: Typed Game Events\n(game:ready, shift:started, turn:ended, shift:completed)"]
 ```
 
-- **Input**: Satu file master [masterconfig.json](../gameconfig/masterconfig.json) (atau berkas JSON kustom lewat `?configUrl=...`), mendukung struktur **multi-preset** (`shared` + `presets`) maupun *single-preset* secara *backward-compatible*.
+- **Input**: Satu file master [masterconfig.json](../gameconfig/masterconfig.json) berisi tema UI Cafe (`BREW BRAWL — Kopi Dimensi`) dengan menu & monster gabungan Cafe + Ramen (5 menu & 5 monster), serta mendukung struktur *multi-preset* (`shared` + `presets`) apabila suatu saat dibutuhkan lebih dari satu tema.
 - **Output**: Pengalaman bermain lengkap hingga Digital Receipt + *event* gameplay murni (`taskId`, `menuName`, `victory`, `wavesCleared`, `turns`, `score`, `rank`, `completedTaskIds`). Tanpa logic transaksi/currency.
 
 ---
 
 ## 2. Keputusan Alignment (Terkunci)
 
-1. **Single Master File (`masterconfig.json`)**: Preset `cafe` dan `ramen` dilebur ke dalam [masterconfig.json](../gameconfig/masterconfig.json) dengan blok `shared` (aturan, render, layout, typography) dan `presets` (tema, aset, copy, hero, cards, enemies, tasks, ranks). Tombol di Demo Switcher otomatis dibuat dari daftar `presets` di file master.
-2. **Dynamic Order Board & Penambahan Level**: Order Board bersifat dinamis (scrollable untuk N level tak terbatas). Klien dapat menambah preset tema baru, task, monster, dan aset di JSON, termasuk opsi multi-wave (`waves[]`), syarat buka level (`unlockRule`), modifier level (`modifiers`), serta override stage/musik (`stageOverride`).
+1. **Single Master JSON (`masterconfig.json`) — Tema Cafe, Item & Monster Gabungan**: Seluruh game memakai satu berkas [masterconfig.json](../gameconfig/masterconfig.json) dengan UI/tema Cafe (`Kopi Dimensi` / `Pramusaji`), yang melebur menu & monster dari Cafe (`Iced Americano` / `Bean Grizzly`, `Matcha Latte` / `Matcha Slime`, `Butter Croissant` / `Butter Golem`) dan Ramen (`Tonkotsu Ramen` / `Chashu Boar`, `Shoyu Ramen` / `Nori Kraken`) ke dalam satu Papan Pesanan dinamis.
+2. **Dynamic Order Board & Penambahan Level**: Order Board bersifat dinamis (scrollable + scrollbar untuk N level tak terbatas). Klien dapat menambah task, monster, dan aset mereka sendiri di JSON, termasuk opsi multi-wave (`waves[]`), syarat buka level (`unlockRule`), modifier level (`modifiers`), serta override stage/musik (`stageOverride`).
 3. **Mekanik Kartu (Tetap Ramping & Kasual)**: Hanya mendukung 5 tipe efek kartu inti yang sudah ada (`DAMAGE`, `BLOCK`, `HEAL`, `BUFF_NEXT_ATTACK_MULTIPLIER`, `DRAW`) dan 3 intent monster inti (`ATTACK`, `HEAVY_ATTACK`, `BLOCK`). Tidak ada penambahan status efek rumit.
-4. **Switcher Demo vs Production**: Top Switcher Bar (`<presets> | {} JSON | Prod`) dikendalikan melalui `showDemoBar` / `meta.showDemoBar` dan parameter URL (`?demo=1` / `?demo=0`) agar mudah dipakai live-swap saat presentasi demo internal maupun disembunyikan bersih untuk build produksi.
+4. **Switcher Demo vs Production**: Top Bar (`{} JSON | Prod`, plus tombol preset dinamis bila JSON memiliki blok `presets`) dikendalikan melalui `meta.showDemoBar` dan parameter URL (`?demo=1` / `?demo=0`) agar mudah dipakai live-edit saat presentasi demo internal maupun disembunyikan bersih untuk mode produksi.
 
 ---
 
@@ -37,34 +37,19 @@ flowchart LR
 ```jsonc
 {
   "schemaVersion": "1.1.0",
-  "defaultPreset": "cafe",
-  "showDemoBar": true,
-  "shared": {
-    "render": {},        // Resolusi logis 720x1280, pixelArt, smoothPixelArt, roundPixels
-    "theme": { "typography": {} },
-    "audioSettings": {}, // Default enable, volume BGM/SFX, preset synth fallback
-    "ui": { "layout": {} },
-    "rules": {}          // Energi, handSize, resetBlockEachTurn, scoring formula, juice FX
-  },
-  "presets": {
-    "cafe": {
-      "label": "Cafe",
-      "meta": {},        // Identitas brand, judul, tag, locale, showDemoBar
-      "theme": { "palette": {} },
-      "assets": {},      // Mapping Logical ID -> gambar, spritesheet, audio, pixelFallbacks
-      "ui": { "components": {}, "copy": {} },
-      "hero": {},        // Atribut hero & startingDeck
-      "cards": [],       // Katalog kartu aksi (5 tipe efek inti)
-      "enemies": [],     // Katalog monster, drop item, dan intentLoop
-      "tasks": [],       // Katalog level dinamis (enemyId atau waves[], unlockRule, stageOverride)
-      "receiptRanks": [],
-      "defeatRank": {}
-    },
-    "ramen": {
-      "label": "Ramen"
-      // ...mewarisi blok shared dan melakukan override sesuai kebutuhan tema
-    }
-  }
+  "meta": {},          // Identitas brand, judul, tag, locale, showDemoBar
+  "render": {},        // Resolusi logis 720x1280, pixelArt, smoothPixelArt, roundPixels
+  "theme": {},         // Palet warna lengkap UI/stage/kartu/bar + tipografi
+  "assets": {},        // Mapping Logical ID -> gambar, optional spritesheet, audio, pixelFallbacks
+  "audioSettings": {}, // Default enable, volume BGM/SFX, preset synth fallback
+  "ui": {},            // Komponen 9-slice + state tombol, layout options, seluruh copywriting
+  "rules": {},         // Energi, handSize, resetBlockEachTurn, scoring formula, juice FX
+  "hero": {},          // Atribut karakter pemain & startingDeck
+  "cards": [],         // Katalog kartu aksi (5 tipe efek inti)
+  "enemies": [],       // Katalog monster gabungan, drop item, dan intentLoop
+  "tasks": [],         // Katalog level dinamis (enemyId atau waves[], unlockRule, stageOverride)
+  "receiptRanks": [],  // Predikat hasil menang berdasarkan maxTurns
+  "defeatRank": {}     // Predikat & komentar saat gagal
 }
 ```
 

@@ -16,7 +16,7 @@
 
 ## 3. 100% Agnostic & Data-Driven Architecture
 - **Zero hardcoded domain data in `src/`**: Never hardcode brand names, UI text/copy, hex palette colors, card names/stats, monster names/stats, or asset paths inside scenes or systems.
-- All visuals, layout tokens, rules, copywriting, cards, enemies, tasks, and ranks must be read from the active `GameConfig` resolved out of `gameconfig/masterconfig.json` (`shared` + `presets`, supporting `?preset=cafe` / `?config=ramen`, `?configUrl=...`, and runtime hot-swap via `window.BrewBrawl`).
+- All visuals, layout tokens, rules, copywriting, cards, enemies, tasks, and ranks must be read from the active `GameConfig` resolved out of `gameconfig/masterconfig.json` (single unified Cafe-themed master JSON fusing Cafe + Ramen items/monsters, with optional `?configUrl=...`, `?demo=0|1`, and runtime hot-swap via `window.BrewBrawl`).
 - **Fallback-First Asset Loading**: Every image, 9-slice UI texture, font, and audio key referenced in `assets` must gracefully fall back to procedurally generated pixel-art/CanvasTextures or Web Audio 8-bit synthesis if external files are absent or fail to load. Never let missing files crash WebView.
 
 ## 4. Git Workflow (Conventional Commits)

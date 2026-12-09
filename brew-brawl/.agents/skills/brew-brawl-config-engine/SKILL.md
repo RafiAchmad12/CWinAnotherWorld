@@ -11,9 +11,9 @@ description: >-
 Read [MASTER_GAMECONFIG_CONTRACT.md](../../../docs/MASTER_GAMECONFIG_CONTRACT.md) as the source of truth.
 
 ## 1. Unified Master Config (`gameconfig/masterconfig.json`)
-`masterconfig.json` unifies `shared` defaults with named theme `presets` (`cafe`, `ramen`, or any newly added preset):
-- `ConfigLoader.resolveConfigBundle()` deep-merges `shared` + `presets[activeKey]` (and stays backward-compatible with single-preset JSON via `?configUrl=...` or live JSON paste).
-- Demo Switcher buttons render dynamically from `presets` (`key`, `label`).
+`gameconfig/masterconfig.json` is the single master configuration using the Cafe UI theme (`Kopi Dimensi` / `BREW BRAWL`) while merging all Cafe + Ramen menus & monsters (`Iced Americano`/`Bean Grizzly`, `Matcha Latte`/`Matcha Slime`, `Tonkotsu Ramen`/`Chashu Boar`, `Shoyu Ramen`/`Nori Kraken`, `Butter Croissant`/`Butter Golem`):
+- `ConfigLoader.resolveConfigBundle()` normalizes the single master JSON (and also supports optional `shared` + `presets` bundles if provided via `?configUrl=...` or live JSON edit).
+- `DemoBar` shows `{} JSON` + `Prod` for single-master configs, and dynamically adds preset buttons whenever `presets` has >1 entry.
 - Normalized `GameConfig` blocks: `meta`, `render`, `theme` (`palette` + `typography`), `assets` (`images`, `spritesheets`, `audio`, `pixelFallbacks`), `audioSettings`, `ui` (`components`, `layout`, `copy`), `rules`, `hero`, `cards`, `enemies`, `tasks`, `receiptRanks`, `defeatRank`.
 
 ## 2. Core Battle Rules (Strictly 5 Card Effects & 3 Enemy Intents)

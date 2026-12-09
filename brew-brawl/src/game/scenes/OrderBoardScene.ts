@@ -1,4 +1,4 @@
-import { GameObjects, Scene } from 'phaser';
+import { Cameras, GameObjects, Scene } from 'phaser';
 import { formatCopy, hexToNumber } from '../config/ConfigLoader';
 import {
     createNineSliceButton,
@@ -12,6 +12,12 @@ import type { TaskDef } from '../types/config';
 
 export class OrderBoardScene extends Scene {
     private listContainer!: GameObjects.Container;
+    private listCam?: Cameras.Scene2D.Camera;
+    private scrollThumb?: GameObjects.Rectangle;
+    private scrollTrackTop = 0;
+    private scrollThumbRange = 0;
+    private listTopBound = 186;
+    private listBottomBound = 1146;
     private scrollY = 0;
     private maxScroll = 0;
     private isDragging = false;
@@ -33,12 +39,24 @@ export class OrderBoardScene extends Scene {
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         AudioManager.startBgm(this, 'bgm_board', config);
 
+        const listTop = 186;
+        const listBottom = h - 134;
+        const viewportHeight = listBottom - listTop;
+        this.listTopBound = listTop;
+        this.listBottomBound = listBottom;
+        this.scrollY = 0;
+
         // 1. Backdrop
         createPixelSceneBackdrop(this, 'bg_board', config);
 
-        // 2. Header Panel
-        const headerY = 98;
-        createPanel(this, w / 2, headerY, 668, 136, config.ui.components.panel).setDepth(2);
+        // 2. Header Backdrop Strip & Panel
+        this.add
+            .rectangle(w / 2, listTop / 2, w, listTop, hexToNumber(p.bgStage))
+            .setDepth(18);
+        this.add.rectangle(w / 2, listTop - 2, w, 4, hexToNumber(p.ink)).setDepth(19);
+
+        const headerY = 94;
+        createPanel(this, w / 2, headerY, 668, 136, config.ui.components.panel).setDepth(20);
 
         this.add
             .text(56, headerY - 30, config.ui.copy.taskBoardTitle, {
@@ -49,7 +67,7 @@ export class OrderBoardScene extends Scene {
                 wordWrap: { width: 420 }
             })
             .setOrigin(0, 0.5)
-            .setDepth(3);
+            .setDepth(21);
 
         this.add
             .text(56, headerY + 20, config.ui.copy.taskBoardHint, {
@@ -59,7 +77,7 @@ export class OrderBoardScene extends Scene {
                 wordWrap: { width: 430 }
             })
             .setOrigin(0, 0.5)
-            .setDepth(3);
+            .setDepth(21);
 
         const doneCount = config.tasks.filter((t) => GameStore.isTaskCompleted(t.id)).length;
         const progressStr = formatCopy(config.ui.copy.taskProgressFormat, {
@@ -70,7 +88,7 @@ export class OrderBoardScene extends Scene {
         this.add
             .rectangle(594, headerY, 168, 52, hexToNumber(p.accent))
             .setStrokeStyle(4, hexToNumber(p.ink))
-            .setDepth(3);
+            .setDepth(21);
         this.add
             .text(594, headerY, progressStr, {
                 fontFamily: font,
@@ -79,61 +97,16 @@ export class OrderBoardScene extends Scene {
                 color: p.ink
             })
             .setOrigin(0.5)
-            .setDepth(4);
+            .setDepth(22);
 
-        // 3. Scrollable Dynamic Order List
-        const listTop = 186;
-        const listBottom = h - 134;
-        const viewportHeight = listBottom - listTop;
+        // 3. Footer Backdrop, Navigation & Sound Toggle
+        const footerH = h - listBottom;
+        this.add
+            .rectangle(w / 2, listBottom + footerH / 2, w, footerH, hexToNumber(p.primaryDark))
+            .setDepth(18);
+        this.add.rectangle(w / 2, listBottom + 2, w, 4, hexToNumber(p.ink)).setDepth(19);
 
-        this.scrollY = 0;
-        this.listContainer = this.add.container(0, listTop).setDepth(2);
-
-        const maskShape = this.make.graphics({ x: 0, y: 0 });
-        maskShape.fillStyle(0xffffff);
-        maskShape.fillRect(0, listTop, w, viewportHeight);
-        const mask = maskShape.createGeometryMask();
-        this.listContainer.setMask(mask);
-
-        const cardH = 196;
-        const cardGap = 20;
-        let currentY = cardH / 2 + 6;
-
-        config.tasks.forEach((task, idx) => {
-            const cardContainer = this.buildOrderTicket(task, idx, w / 2, currentY, cardH);
-            this.listContainer.add(cardContainer);
-            currentY += cardH + cardGap;
-        });
-
-        const totalContentHeight = Math.max(0, currentY - cardGap + 12);
-        this.maxScroll = Math.max(0, totalContentHeight - viewportHeight);
-
-        // Scroll support (wheel + touch drag) when tasks exceed viewport height
-        this.input.on('wheel', (_pointer: unknown, _objs: unknown, _dx: number, dy: number) => {
-            if (this.maxScroll <= 0) return;
-            this.applyScroll(this.scrollY + dy * 0.6, listTop);
-        });
-
-        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-            this.isDragging = true;
-            this.dragDistance = 0;
-            this.dragStartY = pointer.y;
-            this.dragStartScrollY = this.scrollY;
-        });
-
-        this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-            if (!this.isDragging || !pointer.isDown || this.maxScroll <= 0) return;
-            const deltaY = pointer.y - this.dragStartY;
-            this.dragDistance = Math.max(this.dragDistance, Math.abs(deltaY));
-            this.applyScroll(this.dragStartScrollY - deltaY, listTop);
-        });
-
-        this.input.on('pointerup', () => {
-            this.isDragging = false;
-        });
-
-        // 4. Footer Navigation & Sound Toggle
-        const footerY = h - 68;
+        const footerY = h - 66;
         const backBtn = createNineSliceButton({
             scene: this,
             x: 152,
@@ -149,7 +122,7 @@ export class OrderBoardScene extends Scene {
                 this.scene.start('TitleScene');
             }
         });
-        backBtn.container.setDepth(5);
+        backBtn.container.setDepth(21);
 
         const soundLabel = () =>
             GameStore.isSoundEnabled() ? config.ui.copy.soundOnLabel : config.ui.copy.soundOffLabel;
@@ -178,12 +151,85 @@ export class OrderBoardScene extends Scene {
                 }
             }
         });
-        soundBtn.container.setDepth(5);
+        soundBtn.container.setDepth(21);
+
+        // 4. Scrollable Dynamic Order List (hardware-clipped via dedicated Camera viewport)
+        const cardH = 196;
+        const cardGap = 20;
+        let currentY = cardH / 2 + 12;
+
+        // Pre-build scrollbar chrome before creating listContainer
+        const estimatedTotal = config.tasks.length * (cardH + cardGap);
+        this.maxScroll = Math.max(0, estimatedTotal - cardGap + 14 - viewportHeight);
+        this.scrollThumb = undefined;
+
+        if (this.maxScroll > 0) {
+            const trackX = w - 16;
+            const trackHeight = viewportHeight - 16;
+            const thumbHeight = Math.max(56, Math.round((viewportHeight / estimatedTotal) * trackHeight));
+            this.scrollTrackTop = listTop + 8 + thumbHeight / 2;
+            this.scrollThumbRange = Math.max(1, trackHeight - thumbHeight);
+
+            this.add
+                .rectangle(trackX, listTop + viewportHeight / 2, 10, trackHeight, hexToNumber(p.ink), 0.35)
+                .setDepth(14);
+            this.scrollThumb = this.add
+                .rectangle(trackX, this.scrollTrackTop, 10, thumbHeight, hexToNumber(p.accent))
+                .setStrokeStyle(2, hexToNumber(p.ink))
+                .setDepth(15);
+        }
+
+        const chromeObjects = [...this.children.list];
+
+        this.listContainer = this.add.container(0, 0).setDepth(2);
+        config.tasks.forEach((task, idx) => {
+            const cardContainer = this.buildOrderTicket(task, idx, w / 2 - 8, currentY, cardH);
+            this.listContainer.add(cardContainer);
+            currentY += cardH + cardGap;
+        });
+
+        const totalContentHeight = Math.max(0, currentY - cardGap + 14);
+        this.maxScroll = Math.max(0, totalContentHeight - viewportHeight);
+
+        this.cameras.main.ignore(this.listContainer);
+        this.listCam = this.cameras.add(0, listTop, w, viewportHeight);
+        this.listCam.setScroll(0, 0);
+        this.listCam.ignore(chromeObjects);
+
+        // Scroll support (wheel + touch drag)
+        this.input.on('wheel', (_pointer: unknown, _objs: unknown, _dx: number, dy: number) => {
+            if (this.maxScroll <= 0) return;
+            this.applyScroll(this.scrollY + dy * 0.6);
+        });
+
+        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+            this.isDragging = true;
+            this.dragDistance = 0;
+            this.dragStartY = pointer.y;
+            this.dragStartScrollY = this.scrollY;
+        });
+
+        this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+            if (!this.isDragging || !pointer.isDown || this.maxScroll <= 0) return;
+            const deltaY = pointer.y - this.dragStartY;
+            this.dragDistance = Math.max(this.dragDistance, Math.abs(deltaY));
+            this.applyScroll(this.dragStartScrollY - deltaY);
+        });
+
+        this.input.on('pointerup', () => {
+            this.isDragging = false;
+        });
     }
 
-    private applyScroll(nextScroll: number, listTop: number): void {
+    private applyScroll(nextScroll: number): void {
         this.scrollY = Math.max(0, Math.min(this.maxScroll, nextScroll));
-        this.listContainer.y = listTop - this.scrollY;
+        if (this.listCam) {
+            this.listCam.scrollY = this.scrollY;
+        }
+        if (this.scrollThumb && this.maxScroll > 0) {
+            const ratio = this.scrollY / this.maxScroll;
+            this.scrollThumb.y = this.scrollTrackTop + ratio * this.scrollThumbRange;
+        }
     }
 
     private buildOrderTicket(
@@ -207,7 +253,7 @@ export class OrderBoardScene extends Scene {
         }, 0);
 
         const container = this.add.container(centerX, centerY);
-        const ticketWidth = 668;
+        const ticketWidth = 644;
         const panelBg = createPanel(this, 0, 0, ticketWidth, height, config.ui.components.panel);
 
         if (isDone) {
@@ -333,9 +379,10 @@ export class OrderBoardScene extends Scene {
             container.on('pointerout', () => {
                 panelBg.setScale(1);
             });
-            container.on('pointerup', () => {
+            container.on('pointerup', (pointer: Phaser.Input.Pointer) => {
                 panelBg.setScale(1);
                 if (this.dragDistance > 12) return;
+                if (pointer.y < this.listTopBound || pointer.y > this.listBottomBound) return;
                 AudioManager.unlock();
                 AudioManager.playSfx(this, 'sfx_ui_tap');
                 this.scene.start('BattleScene', { taskId: task.id });

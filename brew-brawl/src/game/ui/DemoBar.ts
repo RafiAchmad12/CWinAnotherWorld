@@ -23,6 +23,10 @@ export function initDemoBar(api: BrewBrawlApi): () => void {
         const activeKey = api.getSessionState().presetKey;
         presetContainer.innerHTML = '';
 
+        if (presets.length <= 1) {
+            return;
+        }
+
         for (const preset of presets) {
             const btn = document.createElement('button');
             btn.type = 'button';

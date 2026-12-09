@@ -705,7 +705,7 @@ export function resolveConfigBundle(
     }
 
     const activeConfig = normalizeGameConfig(rawInput, demoOverride);
-    const fallbackKey = requestedPresetKey || activeConfig.meta.configId || 'custom';
+    const fallbackKey = requestedPresetKey || 'master';
     return {
         isMaster: false,
         activePresetKey: fallbackKey,

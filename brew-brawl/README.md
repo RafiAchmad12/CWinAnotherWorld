@@ -33,6 +33,7 @@ npm run build-nolog  # Bangun bundle produksi ke dist/ (tanpa telemetri)
 | `src/game/ui/` | Dev Studio Non-IT Workbench (`DemoBar.ts`, `editor/EditorForms.ts`, `editor/uiPrimitives.ts`). |
 | `public/assets/` | Aset PNG 1× pixel-art, spritesheet 4-state, biome arena, kartu *Balatro*, portal, audio, dan font. |
 | [AGENTS.md](AGENTS.md) | Aturan pengembangan proyek, guardrail API Phaser 4, dan konvensi Git. |
+| [docs/GDD.md](docs/GDD.md) | Game Design Document ringkas & terfinalisasi (loop, kartu, monster, biome, skor, & dev tooling). |
 | [docs/MASTER_GAMECONFIG_CONTRACT.md](docs/MASTER_GAMECONFIG_CONTRACT.md) | Kontrak skema JSON `masterconfig.json` & event output engine (`game:ready`, `shift:completed`, dll). |
 | [docs/ASSET_CONTRACT.md](docs/ASSET_CONTRACT.md) | Spesifikasi ukuran piksel `1×`, format spritesheet, margin 9-slice, dan workflow QA aset. |
 | [docs/PROMPT_ASSET.md](docs/PROMPT_ASSET.md) | Panduan & template prompt siap pakai untuk Artist maupun AI image/audio generator. |

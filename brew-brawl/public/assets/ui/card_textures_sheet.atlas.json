@@ -1,0 +1,84 @@
+{
+  "meta": {
+    "image": "card_textures_sheet.png",
+    "cellWidth": 71,
+    "cellHeight": 95,
+    "cols": 4,
+    "rows": 2,
+    "paletteColors": 32
+  },
+  "frames": [
+    {
+      "index": 0,
+      "id": "card_base_blue",
+      "label": "Cream + Blue Ribbon",
+      "x": 0,
+      "y": 0,
+      "w": 71,
+      "h": 95
+    },
+    {
+      "index": 1,
+      "id": "card_base_crimson",
+      "label": "Cream + Crimson Ribbon",
+      "x": 71,
+      "y": 0,
+      "w": 71,
+      "h": 95
+    },
+    {
+      "index": 2,
+      "id": "card_base_poly",
+      "label": "Cream + Cafe Poly",
+      "x": 142,
+      "y": 0,
+      "w": 71,
+      "h": 95
+    },
+    {
+      "index": 3,
+      "id": "card_glass_mint",
+      "label": "Matcha Glass",
+      "x": 213,
+      "y": 0,
+      "w": 71,
+      "h": 95
+    },
+    {
+      "index": 4,
+      "id": "card_steel",
+      "label": "Steel Plate",
+      "x": 0,
+      "y": 95,
+      "w": 71,
+      "h": 95
+    },
+    {
+      "index": 5,
+      "id": "card_slate",
+      "label": "Dark Roast Slate",
+      "x": 71,
+      "y": 95,
+      "w": 71,
+      "h": 95
+    },
+    {
+      "index": 6,
+      "id": "card_gold",
+      "label": "Golden Crema",
+      "x": 142,
+      "y": 95,
+      "w": 71,
+      "h": 95
+    },
+    {
+      "index": 7,
+      "id": "card_glass_rose",
+      "label": "Berry Glass",
+      "x": 213,
+      "y": 95,
+      "w": 71,
+      "h": 95
+    }
+  ]
+}

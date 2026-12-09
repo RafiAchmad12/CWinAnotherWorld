@@ -1,0 +1,2678 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Brew Brawl: Shift Isekai — Mobile Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    /* =========================================================
+       DESIGN TOKENS (100% DRIVEN BY ACTIVE game-config.json)
+       ========================================================= */
+    :root {
+      --bg-outer: #1a120f;
+      --bg-main: #fdf3e7;
+      --bg-stage-top: #3b2640;
+      --bg-stage-bot: #6d4330;
+      --bg-panel: #fff8ef;
+      --primary: #d96b38;
+      --primary-dark: #a4471e;
+      --secondary: #5c3a21;
+      --accent: #f4b942;
+      --accent-green: #4ea862;
+      --accent-blue: #3b82c4;
+      --accent-red: #d94343;
+      --ink: #1e1410;
+      --text-main: #241712;
+      --text-muted: #6e5549;
+      --text-light: #fffaf2;
+      --font-ui: 'Pixelify Sans', sans-serif;
+      --font-pixel: 'Press Start 2P', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-outer);
+      font-family: var(--font-ui);
+      color: var(--text-main);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* =========================================================
+       TOP DEMO HOT-SWAP BAR (OUTSIDE GAME HUD)
+       ========================================================= */
+    .demo-bar {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 10px;
+      background: #140e0c;
+      border: 3px solid #3a2a24;
+      border-bottom: none;
+      border-radius: 12px 12px 0 0;
+      z-index: 50;
+      flex-shrink: 0;
+    }
+
+    .demo-label {
+      font-family: var(--font-pixel);
+      font-size: 8px;
+      color: #c9b5a8;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .demo-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .demo-btn {
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 10px;
+      border: 2px solid #000;
+      border-radius: 6px;
+      background: #2e221d;
+      color: #f5e6d8;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #000;
+      transition: transform 0.08s, box-shadow 0.08s, background 0.15s;
+    }
+
+    .demo-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #000;
+    }
+
+    .demo-btn.active {
+      background: var(--accent);
+      color: var(--ink);
+    }
+
+    .demo-btn.json-btn {
+      background: #3d3356;
+      color: #e9dfff;
+    }
+
+    /* =========================================================
+       9:16 MOBILE WEBVIEW CONTAINER
+       ========================================================= */
+    .game-shell {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      height: min(calc(100dvh - 46px), 780px);
+      background: var(--bg-main);
+      border: 4px solid var(--ink);
+      border-radius: 0 0 16px 16px;
+      box-shadow: 0 12px 0 rgba(0,0,0,0.45);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 480px) {
+      .demo-bar {
+        max-width: 100%;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+        border-top: none;
+      }
+      .game-shell {
+        max-width: 100%;
+        height: calc(100dvh - 44px);
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+
+    /* =========================================================
+       PIXEL-CARTOONISH SHARED COMPONENTS
+       ========================================================= */
+    .pixel-box {
+      background: var(--bg-panel);
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      box-shadow: 0 4px 0 var(--ink);
+    }
+
+    .pixel-btn {
+      font-family: var(--font-pixel);
+      font-size: 12px;
+      line-height: 1.3;
+      padding: 13px 18px;
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      background: var(--primary);
+      color: var(--text-light);
+      box-shadow: 0 5px 0 var(--ink), inset 0 3px 0 rgba(255,255,255,0.28);
+      cursor: pointer;
+      text-align: center;
+      text-shadow: 2px 2px 0 var(--ink);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .pixel-btn:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    .pixel-btn.secondary {
+      background: var(--bg-panel);
+      color: var(--text-main);
+      text-shadow: none;
+    }
+
+    .pixel-btn.accent {
+      background: var(--accent);
+      color: var(--ink);
+      text-shadow: none;
+    }
+
+    .pixel-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    .pixel-sprite {
+      display: inline-block;
+      image-rendering: pixelated;
+    }
+
+    .pixel-sprite svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      shape-rendering: crispEdges;
+    }
+
+    /* Screen switching */
+    .screen {
+      display: none;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+    .screen.active {
+      display: flex;
+    }
+
+    /* =========================================================
+       SCREEN 1: TITLE / PORTAL KAFE
+       ========================================================= */
+    .title-screen {
+      background: linear-gradient(180deg, var(--bg-stage-top) 0%, var(--bg-stage-bot) 68%, var(--secondary) 100%);
+      padding: 18px 16px 14px;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+    }
+
+    .portal-sparkles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .sparkle {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background: var(--accent);
+      border: 2px solid var(--ink);
+      animation: floatSparkle 3.2s infinite ease-in-out;
+    }
+
+    @keyframes floatSparkle {
+      0%, 100% { transform: translateY(0) scale(1); opacity: 0.9; }
+      50% { transform: translateY(-16px) scale(1.2); opacity: 0.4; }
+    }
+
+    .brand-badge {
+      position: relative;
+      z-index: 2;
+      background: var(--bg-panel);
+      border: 4px solid var(--ink);
+      border-radius: 14px;
+      padding: 12px 16px;
+      box-shadow: 0 6px 0 var(--ink);
+      width: 100%;
+    }
+
+    .brand-tag {
+      display: inline-block;
+      font-family: var(--font-pixel);
+      font-size: 8px;
+      background: var(--accent);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 6px;
+      padding: 4px 8px;
+      margin-bottom: 8px;
+    }
+
+    .brand-title {
+      font-family: var(--font-pixel);
+      font-size: 16px;
+      line-height: 1.45;
+      color: var(--primary);
+      text-shadow: 2px 2px 0 var(--ink);
+      margin: 0 0 6px;
+    }
+
+    .brand-sub {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .portal-hero-wrap {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 4px 0;
+    }
+
+    .portal-ring {
+      width: 156px;
+      height: 156px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--accent) 0%, var(--primary) 55%, var(--bg-stage-top) 100%);
+      border: 4px solid var(--ink);
+      box-shadow: 0 6px 0 var(--ink), 0 0 0 6px rgba(255,255,255,0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: portalPulse 2.4s infinite ease-in-out;
+    }
+
+    @keyframes portalPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    .hero-idle {
+      animation: pixelBounce 0.9s infinite steps(2, end);
+    }
+
+    @keyframes pixelBounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .title-cta-area {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .micro-guide {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(30, 20, 16, 0.82);
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      padding: 8px 6px;
+      color: var(--text-light);
+    }
+
+    .guide-step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .guide-num {
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      background: var(--accent);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 4px;
+      padding: 2px 5px;
+    }
+
+    /* =========================================================
+       SCREEN 2: PAPAN TASK HARIAN (ORDER BOARD)
+       ========================================================= */
+    .board-screen {
+      background: var(--secondary);
+      padding: 12px;
+      gap: 10px;
+    }
+
+    .board-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-panel);
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      padding: 8px 10px;
+      box-shadow: 0 4px 0 var(--ink);
+    }
+
+    .board-title-group h2 {
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      margin: 0 0 3px;
+      color: var(--primary);
+    }
+
+    .board-title-group p {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .progress-pill {
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      background: var(--accent);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      padding: 6px 8px;
+      box-shadow: 0 2px 0 var(--ink);
+      white-space: nowrap;
+    }
+
+    .board-list {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      padding-bottom: 4px;
+    }
+
+    .order-ticket {
+      position: relative;
+      background: var(--bg-panel);
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: 0 5px 0 var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .order-ticket:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    .order-ticket.done {
+      background: #edf7ee;
+      border-color: var(--ink);
+    }
+
+    .ticket-menu-icon {
+      width: 54px;
+      height: 54px;
+      background: var(--bg-main);
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .ticket-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ticket-menu-name {
+      font-family: var(--font-pixel);
+      font-size: 10px;
+      color: var(--text-main);
+      margin: 0 0 4px;
+      line-height: 1.3;
+    }
+
+    .ticket-monster-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .ticket-stars {
+      font-size: 13px;
+      color: #d98218;
+      letter-spacing: 1px;
+    }
+
+    .ticket-cta {
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      padding: 8px 10px;
+      border: 3px solid var(--ink);
+      border-radius: 8px;
+      background: var(--primary);
+      color: var(--text-light);
+      box-shadow: 0 3px 0 var(--ink);
+      flex-shrink: 0;
+    }
+
+    .order-ticket.done .ticket-cta {
+      background: var(--accent-green);
+    }
+
+    .board-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mini-icon-btn {
+      font-family: var(--font-pixel);
+      font-size: 10px;
+      padding: 8px 12px;
+      border: 3px solid var(--ink);
+      border-radius: 8px;
+      background: var(--bg-panel);
+      color: var(--text-main);
+      box-shadow: 0 3px 0 var(--ink);
+      cursor: pointer;
+    }
+
+    .mini-icon-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    /* =========================================================
+       SCREEN 3: BATTLE ARENA (POCKET SLAY THE SPIRE)
+       ========================================================= */
+    .battle-screen {
+      background: var(--bg-main);
+    }
+
+    /* Top HUD (~10%) */
+    .battle-hud {
+      height: 48px;
+      padding: 6px 10px;
+      background: var(--secondary);
+      border-bottom: 3px solid var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .hud-btn {
+      width: 34px;
+      height: 34px;
+      border: 3px solid var(--ink);
+      border-radius: 8px;
+      background: var(--bg-panel);
+      color: var(--ink);
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 0 var(--ink);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .hud-btn:active {
+      transform: translateY(2px);
+      box-shadow: none;
+    }
+
+    .hud-target-pill {
+      flex: 1;
+      background: var(--bg-panel);
+      border: 3px solid var(--ink);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hud-turn-pill {
+      font-family: var(--font-pixel);
+      font-size: 8px;
+      background: var(--accent);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      border-radius: 8px;
+      padding: 6px 7px;
+      white-space: nowrap;
+    }
+
+    /* Battle Stage (~42%) */
+    .battle-stage {
+      position: relative;
+      flex: 1.15;
+      min-height: 225px;
+      background: linear-gradient(180deg, var(--bg-stage-top) 0%, var(--bg-stage-bot) 74%, #3c261c 74%, #2c1b14 100%);
+      border-bottom: 3px solid var(--ink);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 10px 12px 8px;
+      overflow: hidden;
+    }
+
+    /* Pixel floor tiles pattern */
+    .battle-stage::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 26%;
+      height: 4px;
+      background: var(--ink);
+      pointer-events: none;
+    }
+
+    .stage-shake {
+      animation: arenaShake 0.22s steps(2, end);
+    }
+
+    @keyframes arenaShake {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-5px, 3px); }
+      50% { transform: translate(5px, -3px); }
+      75% { transform: translate(-3px, 2px); }
+      100% { transform: translate(0, 0); }
+    }
+
+    .combatants-row {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 0 8px 6px;
+    }
+
+    .unit-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 44%;
+      position: relative;
+    }
+
+    .intent-bubble {
+      position: relative;
+      margin-bottom: 6px;
+      padding: 5px 10px;
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      color: var(--text-light);
+      box-shadow: 0 3px 0 var(--ink);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      text-shadow: 1px 1px 0 var(--ink);
+    }
+
+    .intent-bubble.attack { background: var(--accent-red); }
+    .intent-bubble.heavy {
+      background: #b82525;
+      animation: intentPulse 0.8s infinite ease-in-out;
+    }
+    .intent-bubble.defend { background: var(--accent-blue); }
+
+    @keyframes intentPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    .intent-tooltip {
+      position: absolute;
+      top: -34px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: var(--text-light);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      z-index: 20;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .intent-tooltip.show {
+      opacity: 1;
+    }
+
+    .unit-sprite-wrap {
+      width: 88px;
+      height: 88px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: transform 0.12s ease, filter 0.08s ease;
+    }
+
+    .unit-sprite-wrap.lunge-right {
+      transform: translateX(34px) scale(1.06);
+    }
+
+    .unit-sprite-wrap.lunge-left {
+      transform: translateX(-34px) scale(1.06);
+    }
+
+    .unit-sprite-wrap.hit-flash {
+      filter: brightness(2.8) contrast(1.4);
+      transform: translateX(10px);
+    }
+
+    .unit-sprite-wrap.hit-flash-hero {
+      filter: brightness(2.8) contrast(1.4);
+      transform: translateX(-10px);
+    }
+
+    .unit-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-light);
+      text-shadow: 2px 2px 0 var(--ink);
+      margin-top: 2px;
+      margin-bottom: 3px;
+      text-align: center;
+    }
+
+    .hp-bar-wrap {
+      width: 100%;
+      max-width: 132px;
+      height: 18px;
+      background: #2b1d18;
+      border: 3px solid var(--ink);
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    .hp-bar-fill {
+      height: 100%;
+      background: var(--accent-green);
+      transition: width 0.2s ease;
+    }
+
+    .hp-bar-fill.enemy {
+      background: var(--accent-red);
+    }
+
+    .hp-bar-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-pixel);
+      font-size: 8px;
+      color: #fff;
+      text-shadow: 1px 1px 0 var(--ink);
+    }
+
+    .shield-badge {
+      position: absolute;
+      bottom: 24px;
+      right: -4px;
+      background: var(--accent-blue);
+      color: #fff;
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      padding: 2px 6px;
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      box-shadow: 0 2px 0 var(--ink);
+      display: none;
+    }
+
+    .shield-badge.visible {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    /* Helper Prompt Strip */
+    .helper-strip {
+      position: relative;
+      z-index: 3;
+      background: rgba(30, 20, 16, 0.86);
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      padding: 5px 8px;
+      color: #fff8eb;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    /* Floating damage & particles */
+    .fx-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      overflow: hidden;
+    }
+
+    .float-num {
+      position: absolute;
+      font-family: var(--font-pixel);
+      font-size: 14px;
+      color: #fff;
+      text-shadow: 2px 2px 0 var(--ink), -1px -1px 0 var(--ink);
+      animation: floatUp 0.75s ease-out forwards;
+      white-space: nowrap;
+    }
+
+    .float-num.dmg { color: #ff6b6b; }
+    .float-num.crit { color: #ffd93d; font-size: 16px; }
+    .float-num.blk { color: #6ec6ff; }
+    .float-num.heal { color: #7dff9b; }
+
+    @keyframes floatUp {
+      0% { transform: translate(-50%, 0) scale(0.8); opacity: 1; }
+      30% { transform: translate(-50%, -18px) scale(1.15); opacity: 1; }
+      100% { transform: translate(-50%, -44px) scale(0.95); opacity: 0; }
+    }
+
+    .pixel-particle {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border: 2px solid var(--ink);
+      animation: particleBurst 0.45s ease-out forwards;
+    }
+
+    @keyframes particleBurst {
+      0% { transform: translate(0, 0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) scale(0.4); opacity: 0; }
+    }
+
+    /* Action/Status Strip (~10%) */
+    .action-strip {
+      padding: 8px 10px;
+      background: var(--bg-panel);
+      border-bottom: 3px solid var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .energy-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .energy-badge {
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      background: var(--accent);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      padding: 7px 10px;
+      box-shadow: 0 3px 0 var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .buff-badge {
+      font-family: var(--font-pixel);
+      font-size: 8px;
+      background: #ff9f1c;
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 6px;
+      padding: 5px 6px;
+      display: none;
+      animation: intentPulse 0.9s infinite;
+    }
+
+    .buff-badge.visible {
+      display: inline-block;
+    }
+
+    .end-turn-btn {
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      padding: 10px 12px;
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      background: var(--primary);
+      color: var(--text-light);
+      box-shadow: 0 4px 0 var(--ink);
+      cursor: pointer;
+      text-shadow: 1px 1px 0 var(--ink);
+      transition: transform 0.08s;
+    }
+
+    .end-turn-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    .end-turn-btn.pulse-ready {
+      background: var(--accent-green);
+      animation: endTurnGlow 0.9s infinite ease-in-out;
+    }
+
+    @keyframes endTurnGlow {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    /* Card Hand / Thumb Zone (~38%) — Clean 2x2 Grid */
+    .card-hand-zone {
+      flex: 1;
+      padding: 10px;
+      background: var(--bg-main);
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: 9px;
+      min-height: 205px;
+    }
+
+    .battle-card {
+      position: relative;
+      background: var(--bg-panel);
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      box-shadow: 0 4px 0 var(--ink);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 7px 8px;
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, opacity 0.15s;
+      overflow: hidden;
+    }
+
+    .battle-card:active:not(.disabled) {
+      transform: translateY(3px) scale(0.98);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    .battle-card.disabled {
+      opacity: 0.45;
+      filter: grayscale(0.5);
+      cursor: not-allowed;
+    }
+
+    .battle-card.played {
+      transform: translateY(-20px) scale(0.85);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card-stripe {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 8px;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .card-type-attack .card-stripe { background: var(--accent-red); }
+    .card-type-defend .card-stripe { background: var(--accent-blue); }
+    .card-type-buff .card-stripe { background: var(--accent); }
+    .card-type-heal .card-stripe { background: var(--accent-green); }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 4px;
+      margin-top: 5px;
+    }
+
+    .card-name {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--text-main);
+    }
+
+    .card-cost {
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .card-mid {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .card-icon-box {
+      width: 36px;
+      height: 36px;
+      background: var(--bg-main);
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .card-effect-pill {
+      flex: 1;
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      padding: 6px 4px;
+      border-radius: 7px;
+      border: 2px solid var(--ink);
+      text-align: center;
+      color: #fff;
+      text-shadow: 1px 1px 0 var(--ink);
+    }
+
+    .card-type-attack .card-effect-pill { background: var(--accent-red); }
+    .card-type-defend .card-effect-pill { background: var(--accent-blue); }
+    .card-type-buff .card-effect-pill { background: #e09619; }
+    .card-type-heal .card-effect-pill { background: var(--accent-green); }
+
+    /* =========================================================
+       SCREEN 4: STRUK KEMENANGAN / DEFEAT OVERLAY
+       ========================================================= */
+    .result-screen {
+      background: rgba(26, 18, 15, 0.88);
+      padding: 16px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .receipt-paper {
+      width: 100%;
+      max-width: 340px;
+      background: #fffdf7;
+      border: 4px solid var(--ink);
+      border-radius: 10px;
+      padding: 16px 16px 18px;
+      box-shadow: 0 8px 0 var(--ink);
+      text-align: center;
+      animation: slideReceipt 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.05);
+      position: relative;
+    }
+
+    @keyframes slideReceipt {
+      0% { transform: translateY(-60px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    .receipt-brand {
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      color: var(--text-muted);
+      border-bottom: 2px dashed var(--ink);
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+
+    .receipt-sprite-wrap {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 8px;
+      background: var(--bg-main);
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .receipt-headline {
+      font-family: var(--font-pixel);
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--accent-green);
+      text-shadow: 1px 1px 0 var(--ink);
+      margin: 0 0 10px;
+    }
+
+    .receipt-headline.defeat {
+      color: var(--accent-red);
+    }
+
+    .receipt-rows {
+      border-top: 2px dashed var(--ink);
+      border-bottom: 2px dashed var(--ink);
+      padding: 8px 0;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .rank-badge {
+      display: inline-block;
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      background: var(--accent);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      border-radius: 8px;
+      padding: 6px 10px;
+      margin-bottom: 12px;
+      box-shadow: 0 3px 0 var(--ink);
+    }
+
+    .receipt-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* =========================================================
+       LIVE JSON CONFIG EDITOR MODAL
+       ========================================================= */
+    .json-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .json-modal-backdrop.open {
+      display: flex;
+    }
+
+    .json-modal {
+      width: 100%;
+      max-width: 460px;
+      height: min(86dvh, 660px);
+      background: #1d1816;
+      border: 4px solid #000;
+      border-radius: 14px;
+      box-shadow: 0 8px 0 #000;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: #f5ebe0;
+    }
+
+    .json-modal-header {
+      padding: 10px 14px;
+      background: #2b221f;
+      border-bottom: 3px solid #000;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .json-modal-header h3 {
+      font-family: var(--font-pixel);
+      font-size: 10px;
+      margin: 0;
+      color: var(--accent);
+    }
+
+    .json-textarea {
+      flex: 1;
+      width: 100%;
+      background: #120f0e;
+      color: #9be7a8;
+      border: none;
+      padding: 12px;
+      font-family: monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      resize: none;
+      outline: none;
+    }
+
+    .json-error-bar {
+      display: none;
+      padding: 6px 12px;
+      background: #8f1d1d;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .json-error-bar.show {
+      display: block;
+    }
+
+    .json-modal-footer {
+      padding: 10px 12px;
+      background: #2b221f;
+      border-top: 3px solid #000;
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP DEMO BAR: LIVE HOT-SWAP CONFIG -->
+  <div class="demo-bar">
+    <span class="demo-label">AGNOSTIC CONFIG:</span>
+    <div class="demo-actions">
+      <button class="demo-btn active" id="btnPresetCafe" onclick="switchPreset('cafe')">☕ Cafe</button>
+      <button class="demo-btn" id="btnPresetRamen" onclick="switchPreset('ramen')">🍜 Ramen</button>
+      <button class="demo-btn json-btn" onclick="openJsonModal()">{} JSON</button>
+    </div>
+  </div>
+
+  <!-- 9:16 MOBILE WEBVIEW SHELL -->
+  <div class="game-shell" id="gameShell">
+
+    <!-- ==================== SCREEN 1: TITLE / PORTAL ==================== -->
+    <section class="screen title-screen active" id="screenTitle">
+      <div class="portal-sparkles" id="portalSparkles"></div>
+
+      <div class="brand-badge">
+        <div class="brand-tag" id="uiBrandTag">MINIGAME F&amp;B</div>
+        <h1 class="brand-title" id="uiBrandTitle">BREW BRAWL: SHIFT ISEKAI</h1>
+        <p class="brand-sub" id="uiBrandSub">Pramusaji Terjebak di Dimensi Fantasi!</p>
+      </div>
+
+      <div class="portal-hero-wrap">
+        <div class="portal-ring">
+          <div class="pixel-sprite hero-idle" id="titleHeroSprite" style="width:110px;height:110px;"></div>
+        </div>
+      </div>
+
+      <div class="title-cta-area">
+        <button class="pixel-btn" id="btnStartShift" onclick="goToBoard()">MULAI SHIFT</button>
+        <div class="micro-guide" id="uiMicroGuide">
+          <div class="guide-step"><span class="guide-num">1</span><span>Pilih Order</span></div>
+          <div class="guide-step"><span class="guide-num">2</span><span>Tap Kartu</span></div>
+          <div class="guide-step"><span class="guide-num">3</span><span>Sajikan!</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 2: ORDER BOARD ==================== -->
+    <section class="screen board-screen" id="screenBoard">
+      <div class="board-header">
+        <div class="board-title-group">
+          <h2 id="uiBoardTitle">PAPAN TASK HARIAN</h2>
+          <p id="uiBoardSub">Pilih pesanan &amp; buru monsternya!</p>
+        </div>
+        <div class="progress-pill" id="uiProgressPill">0/3</div>
+      </div>
+
+      <div class="board-list" id="boardList"></div>
+
+      <div class="board-footer">
+        <button class="mini-icon-btn" onclick="showScreen('screenTitle')">← PORTAL</button>
+        <button class="mini-icon-btn" id="btnBoardSound" onclick="toggleSound()">🔊 SFX ON</button>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 3: BATTLE ARENA ==================== -->
+    <section class="screen battle-screen" id="screenBattle">
+      <!-- Top HUD -->
+      <div class="battle-hud">
+        <button class="hud-btn" onclick="goToBoard()" title="Kembali">&lt;</button>
+        <div class="hud-target-pill" id="uiBattleTarget">Target: Iced Americano</div>
+        <div class="hud-turn-pill" id="uiTurnCounter">TURN 1</div>
+        <button class="hud-btn" id="btnBattleSound" onclick="toggleSound()" title="Suara">🔊</button>
+      </div>
+
+      <!-- Battle Stage -->
+      <div class="battle-stage" id="battleStage">
+        <div class="fx-layer" id="fxLayer"></div>
+
+        <div class="combatants-row">
+          <!-- Hero -->
+          <div class="unit-col">
+            <div class="unit-sprite-wrap" id="heroSpriteWrap">
+              <div class="pixel-sprite hero-idle" id="battleHeroSprite" style="width:86px;height:86px;"></div>
+              <div class="shield-badge" id="heroShieldBadge">🛡️ 0</div>
+            </div>
+            <div class="unit-name" id="battleHeroName">Barista Knight</div>
+            <div class="hp-bar-wrap">
+              <div class="hp-bar-fill" id="heroHpFill" style="width:100%"></div>
+              <div class="hp-bar-text" id="heroHpText">24/24</div>
+            </div>
+          </div>
+
+          <!-- Monster -->
+          <div class="unit-col">
+            <div class="intent-bubble attack" id="enemyIntentBubble" onclick="toggleIntentTooltip()">
+              <span id="enemyIntentIcon">⚔️</span>
+              <span id="enemyIntentVal">6</span>
+              <div class="intent-tooltip" id="enemyIntentTooltip">Akan menyerang 6 DMG!</div>
+            </div>
+            <div class="unit-sprite-wrap" id="enemySpriteWrap">
+              <div class="pixel-sprite hero-idle" id="battleEnemySprite" style="width:86px;height:86px;"></div>
+              <div class="shield-badge" id="enemyShieldBadge">🛡️ 0</div>
+            </div>
+            <div class="unit-name" id="battleEnemyName">Bean Grizzly</div>
+            <div class="hp-bar-wrap">
+              <div class="hp-bar-fill enemy" id="enemyHpFill" style="width:100%"></div>
+              <div class="hp-bar-text" id="enemyHpText">26/26</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="helper-strip" id="battleHelperStrip">
+          Tap kartu di bawah untuk menyerang atau bertahan!
+        </div>
+      </div>
+
+      <!-- Action / Status Strip -->
+      <div class="action-strip">
+        <div class="energy-group">
+          <div class="energy-badge" id="uiEnergyBadge">⚡ 3/3</div>
+          <div class="buff-badge" id="uiBuffBadge">🔥 2x ATK</div>
+        </div>
+        <button class="end-turn-btn" id="btnEndTurn" onclick="endPlayerTurn()">AKHIRI GILIRAN</button>
+      </div>
+
+      <!-- 2x2 Card Hand (Thumb Zone) -->
+      <div class="card-hand-zone" id="cardHandZone"></div>
+    </section>
+
+    <!-- ==================== SCREEN 4: DIGITAL PIXEL RECEIPT ==================== -->
+    <section class="screen result-screen" id="screenResult">
+      <div class="receipt-paper">
+        <div class="receipt-brand" id="uiReceiptBrand">BREW BRAWL CAFE — STRUK SHIFT</div>
+        <div class="receipt-sprite-wrap">
+          <div class="pixel-sprite" id="receiptMenuSprite" style="width:54px;height:54px;"></div>
+        </div>
+        <h2 class="receipt-headline" id="uiReceiptHeadline">PESANAN SIAP DISAJIKAN!</h2>
+
+        <div class="receipt-rows" id="uiReceiptRows"></div>
+
+        <div class="rank-badge" id="uiReceiptRank">PAWANG ESPRESSO</div>
+
+        <div class="receipt-actions">
+          <button class="pixel-btn" id="btnReceiptPrimary" onclick="goToBoard()">AMBIL TASK LAIN</button>
+          <button class="pixel-btn secondary" onclick="retryCurrentTask()">ULANGI</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- LIVE JSON CONFIG EDITOR MODAL -->
+  <div class="json-modal-backdrop" id="jsonModalBackdrop">
+    <div class="json-modal">
+      <div class="json-modal-header">
+        <h3>LIVE game-config.json EDITOR</h3>
+        <button class="demo-btn" onclick="closeJsonModal()">✕</button>
+      </div>
+      <textarea class="json-textarea" id="jsonTextarea" spellcheck="false"></textarea>
+      <div class="json-error-bar" id="jsonErrorBar"></div>
+      <div class="json-modal-footer">
+        <button class="demo-btn" onclick="resetCurrentPresetJson()">Reset Preset</button>
+        <button class="demo-btn active" onclick="applyJsonEditor()">Terapkan Config</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. CUSTOM PIXEL-ART SPRITE MATRICES (12x12 & 16x16, ZERO EMOJI SPRITES)
+       ========================================================================= */
+    const PIXEL_PALETTE = {
+      '.': null,
+      'K': '#1e1410', // chunky dark outline ink
+      'W': '#fffaf2', // warm white
+      'S': '#f7cba4', // skin
+      'R': '#d94343', // crimson red
+      'r': '#9e2626', // dark red
+      'B': '#6b4226', // coffee brown
+      'b': '#422513', // dark roast
+      'C': '#c98a55', // caramel / crust
+      'G': '#4ea862', // matcha green
+      'g': '#2e7340', // dark green
+      'Y': '#f4b942', // golden yellow
+      'y': '#c98a18', // dark gold
+      'U': '#3b82c4', // blue
+      'u': '#225285', // dark blue
+      'M': '#94a3b8', // steel grey
+      'm': '#475569', // dark metal
+      'P': '#f28ca6', // pink
+      'O': '#e86f2c', // orange
+      'E': '#e6d3b3', // cream / noodle
+    };
+
+    const SPRITES = {
+      // 16x16 Barista Knight (Apron, Cap, Portafilter Hammer)
+      barista_knight: [
+        '.....KKKKKK.....',
+        '....KBBBBBBK....',
+        '...KBBBBBBBBKK..',
+        '....KSSSSSSK....',
+        '....KSKWKWSK....',
+        '....KSSSSSSK....',
+        '...KKGGGGGGKK...',
+        '..KWWGGGGGGWWK..',
+        '..KWWGGGGGGWWK..',
+        '..KSSGGGGGGKKM..',
+        '...KKGGGGGGKMMK.',
+        '....KGGGGGGKKMK.',
+        '....KbbKKbbK.K..',
+        '....KbbKKbbK....',
+        '...KKbbKKbbKK...',
+        '...KKKK..KKKK...'
+      ],
+      // 16x16 Ramen Chef (Headband, Red Happi, Giant Ladle)
+      ramen_chef: [
+        '....KKKKKKKK....',
+        '...KWWWWWWWWK...',
+        '...KWWWRRWWWK...',
+        '....KSSSSSSK....',
+        '....KSKWKWSK....',
+        '....KSSSSSSK....',
+        '...KKRRRRRRKK...',
+        '..KRRWWWRRWWKK..',
+        '..KRRWWWRRWWKMK.',
+        '..KSSRRRRRRKMMK.',
+        '...KKRRRRRRKMMK.',
+        '....KRRRRRRK.K..',
+        '....KmmKKmmK.K..',
+        '....KmmKKmmK....',
+        '...KKmmKKmmKK...',
+        '...KKKK..KKKK...'
+      ],
+      // 16x16 Bean Grizzly (Cute fierce roasted coffee-bean bear)
+      bean_grizzly: [
+        '..KKK......KKK..',
+        '.KBBBK....KBBBK.',
+        '.KBCBK.KK.KBCBK.',
+        '..KBBBBBBBBBBK..',
+        '.KBBBBBBBBBBBBK.',
+        '.KBBKWWBBWWKBBK.',
+        '.KBBKWKBBKWKBBK.',
+        '.KBBBBCCCCBBBBK.',
+        '.KBBBCKWWKCBBBK.',
+        '..KBBBCCCCBBBK..',
+        '..KBBBBbbBBBBK..',
+        '.KBBBBbBBbBBBBK.',
+        '.KBBKBBbbBBKBBK.',
+        '..KK.KBBBBK.KK..',
+        '.....KbbKbbK....',
+        '.....KKK.KKK....'
+      ],
+      // 16x16 Matcha Slime (Bouncy green tea slime with milk foam crown)
+      matcha_slime: [
+        '.....KK..KK.....',
+        '....KWWKKWWK....',
+        '...KWWWWWWWWK...',
+        '...KKWWWWWWKK...',
+        '..KGGGGGGGGGGK..',
+        '.KGGGGGGGGGGGGK.',
+        '.KGGKWWGGWWKGGK.',
+        '.KGGKWKGGKWKGGK.',
+        '.KGGGGGGGGGGGGK.',
+        '.KGGGGGKKGGGGGK.',
+        'KGGGGGGGGGGGGGGK',
+        'KggGGGGGGGGGGggK',
+        'KggggGGGGGGggggK',
+        '.KggggggggggggK.',
+        '..KKKKKKKKKKKK..',
+        '................'
+      ],
+      // 16x16 Pastry Golem (Chunky golden croissant golem)
+      pastry_golem: [
+        '....KKKKKKKK....',
+        '...KYYYYYYYYK...',
+        '..KYYCCCCCCYYK..',
+        '.KYYYYYYYYYYYYK.',
+        '.KYYKRRYYRRKYYK.',
+        '.KYYKYYKKYYKYYK.',
+        'KYYCCCCCCCCCCYYK',
+        'KYYYYYYYYYYYYYYK',
+        'KyyYYCCCCCCYYyyK',
+        'KyyKYYYYYYYYKyyK',
+        '.KK.KYYYYYYK.KK.',
+        '....KCCYYCCK....',
+        '...KYYK..KYYK...',
+        '...KyyK..KyyK...',
+        '..KKKKK..KKKKK..',
+        '................'
+      ],
+      // 16x16 Chashu Boar (Cute fierce boar with tusks)
+      chashu_boar: [
+        '..KK........KK..',
+        '.KPPK.KKKK.KPPK.',
+        '..KBBBBBBBBBBK..',
+        '.KBBBBBBBBBBBBK.',
+        '.KBBKWWBBWWKBBK.',
+        '.KBBKWKBBKWKBBK.',
+        '.KBBPPPPPPPPBBK.',
+        '.KWWPKPKKPKPWWK.',
+        '..KKPPPPPPPPKK..',
+        '..KBBBBBBBBBBK..',
+        '.KBBPPPPPPPPBBK.',
+        '.KBBBBBBBBBBBBK.',
+        '..KBBKBBBBKBBK..',
+        '...KK.KbbK.KK...',
+        '......KbbK......',
+        '......KKKK......'
+      ],
+      // 16x16 Chili Imp (Spicy red chili monster)
+      chili_imp: [
+        '......KGGK......',
+        '.....KGGGGK.....',
+        '...KK.KGGK.KK...',
+        '..KYYKRRRRKYYK..',
+        '...KRRRRRRRRK...',
+        '..KRRRRRRRRRRK..',
+        '..KRRKYYKYYKRK..',
+        '..KRRKYKKYKKRK..',
+        '..KRRRRRRRRRRK..',
+        '...KRRKWWKRRK...',
+        '...KRRRRRRRRK...',
+        '....KrrrrrrK....',
+        '....KrrKKrrK....',
+        '...KrrK..KrrK...',
+        '...KKK....KKK...',
+        '................'
+      ],
+      // 16x16 Wok Golem (Dark iron wok golem with fire eyes)
+      wok_golem: [
+        '....KKKKKKKK....',
+        '...KYYYYYYYYK...',
+        '..KmmYYYYYYmmK..',
+        '.KmmmmmmmmmmmmK.',
+        '.KmmKOOmmOOKmmK.',
+        '.KmmKYYmmYYKmmK.',
+        'KmmmmmmmmmmmmmmK',
+        'KMMmmmmmmmmmmMMK',
+        'KMMKmmmmmmmmKMMK',
+        '.KK.KmmmmmmK.KK.',
+        '....KMMmmMMK....',
+        '...KmmK..KmmK...',
+        '...KmmK..KmmK...',
+        '..KKKKK..KKKKK..',
+        '................',
+        '................'
+      ],
+      // 12x12 Menu Icons
+      menu_americano: [
+        '......KK....',
+        '.....KGGK...',
+        '..KKKKKKKK..',
+        '..KWWWWWWK..',
+        '...KBBBBK...',
+        '...KBWWBK...',
+        '...KBBBBK...',
+        '...KbbWWK...',
+        '...KbbbbK...',
+        '....KbbK....',
+        '....KKKK....',
+        '............'
+      ],
+      menu_matcha: [
+        '......KK....',
+        '.....KWWK...',
+        '..KKKKKKKK..',
+        '..KWWWWWWK..',
+        '...KWWWWK...',
+        '...KGGGGK...',
+        '...KGGGGK...',
+        '...KggGGK...',
+        '...KggggK...',
+        '....KggK....',
+        '....KKKK....',
+        '............'
+      ],
+      menu_croissant: [
+        '............',
+        '....KKKK....',
+        '..KKYYYYKK..',
+        '.KYYCCCCYYK.',
+        'KYYCYYYYCYYK',
+        'KyyCYYYYCyyK',
+        'KyyKYYYYKyyK',
+        '.KK.KCCK.KK.',
+        '....KKKK....',
+        '............',
+        '............',
+        '............'
+      ],
+      menu_tonkotsu: [
+        '....KWWK....',
+        '...KWWWWK...',
+        '.KKKKKKKKKK.',
+        '.KEEYYPPWWK.',
+        '.KEEEEEEEEK.',
+        '.KRRRRRRRRK.',
+        '..KRRRRRRK..',
+        '...KRRRRK...',
+        '....KKKK....',
+        '............',
+        '............',
+        '............'
+      ],
+      menu_miso: [
+        '....KOOK....',
+        '...KOOYYK...',
+        '.KKKKKKKKKK.',
+        '.KOOYYGGWWK.',
+        '.KOOOOOOOOK.',
+        '.KrrrrrrrrK.',
+        '..KrrrrrrK..',
+        '...KrrrrK...',
+        '....KKKK....',
+        '............',
+        '............',
+        '............'
+      ],
+      menu_gyoza: [
+        '............',
+        '...KKKKKK...',
+        '..KYYYYYYK..',
+        '.KYYCCCCYYK.',
+        '.KYYYYYYYYK.',
+        'KWWWWWWWWWWK',
+        '.KMMMMMMMMK.',
+        '..KKKKKKKK..',
+        '............',
+        '............',
+        '............',
+        '............'
+      ],
+      // 12x12 Card Icons
+      icon_hammer: [
+        '....KKKKK...',
+        '...KMMMMMK..',
+        '...KmmmmmK..',
+        '....KKKKK...',
+        '.....KBBK...',
+        '.....KBBK...',
+        '.....KBBK...',
+        '.....KBBK...',
+        '.....KbbK...',
+        '.....KKKK...',
+        '............',
+        '............'
+      ],
+      icon_steam: [
+        '....KKKK....',
+        '..KKWWWWKK..',
+        '.KWWYYYYWWK.',
+        '.KWYOOOOYWK.',
+        '.KWOORROOWK.',
+        '..KWWOOOWK..',
+        '...KKWWKK...',
+        '..KWWKKWWK..',
+        '...KK..KK...',
+        '............',
+        '............',
+        '............'
+      ],
+      icon_tray: [
+        '............',
+        '..KKKKKKKK..',
+        '.KUUUUUUUUK.',
+        '.KUWWWWWWUK.',
+        '.KUWUUUUWUK.',
+        '.KUWUUUUWUK.',
+        '..KUWWWWUK..',
+        '...KUUUUUK..',
+        '....KuuUK...',
+        '.....KKK....',
+        '............',
+        '............'
+      ],
+      icon_apron: [
+        '....KKKK....',
+        '...KGGGGK...',
+        '..KGGWWGGK..',
+        '..KGGGGGGK..',
+        '..KGGYYGGK..',
+        '..KGGGGGGK..',
+        '..KggGGggK..',
+        '..KggggggK..',
+        '...KKKKKK...',
+        '............',
+        '............',
+        '............'
+      ],
+      icon_double: [
+        '.KKKK..KKKK.',
+        'KYYYYKKYYYYK',
+        'KYBBYKKYBBYK',
+        'KYYYYKKYYYYK',
+        '.KKKK..KKKK.',
+        '....KYYK....',
+        '...KYYYYK...',
+        '....KYYK....',
+        '.....KK.....',
+        '............',
+        '............',
+        '............'
+      ],
+      icon_heal: [
+        '....KKKK....',
+        '....KGGK....',
+        '..KKKGGKKK..',
+        '..KGGGGGGK..',
+        '..KGGWWGGK..',
+        '..KGGGGGGK..',
+        '..KKKGGKKK..',
+        '....KGGK....',
+        '....KKKK....',
+        '............',
+        '............',
+        '............'
+      ]
+    };
+
+    function renderPixelSprite(spriteKey, fallbackKey = 'icon_hammer') {
+      const matrix = SPRITES[spriteKey] || SPRITES[fallbackKey];
+      const h = matrix.length;
+      const w = matrix[0].length;
+      let rects = '';
+      for (let y = 0; y < h; y++) {
+        const row = matrix[y];
+        for (let x = 0; x < w; x++) {
+          const ch = row[x];
+          const color = PIXEL_PALETTE[ch];
+          if (color) {
+            rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${color}"/>`;
+          }
+        }
+      }
+      return `<svg viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges">${rects}</svg>`;
+    }
+
+    /* =========================================================================
+       2. TWO COMPLETE AGNOSTIC MASTER CONFIG PRESETS (CAFE & RAMEN)
+       ========================================================================= */
+    const PRESETS = {
+      cafe: {
+        meta: { id: "cafe-isekai-01", presetName: "Cafe" },
+        brand: {
+          tag: "MINIGAME KAFE",
+          title: "BREW BRAWL: SHIFT ISEKAI",
+          subtitle: "Pramusaji Terjebak di Dimensi Fantasi!",
+          receiptHeader: "BREW BRAWL CAFE — STRUK SHIFT",
+          startButton: "MULAI SHIFT",
+          boardTitle: "PAPAN TASK HARIAN",
+          boardSubtitle: "Pilih pesanan & buru monsternya!"
+        },
+        theme: {
+          bgOuter: "#1a120f",
+          bgMain: "#fdf3e7",
+          bgStageTop: "#3b2640",
+          bgStageBot: "#6d4330",
+          bgPanel: "#fff8ef",
+          primary: "#d96b38",
+          secondary: "#5c3a21",
+          accent: "#f4b942",
+          accentGreen: "#4ea862",
+          accentBlue: "#3b82c4",
+          accentRed: "#d94343",
+          ink: "#1e1410"
+        },
+        hero: {
+          name: "Barista Knight",
+          maxHp: 24,
+          maxEnergy: 3,
+          spriteKey: "barista_knight"
+        },
+        ranks: {
+          fast: "BARISTA KILAT ⚡",
+          tank: "PERISAI BAJA 🛡️",
+          default: "PAWANG ESPRESSO ☕"
+        },
+        tasks: [
+          {
+            id: "task_americano",
+            menuName: "Iced Americano",
+            menuSprite: "menu_americano",
+            difficulty: 1,
+            enemy: {
+              name: "Bean Grizzly",
+              maxHp: 26,
+              spriteKey: "bean_grizzly",
+              intentLoop: [
+                { type: "attack", value: 6, label: "Cakar Biji (6 DMG)" },
+                { type: "defend", value: 5, label: "Kulit Sangrai (+5 BLK)" },
+                { type: "heavy", value: 10, label: "Auman Espresso (10 DMG!)" }
+              ]
+            }
+          },
+          {
+            id: "task_matcha",
+            menuName: "Matcha Latte",
+            menuSprite: "menu_matcha",
+            difficulty: 2,
+            enemy: {
+              name: "Matcha Slime",
+              maxHp: 34,
+              spriteKey: "matcha_slime",
+              intentLoop: [
+                { type: "defend", value: 6, label: "Busa Susu (+6 BLK)" },
+                { type: "attack", value: 7, label: "Lompatan Teh (7 DMG)" },
+                { type: "heavy", value: 11, label: "Gelombang Matcha (11 DMG!)" }
+              ]
+            }
+          },
+          {
+            id: "task_croissant",
+            menuName: "Butter Croissant",
+            menuSprite: "menu_croissant",
+            difficulty: 3,
+            enemy: {
+              name: "Pastry Golem",
+              maxHp: 42,
+              spriteKey: "pastry_golem",
+              intentLoop: [
+                { type: "attack", value: 8, label: "Hantaman Mentega (8 DMG)" },
+                { type: "defend", value: 7, label: "Lapisan Renyah (+7 BLK)" },
+                { type: "heavy", value: 13, label: "Oven Meledak (13 DMG!)" }
+              ]
+            }
+          }
+        ],
+        cards: [
+          { id: "c_bash", name: "Portafilter Bash", cost: 1, type: "attack", value: 6, badge: "DMG 6", iconKey: "icon_hammer" },
+          { id: "c_steam", name: "Boiling Steam", cost: 2, type: "attack", value: 13, badge: "DMG 13", iconKey: "icon_steam" },
+          { id: "c_tray", name: "Tray Parry", cost: 1, type: "defend", value: 6, badge: "BLK 6", iconKey: "icon_tray" },
+          { id: "c_apron", name: "Apron Dodge", cost: 1, type: "defend", value: 4, draw: 1, badge: "BLK 4 +1", iconKey: "icon_apron" },
+          { id: "c_double", name: "Double Shot", cost: 1, type: "buff", value: 2, badge: "2x ATK", iconKey: "icon_double" },
+          { id: "c_sip", name: "Quick Sip", cost: 1, type: "heal", value: 5, badge: "HP +5", iconKey: "icon_heal" }
+        ]
+      },
+
+      ramen: {
+        meta: { id: "ramen-dojo-01", presetName: "Ramen" },
+        brand: {
+          tag: "MINIGAME RAMEN",
+          title: "BROTH BRAWL: DOJO ISEKAI",
+          subtitle: "Chef Ramen Terjebak di Dimensi Kaldu!",
+          receiptHeader: "BROTH BRAWL DOJO — STRUK SHIFT",
+          startButton: "BUKA KEDAI",
+          boardTitle: "PESANAN KEDAI HARI INI",
+          boardSubtitle: "Pilih mangkok & taklukkan bahannya!"
+        },
+        theme: {
+          bgOuter: "#170b0b",
+          bgMain: "#fff4e4",
+          bgStageTop: "#42141a",
+          bgStageBot: "#7a2323",
+          bgPanel: "#fffaf0",
+          primary: "#c92a2a",
+          secondary: "#4a1919",
+          accent: "#f5b82e",
+          accentGreen: "#3f9c58",
+          accentBlue: "#2d78b8",
+          accentRed: "#d63031",
+          ink: "#1c0e0e"
+        },
+        hero: {
+          name: "Ramen Chef",
+          maxHp: 24,
+          maxEnergy: 3,
+          spriteKey: "ramen_chef"
+        },
+        ranks: {
+          fast: "CHEF KILAT 🔥",
+          tank: "WAJAN BAJA 🛡️",
+          default: "MASTER KALDU 🍜"
+        },
+        tasks: [
+          {
+            id: "task_tonkotsu",
+            menuName: "Tonkotsu Ramen",
+            menuSprite: "menu_tonkotsu",
+            difficulty: 1,
+            enemy: {
+              name: "Chashu Boar",
+              maxHp: 26,
+              spriteKey: "chashu_boar",
+              intentLoop: [
+                { type: "attack", value: 6, label: "Serudukan Chashu (6 DMG)" },
+                { type: "defend", value: 5, label: "Tameng Lemak (+5 BLK)" },
+                { type: "heavy", value: 10, label: "Amukan Kaldu (10 DMG!)" }
+              ]
+            }
+          },
+          {
+            id: "task_miso",
+            menuName: "Spicy Miso",
+            menuSprite: "menu_miso",
+            difficulty: 2,
+            enemy: {
+              name: "Chili Imp",
+              maxHp: 34,
+              spriteKey: "chili_imp",
+              intentLoop: [
+                { type: "attack", value: 7, label: "Lemparan Cabai (7 DMG)" },
+                { type: "defend", value: 6, label: "Asap Pedas (+6 BLK)" },
+                { type: "heavy", value: 11, label: "Ledakan Miso (11 DMG!)" }
+              ]
+            }
+          },
+          {
+            id: "task_gyoza",
+            menuName: "Crispy Gyoza",
+            menuSprite: "menu_gyoza",
+            difficulty: 3,
+            enemy: {
+              name: "Wok Golem",
+              maxHp: 42,
+              spriteKey: "wok_golem",
+              intentLoop: [
+                { type: "attack", value: 8, label: "Pukulan Wajan (8 DMG)" },
+                { type: "defend", value: 7, label: "Baja Panas (+7 BLK)" },
+                { type: "heavy", value: 13, label: "Api Wok Raksasa (13 DMG!)" }
+              ]
+            }
+          }
+        ],
+        cards: [
+          { id: "r_ladle", name: "Ladle Smash", cost: 1, type: "attack", value: 6, badge: "DMG 6", iconKey: "icon_hammer" },
+          { id: "r_broth", name: "Boiling Broth", cost: 2, type: "attack", value: 13, badge: "DMG 13", iconKey: "icon_steam" },
+          { id: "r_wok", name: "Wok Guard", cost: 1, type: "defend", value: 6, badge: "BLK 6", iconKey: "icon_tray" },
+          { id: "r_towel", name: "Towel Parry", cost: 1, type: "defend", value: 4, draw: 1, badge: "BLK 4 +1", iconKey: "icon_apron" },
+          { id: "r_chili", name: "Extra Chili", cost: 1, type: "buff", value: 2, badge: "2x ATK", iconKey: "icon_double" },
+          { id: "r_sip", name: "Warm Sip", cost: 1, type: "heal", value: 5, badge: "HP +5", iconKey: "icon_heal" }
+        ]
+      }
+    };
+
+    /* =========================================================================
+       3. RETRO 8-BIT WEB AUDIO SYNTHESIZER (NO EXTERNAL URLS)
+       ========================================================================= */
+    const SoundFX = {
+      ctx: null,
+      enabled: true,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+      tone(freq, type, duration, vol = 0.12, slideTo = null) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      },
+      tap() { this.tone(520, 'square', 0.06, 0.08, 680); },
+      attack() {
+        this.tone(180, 'sawtooth', 0.12, 0.16, 65);
+        setTimeout(() => this.tone(110, 'square', 0.08, 0.12, 50), 35);
+      },
+      block() { this.tone(420, 'triangle', 0.12, 0.14, 620); },
+      buff() {
+        this.tone(440, 'square', 0.08, 0.1, 660);
+        setTimeout(() => this.tone(660, 'square', 0.12, 0.1, 880), 70);
+      },
+      heal() {
+        this.tone(523, 'triangle', 0.1, 0.12, 659);
+        setTimeout(() => this.tone(784, 'triangle', 0.14, 0.12, 1046), 80);
+      },
+      enemyHit() { this.tone(140, 'sawtooth', 0.16, 0.18, 55); },
+      victory() {
+        [523, 659, 784, 1046].forEach((n, i) => {
+          setTimeout(() => this.tone(n, 'square', 0.14, 0.1), i * 95);
+        });
+      },
+      defeat() {
+        [330, 294, 247, 196].forEach((n, i) => {
+          setTimeout(() => this.tone(n, 'sawtooth', 0.16, 0.1), i * 110);
+        });
+      }
+    };
+
+    function toggleSound() {
+      SoundFX.enabled = !SoundFX.enabled;
+      document.getElementById('btnBoardSound').textContent = SoundFX.enabled ? '🔊 SFX ON' : '🔇 SFX OFF';
+      document.getElementById('btnBattleSound').textContent = SoundFX.enabled ? '🔊' : '🔇';
+      if (SoundFX.enabled) SoundFX.tap();
+    }
+
+    /* =========================================================================
+       4. GLOBAL GAME STATE
+       ========================================================================= */
+    let currentPresetKey = 'cafe';
+    let activeConfig = JSON.parse(JSON.stringify(PRESETS.cafe));
+    let completedTaskIds = new Set();
+    let currentScreenId = 'screenTitle';
+
+    let battle = {
+      task: null,
+      turn: 1,
+      heroHp: 24,
+      heroMaxHp: 24,
+      heroShield: 0,
+      energy: 3,
+      maxEnergy: 3,
+      doubleAtk: false,
+      enemyHp: 26,
+      enemyMaxHp: 26,
+      enemyShield: 0,
+      intentIdx: 0,
+      hand: [],
+      drawPile: [],
+      discardPile: [],
+      isBusy: false,
+      totalDamageBlocked: 0
+    };
+
+    /* =========================================================================
+       5. THEME & CONFIG APPLICATION (100% AGNOSTIC ENGINE)
+       ========================================================================= */
+    function applyThemeTokens(theme) {
+      const r = document.documentElement.style;
+      r.setProperty('--bg-outer', theme.bgOuter);
+      r.setProperty('--bg-main', theme.bgMain);
+      r.setProperty('--bg-stage-top', theme.bgStageTop);
+      r.setProperty('--bg-stage-bot', theme.bgStageBot);
+      r.setProperty('--bg-panel', theme.bgPanel);
+      r.setProperty('--primary', theme.primary);
+      r.setProperty('--secondary', theme.secondary);
+      r.setProperty('--accent', theme.accent);
+      r.setProperty('--accent-green', theme.accentGreen);
+      r.setProperty('--accent-blue', theme.accentBlue);
+      r.setProperty('--accent-red', theme.accentRed);
+      r.setProperty('--ink', theme.ink);
+    }
+
+    function applyConfigToUI() {
+      applyThemeTokens(activeConfig.theme);
+
+      // Screen 1: Title
+      document.getElementById('uiBrandTag').textContent = activeConfig.brand.tag;
+      document.getElementById('uiBrandTitle').textContent = activeConfig.brand.title;
+      document.getElementById('uiBrandSub').textContent = activeConfig.brand.subtitle;
+      document.getElementById('btnStartShift').textContent = activeConfig.brand.startButton;
+      document.getElementById('titleHeroSprite').innerHTML = renderPixelSprite(activeConfig.hero.spriteKey);
+
+      // Screen 2: Board
+      document.getElementById('uiBoardTitle').textContent = activeConfig.brand.boardTitle;
+      document.getElementById('uiBoardSub').textContent = activeConfig.brand.boardSubtitle;
+      renderOrderBoard();
+
+      // Screen 3: If currently in battle, hot-swap visuals & stats cleanly
+      if (currentScreenId === 'screenBattle' && battle.task) {
+        const matchedTask = activeConfig.tasks.find(t => t.id === battle.task.id) || activeConfig.tasks[0];
+        startBattle(matchedTask);
+      }
+
+      // Screen 4: Receipt header
+      document.getElementById('uiReceiptBrand').textContent = activeConfig.brand.receiptHeader;
+    }
+
+    function switchPreset(presetKey) {
+      SoundFX.tap();
+      currentPresetKey = presetKey;
+      activeConfig = JSON.parse(JSON.stringify(PRESETS[presetKey]));
+      completedTaskIds.clear();
+
+      document.getElementById('btnPresetCafe').classList.toggle('active', presetKey === 'cafe');
+      document.getElementById('btnPresetRamen').classList.toggle('active', presetKey === 'ramen');
+
+      applyConfigToUI();
+      if (currentScreenId === 'screenResult') {
+        goToBoard();
+      }
+    }
+
+    function showScreen(id) {
+      currentScreenId = id;
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function goToBoard() {
+      SoundFX.tap();
+      renderOrderBoard();
+      showScreen('screenBoard');
+    }
+
+    /* =========================================================================
+       6. ORDER BOARD RENDERER
+       ========================================================================= */
+    function renderOrderBoard() {
+      const list = document.getElementById('boardList');
+      list.innerHTML = '';
+
+      const total = activeConfig.tasks.length;
+      const doneCount = activeConfig.tasks.filter(t => completedTaskIds.has(t.id)).length;
+      document.getElementById('uiProgressPill').textContent = `Task: ${doneCount}/${total}`;
+
+      activeConfig.tasks.forEach(task => {
+        const isDone = completedTaskIds.has(task.id);
+        const stars = '★'.repeat(task.difficulty) + '☆'.repeat(Math.max(0, 3 - task.difficulty));
+
+        const el = document.createElement('div');
+        el.className = `order-ticket ${isDone ? 'done' : ''}`;
+        el.onclick = () => {
+          SoundFX.tap();
+          startBattle(task);
+        };
+
+        el.innerHTML = `
+          <div class="ticket-menu-icon">
+            <div class="pixel-sprite" style="width:42px;height:42px;">${renderPixelSprite(task.menuSprite)}</div>
+          </div>
+          <div class="ticket-info">
+            <div class="ticket-menu-name">${task.menuName}</div>
+            <div class="ticket-monster-row">
+              <div class="pixel-sprite" style="width:20px;height:20px;">${renderPixelSprite(task.enemy.spriteKey)}</div>
+              <span>vs ${task.enemy.name}</span>
+            </div>
+            <div class="ticket-stars">${stars} • HP ${task.enemy.maxHp}</div>
+          </div>
+          <div class="ticket-cta">${isDone ? 'SELESAI ✓' : 'BURU!'}</div>
+        `;
+        list.appendChild(el);
+      });
+    }
+
+    /* =========================================================================
+       7. POCKET SLAY THE SPIRE BATTLE ENGINE
+       ========================================================================= */
+    function buildDeck() {
+      // Create a balanced 10-card deck from config cards
+      const base = activeConfig.cards;
+      const deck = [];
+      base.forEach(c => {
+        deck.push({ ...c, uid: Math.random().toString(36).slice(2) });
+        if (c.type === 'attack' || c.type === 'defend') {
+          deck.push({ ...c, uid: Math.random().toString(36).slice(2) });
+        }
+      });
+      return shuffle(deck);
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function startBattle(task) {
+      battle = {
+        task,
+        turn: 1,
+        heroHp: activeConfig.hero.maxHp,
+        heroMaxHp: activeConfig.hero.maxHp,
+        heroShield: 0,
+        energy: activeConfig.hero.maxEnergy,
+        maxEnergy: activeConfig.hero.maxEnergy,
+        doubleAtk: false,
+        enemyHp: task.enemy.maxHp,
+        enemyMaxHp: task.enemy.maxHp,
+        enemyShield: 0,
+        intentIdx: 0,
+        hand: [],
+        drawPile: buildDeck(),
+        discardPile: [],
+        isBusy: false,
+        totalDamageBlocked: 0
+      };
+
+      document.getElementById('uiBattleTarget').textContent = `Target: ${task.menuName}`;
+      document.getElementById('battleHeroName').textContent = activeConfig.hero.name;
+      document.getElementById('battleEnemyName').textContent = task.enemy.name;
+      document.getElementById('battleHeroSprite').innerHTML = renderPixelSprite(activeConfig.hero.spriteKey);
+      document.getElementById('battleEnemySprite').innerHTML = renderPixelSprite(task.enemy.spriteKey);
+
+      drawCards(4);
+      updateBattleUI();
+      updateHelperPrompt();
+      showScreen('screenBattle');
+    }
+
+    function retryCurrentTask() {
+      SoundFX.tap();
+      if (battle.task) startBattle(battle.task);
+      else goToBoard();
+    }
+
+    function drawCards(count) {
+      for (let i = 0; i < count; i++) {
+        if (battle.hand.length >= 4) break;
+        if (battle.drawPile.length === 0) {
+          if (battle.discardPile.length === 0) break;
+          battle.drawPile = shuffle(battle.discardPile);
+          battle.discardPile = [];
+        }
+        battle.hand.push(battle.drawPile.pop());
+      }
+    }
+
+    function getCurrentIntent() {
+      const loop = battle.task.enemy.intentLoop;
+      return loop[battle.intentIdx % loop.length];
+    }
+
+    function updateHelperPrompt() {
+      const intent = getCurrentIntent();
+      const strip = document.getElementById('battleHelperStrip');
+      if (battle.energy === 0) {
+        strip.textContent = 'Energi habis! Tekan "AKHIRI GILIRAN" di kanan bawah.';
+      } else if (intent.type === 'attack' || intent.type === 'heavy') {
+        strip.textContent = `${battle.task.enemy.name} mau serang ${intent.value} DMG! Pakai kartu Biru untuk tahan.`;
+      } else {
+        strip.textContent = `${battle.task.enemy.name} sedang bertahan. Saatnya serang dengan kartu Merah!`;
+      }
+    }
+
+    function updateBattleUI() {
+      document.getElementById('uiTurnCounter').textContent = `TURN ${battle.turn}`;
+
+      // Hero HP & Shield
+      const heroPct = Math.max(0, (battle.heroHp / battle.heroMaxHp) * 100);
+      document.getElementById('heroHpFill').style.width = `${heroPct}%`;
+      document.getElementById('heroHpText').textContent = `${battle.heroHp}/${battle.heroMaxHp}`;
+      const hShield = document.getElementById('heroShieldBadge');
+      hShield.textContent = `🛡️ ${battle.heroShield}`;
+      hShield.classList.toggle('visible', battle.heroShield > 0);
+
+      // Enemy HP & Shield
+      const enemyPct = Math.max(0, (battle.enemyHp / battle.enemyMaxHp) * 100);
+      document.getElementById('enemyHpFill').style.width = `${enemyPct}%`;
+      document.getElementById('enemyHpText').textContent = `${battle.enemyHp}/${battle.enemyMaxHp}`;
+      const eShield = document.getElementById('enemyShieldBadge');
+      eShield.textContent = `🛡️ ${battle.enemyShield}`;
+      eShield.classList.toggle('visible', battle.enemyShield > 0);
+
+      // Enemy Intent
+      const intent = getCurrentIntent();
+      const bubble = document.getElementById('enemyIntentBubble');
+      bubble.className = `intent-bubble ${intent.type}`;
+      document.getElementById('enemyIntentIcon').textContent =
+        intent.type === 'heavy' ? '🔥' : intent.type === 'defend' ? '🛡️' : '⚔️';
+      document.getElementById('enemyIntentVal').textContent = intent.value;
+      document.getElementById('enemyIntentTooltip').textContent = intent.label;
+
+      // Energy & Buff
+      document.getElementById('uiEnergyBadge').textContent = `⚡ ${battle.energy}/${battle.maxEnergy}`;
+      document.getElementById('uiBuffBadge').classList.toggle('visible', battle.doubleAtk);
+
+      // End Turn Pulse
+      const endBtn = document.getElementById('btnEndTurn');
+      endBtn.disabled = battle.isBusy;
+      endBtn.classList.toggle('pulse-ready', !battle.isBusy && (battle.energy === 0 || battle.hand.length === 0));
+
+      renderHand();
+    }
+
+    function toggleIntentTooltip() {
+      SoundFX.tap();
+      const tt = document.getElementById('enemyIntentTooltip');
+      tt.classList.add('show');
+      clearTimeout(tt._timer);
+      tt._timer = setTimeout(() => tt.classList.remove('show'), 1800);
+    }
+
+    function renderHand() {
+      const zone = document.getElementById('cardHandZone');
+      zone.innerHTML = '';
+
+      battle.hand.forEach((card, idx) => {
+        const canAfford = !battle.isBusy && battle.energy >= card.cost;
+        const el = document.createElement('div');
+        el.className = `battle-card card-type-${card.type} ${canAfford ? '' : 'disabled'}`;
+        el.onclick = () => {
+          if (canAfford) playCard(idx, el);
+        };
+
+        // Show boosted damage preview if Double Shot is active
+        let badgeText = card.badge;
+        if (card.type === 'attack' && battle.doubleAtk) {
+          badgeText = `DMG ${card.value * 2}!`;
+        }
+
+        el.innerHTML = `
+          <div class="card-stripe"></div>
+          <div class="card-top">
+            <div class="card-name">${card.name}</div>
+            <div class="card-cost">${card.cost}</div>
+          </div>
+          <div class="card-mid">
+            <div class="card-icon-box">
+              <div class="pixel-sprite" style="width:28px;height:28px;">${renderPixelSprite(card.iconKey)}</div>
+            </div>
+            <div class="card-effect-pill">${badgeText}</div>
+          </div>
+        `;
+        zone.appendChild(el);
+      });
+    }
+
+    /* =========================================================================
+       8. FIGHTING-GAME JUICE (HIT-STOP, SHAKE, PARTICLES, FLOATING NUMBERS)
+       ========================================================================= */
+    function spawnFloatText(targetSide, text, cls) {
+      const fx = document.getElementById('fxLayer');
+      const el = document.createElement('div');
+      el.className = `float-num ${cls}`;
+      el.textContent = text;
+      el.style.left = targetSide === 'enemy' ? '74%' : '26%';
+      el.style.top = '34%';
+      fx.appendChild(el);
+      setTimeout(() => el.remove(), 780);
+    }
+
+    function spawnParticles(targetSide, color) {
+      const fx = document.getElementById('fxLayer');
+      const cx = targetSide === 'enemy' ? 74 : 26;
+      for (let i = 0; i < 7; i++) {
+        const p = document.createElement('div');
+        p.className = 'pixel-particle';
+        p.style.left = `${cx}%`;
+        p.style.top = '48%';
+        p.style.background = color;
+        const angle = (Math.PI * 2 * i) / 7 + Math.random() * 0.4;
+        const dist = 28 + Math.random() * 26;
+        p.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+        p.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+        fx.appendChild(p);
+        setTimeout(() => p.remove(), 480);
+      }
+    }
+
+    function triggerStageShake() {
+      const stage = document.getElementById('battleStage');
+      stage.classList.remove('stage-shake');
+      void stage.offsetWidth;
+      stage.classList.add('stage-shake');
+    }
+
+    function playCard(index, cardEl) {
+      if (battle.isBusy) return;
+      const card = battle.hand[index];
+      if (!card || battle.energy < card.cost) return;
+
+      battle.isBusy = true;
+      battle.energy -= card.cost;
+      cardEl.classList.add('played');
+
+      // Remove from hand & push to discard
+      battle.hand.splice(index, 1);
+      battle.discardPile.push(card);
+
+      if (card.type === 'attack') {
+        const isCrit = battle.doubleAtk;
+        let dmg = isCrit ? card.value * 2 : card.value;
+        battle.doubleAtk = false;
+
+        SoundFX.attack();
+        const heroWrap = document.getElementById('heroSpriteWrap');
+        const enemyWrap = document.getElementById('enemySpriteWrap');
+        heroWrap.classList.add('lunge-right');
+
+        // 65ms Fighting-game hit-stop feel
+        setTimeout(() => {
+          enemyWrap.classList.add('hit-flash');
+          triggerStageShake();
+          spawnParticles('enemy', activeConfig.theme.accent);
+
+          // Apply damage through enemy shield
+          let blocked = Math.min(battle.enemyShield, dmg);
+          battle.enemyShield -= blocked;
+          let hpDmg = dmg - blocked;
+          battle.enemyHp = Math.max(0, battle.enemyHp - hpDmg);
+
+          spawnFloatText('enemy', isCrit ? `CRIT -${dmg}!` : `-${dmg}`, isCrit ? 'crit' : 'dmg');
+          updateBattleUI();
+
+          setTimeout(() => {
+            heroWrap.classList.remove('lunge-right');
+            enemyWrap.classList.remove('hit-flash');
+
+            if (battle.enemyHp <= 0) {
+              handleVictory();
+            } else {
+              battle.isBusy = false;
+              updateBattleUI();
+              updateHelperPrompt();
+            }
+          }, 180);
+        }, 70);
+
+      } else if (card.type === 'defend') {
+        SoundFX.block();
+        battle.heroShield += card.value;
+        spawnFloatText('hero', `+${card.value} BLK`, 'blk');
+        spawnParticles('hero', activeConfig.theme.accentBlue);
+        if (card.draw) drawCards(card.draw);
+        setTimeout(() => {
+          battle.isBusy = false;
+          updateBattleUI();
+          updateHelperPrompt();
+        }, 160);
+
+      } else if (card.type === 'buff') {
+        SoundFX.buff();
+        battle.doubleAtk = true;
+        spawnFloatText('hero', '2x ATK!', 'crit');
+        spawnParticles('hero', activeConfig.theme.accent);
+        setTimeout(() => {
+          battle.isBusy = false;
+          updateBattleUI();
+          updateHelperPrompt();
+        }, 160);
+
+      } else if (card.type === 'heal') {
+        SoundFX.heal();
+        const healed = Math.min(battle.heroMaxHp - battle.heroHp, card.value);
+        battle.heroHp += healed;
+        spawnFloatText('hero', `+${card.value} HP`, 'heal');
+        spawnParticles('hero', activeConfig.theme.accentGreen);
+        setTimeout(() => {
+          battle.isBusy = false;
+          updateBattleUI();
+          updateHelperPrompt();
+        }, 160);
+      }
+    }
+
+    function endPlayerTurn() {
+      if (battle.isBusy) return;
+      SoundFX.tap();
+      battle.isBusy = true;
+      updateBattleUI();
+
+      // Discard remaining hand
+      while (battle.hand.length > 0) {
+        battle.discardPile.push(battle.hand.pop());
+      }
+      renderHand();
+
+      // Enemy acts after brief pause
+      const intent = getCurrentIntent();
+      document.getElementById('battleHelperStrip').textContent =
+        `${battle.task.enemy.name} menggunakan ${intent.label}!`;
+
+      setTimeout(() => {
+        const enemyWrap = document.getElementById('enemySpriteWrap');
+        const heroWrap = document.getElementById('heroSpriteWrap');
+
+        if (intent.type === 'defend') {
+          SoundFX.block();
+          battle.enemyShield += intent.value;
+          spawnFloatText('enemy', `+${intent.value} BLK`, 'blk');
+          spawnParticles('enemy', activeConfig.theme.accentBlue);
+          finishEnemyTurn();
+        } else {
+          SoundFX.enemyHit();
+          enemyWrap.classList.add('lunge-left');
+
+          setTimeout(() => {
+            heroWrap.classList.add('hit-flash-hero');
+            triggerStageShake();
+
+            const blocked = Math.min(battle.heroShield, intent.value);
+            battle.heroShield -= blocked;
+            battle.totalDamageBlocked += blocked;
+            const hpDmg = intent.value - blocked;
+            battle.heroHp = Math.max(0, battle.heroHp - hpDmg);
+
+            if (hpDmg === 0) {
+              spawnFloatText('hero', 'BLOCKED!', 'blk');
+              spawnParticles('hero', activeConfig.theme.accentBlue);
+            } else {
+              spawnFloatText('hero', `-${hpDmg}`, 'dmg');
+              spawnParticles('hero', activeConfig.theme.accentRed);
+            }
+            updateBattleUI();
+
+            setTimeout(() => {
+              enemyWrap.classList.remove('lunge-left');
+              heroWrap.classList.remove('hit-flash-hero');
+              if (battle.heroHp <= 0) {
+                handleDefeat();
+              } else {
+                finishEnemyTurn();
+              }
+            }, 220);
+          }, 80);
+        }
+      }, 360);
+    }
+
+    function finishEnemyTurn() {
+      setTimeout(() => {
+        battle.turn += 1;
+        battle.intentIdx += 1;
+        battle.energy = battle.maxEnergy;
+        battle.heroShield = 0; // Reset shield each turn (Slay the Spire rule)
+        drawCards(4);
+        battle.isBusy = false;
+        updateBattleUI();
+        updateHelperPrompt();
+      }, 280);
+    }
+
+    /* =========================================================================
+       9. VICTORY & DEFEAT DIGITAL PIXEL RECEIPT
+       ========================================================================= */
+    function handleVictory() {
+      SoundFX.victory();
+      completedTaskIds.add(battle.task.id);
+
+      let rank = activeConfig.ranks.default;
+      if (battle.turn <= 3) rank = activeConfig.ranks.fast;
+      else if (battle.totalDamageBlocked >= 10) rank = activeConfig.ranks.tank;
+
+      const score = Math.max(100, 500 - battle.turn * 35 + battle.heroHp * 10);
+
+      document.getElementById('uiReceiptBrand').textContent = activeConfig.brand.receiptHeader;
+      document.getElementById('receiptMenuSprite').innerHTML = renderPixelSprite(battle.task.menuSprite);
+
+      const hl = document.getElementById('uiReceiptHeadline');
+      hl.textContent = 'PESANAN SIAP DISAJIKAN!';
+      hl.classList.remove('defeat');
+
+      document.getElementById('uiReceiptRows').innerHTML = `
+        <div class="receipt-row"><span>Menu</span><span>${battle.task.menuName}</span></div>
+        <div class="receipt-row"><span>Monster</span><span>${battle.task.enemy.name}</span></div>
+        <div class="receipt-row"><span>Total Turn</span><span>${battle.turn} Turn</span></div>
+        <div class="receipt-row"><span>Sisa HP</span><span>${battle.heroHp}/${battle.heroMaxHp}</span></div>
+        <div class="receipt-row"><span>Skor Shift</span><span>${score} PTS</span></div>
+      `;
+
+      document.getElementById('uiReceiptRank').textContent = rank;
+      document.getElementById('btnReceiptPrimary').textContent = 'AMBIL TASK LAIN';
+
+      setTimeout(() => showScreen('screenResult'), 450);
+    }
+
+    function handleDefeat() {
+      SoundFX.defeat();
+
+      document.getElementById('uiReceiptBrand').textContent = activeConfig.brand.receiptHeader;
+      document.getElementById('receiptMenuSprite').innerHTML = renderPixelSprite(battle.task.enemy.spriteKey);
+
+      const hl = document.getElementById('uiReceiptHeadline');
+      hl.textContent = 'SHIFT TUMBANG!';
+      hl.classList.add('defeat');
+
+      document.getElementById('uiReceiptRows').innerHTML = `
+        <div class="receipt-row"><span>Target</span><span>${battle.task.menuName}</span></div>
+        <div class="receipt-row"><span>Dikalahkan</span><span>${battle.task.enemy.name}</span></div>
+        <div class="receipt-row"><span>Bertahan</span><span>${battle.turn} Turn</span></div>
+      `;
+
+      document.getElementById('uiReceiptRank').textContent = 'BUTUH ESPRESSO ☕';
+      document.getElementById('btnReceiptPrimary').textContent = 'KEMBALI KE PAPAN';
+
+      setTimeout(() => showScreen('screenResult'), 450);
+    }
+
+    /* =========================================================================
+       10. LIVE JSON EDITOR MODAL (INSTANT AGNOSTIC PROOF)
+       ========================================================================= */
+    function openJsonModal() {
+      SoundFX.tap();
+      document.getElementById('jsonTextarea').value = JSON.stringify(activeConfig, null, 2);
+      document.getElementById('jsonErrorBar').classList.remove('show');
+      document.getElementById('jsonModalBackdrop').classList.add('open');
+    }
+
+    function closeJsonModal() {
+      document.getElementById('jsonModalBackdrop').classList.remove('open');
+    }
+
+    function resetCurrentPresetJson() {
+      document.getElementById('jsonTextarea').value = JSON.stringify(PRESETS[currentPresetKey], null, 2);
+      document.getElementById('jsonErrorBar').classList.remove('show');
+    }
+
+    function applyJsonEditor() {
+      const raw = document.getElementById('jsonTextarea').value;
+      const errBar = document.getElementById('jsonErrorBar');
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.brand || !parsed.theme || !parsed.hero || !parsed.tasks || !parsed.cards) {
+          throw new Error('JSON harus memiliki field: brand, theme, hero, tasks, dan cards.');
+        }
+        activeConfig = parsed;
+        errBar.classList.remove('show');
+        applyConfigToUI();
+        closeJsonModal();
+        SoundFX.buff();
+      } catch (e) {
+        errBar.textContent = `JSON Error: ${e.message}`;
+        errBar.classList.add('show');
+      }
+    }
+
+    /* =========================================================================
+       11. BOOTSTRAP SPARKLES & INITIAL RENDER
+       ========================================================================= */
+    function initSparkles() {
+      const wrap = document.getElementById('portalSparkles');
+      const coords = [
+        [12, 18], [86, 22], [18, 48], [82, 54], [25, 72], [76, 70]
+      ];
+      coords.forEach(([x, y], i) => {
+        const s = document.createElement('div');
+        s.className = 'sparkle';
+        s.style.left = `${x}%`;
+        s.style.top = `${y}%`;
+        s.style.animationDelay = `${i * 0.45}s`;
+        wrap.appendChild(s);
+      });
+    }
+
+    window.addEventListener('load', () => {
+      initSparkles();
+      applyConfigToUI();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+# Master GameConfig Data Contract (`gameconfig/masterconfig.json`)
+
+> **Status**: Kontrak Final v1.1.0 (Unified Master Config)  
+> **Scope**: Pure Game Engine (Input–Output Only — tanpa currency, wallet, IAP, atau business backend)  
+> **Target Engine**: Phaser `4.0.0` ("Caladan") + TypeScript + Vite  
+
+Dokumen ini menjadi kontrak data tunggal (*Single Source of Truth*) agar engine game **100% agnostik**. Seluruh preset tema (seperti `cafe` dan `ramen`), konfigurasi bersama (`shared`), palet warna, tipografi, tombol, 9-slice, ikon, gambar, musik/SFX, teks UI, parameter game feel, kartu, monster, formula skor, switcher mode demo/prod, hingga penambahan level/wave disatukan ke dalam satu berkas [masterconfig.json](../gameconfig/masterconfig.json) tanpa mengubah kode di `src/`.
+
+---
+
+## 1. Arsitektur Input–Output Engine (Pure Game)
+
+```mermaid
+flowchart LR
+    IN["Input: gameconfig/masterconfig.json\n(shared + presets via ?preset=, ?config=, atau Live Switcher)"] --> ENGINE["Agnostic Phaser 4 Engine\n(ConfigLoader -> AssetProbe -> BattleEngine -> Scenes)"]
+    ENGINE --> FALLBACK["Auto-Fallback Renderer & 8-bit Synth\n(Aktif otomatis jika PNG/WAV/TTF belum ada)"]
+    ENGINE --> UI["4 Layar WebView 9:16\nTitle -> Dynamic Order Board -> Battle -> Receipt"]
+    ENGINE --> OUT["Output: Typed Game Events\n(game:ready, shift:started, turn:ended, shift:completed)"]
+```
+
+- **Input**: Satu file master [masterconfig.json](../gameconfig/masterconfig.json) (atau berkas JSON kustom lewat `?configUrl=...`), mendukung struktur **multi-preset** (`shared` + `presets`) maupun *single-preset* secara *backward-compatible*.
+- **Output**: Pengalaman bermain lengkap hingga Digital Receipt + *event* gameplay murni (`taskId`, `menuName`, `victory`, `wavesCleared`, `turns`, `score`, `rank`, `completedTaskIds`). Tanpa logic transaksi/currency.
+
+---
+
+## 2. Keputusan Alignment (Terkunci)
+
+1. **Single Master File (`masterconfig.json`)**: Preset `cafe` dan `ramen` dilebur ke dalam [masterconfig.json](../gameconfig/masterconfig.json) dengan blok `shared` (aturan, render, layout, typography) dan `presets` (tema, aset, copy, hero, cards, enemies, tasks, ranks). Tombol di Demo Switcher otomatis dibuat dari daftar `presets` di file master.
+2. **Dynamic Order Board & Penambahan Level**: Order Board bersifat dinamis (scrollable untuk N level tak terbatas). Klien dapat menambah preset tema baru, task, monster, dan aset di JSON, termasuk opsi multi-wave (`waves[]`), syarat buka level (`unlockRule`), modifier level (`modifiers`), serta override stage/musik (`stageOverride`).
+3. **Mekanik Kartu (Tetap Ramping & Kasual)**: Hanya mendukung 5 tipe efek kartu inti yang sudah ada (`DAMAGE`, `BLOCK`, `HEAL`, `BUFF_NEXT_ATTACK_MULTIPLIER`, `DRAW`) dan 3 intent monster inti (`ATTACK`, `HEAVY_ATTACK`, `BLOCK`). Tidak ada penambahan status efek rumit.
+4. **Switcher Demo vs Production**: Top Switcher Bar (`<presets> | {} JSON | Prod`) dikendalikan melalui `showDemoBar` / `meta.showDemoBar` dan parameter URL (`?demo=1` / `?demo=0`) agar mudah dipakai live-swap saat presentasi demo internal maupun disembunyikan bersih untuk build produksi.
+
+---
+
+## 3. Struktur Master `masterconfig.json` (`v1.1.0`)
+
+```jsonc
+{
+  "schemaVersion": "1.1.0",
+  "defaultPreset": "cafe",
+  "showDemoBar": true,
+  "shared": {
+    "render": {},        // Resolusi logis 720x1280, pixelArt, smoothPixelArt, roundPixels
+    "theme": { "typography": {} },
+    "audioSettings": {}, // Default enable, volume BGM/SFX, preset synth fallback
+    "ui": { "layout": {} },
+    "rules": {}          // Energi, handSize, resetBlockEachTurn, scoring formula, juice FX
+  },
+  "presets": {
+    "cafe": {
+      "label": "Cafe",
+      "meta": {},        // Identitas brand, judul, tag, locale, showDemoBar
+      "theme": { "palette": {} },
+      "assets": {},      // Mapping Logical ID -> gambar, spritesheet, audio, pixelFallbacks
+      "ui": { "components": {}, "copy": {} },
+      "hero": {},        // Atribut hero & startingDeck
+      "cards": [],       // Katalog kartu aksi (5 tipe efek inti)
+      "enemies": [],     // Katalog monster, drop item, dan intentLoop
+      "tasks": [],       // Katalog level dinamis (enemyId atau waves[], unlockRule, stageOverride)
+      "receiptRanks": [],
+      "defeatRank": {}
+    },
+    "ramen": {
+      "label": "Ramen"
+      // ...mewarisi blok shared dan melakukan override sesuai kebutuhan tema
+    }
+  }
+}
+```
+
+---
+
+## 4. Spesifikasi Detail Per Blok
+
+### 4.1 `meta` & `render`
+```jsonc
+"meta": {
+  "configId": "cafe-brew-brawl-v1",
+  "version": "1.1.0",
+  "locale": "id-ID",
+  "brandName": "Kopi Dimensi",
+  "brandTag": "MINIGAME KAFE",
+  "gameTitle": "BREW BRAWL",
+  "subtitle": "Shift Isekai",
+  "showDemoBar": true
+},
+"render": {
+  "style": "pixel",
+  "pixelArt": true,
+  "smoothPixelArt": false,
+  "roundPixels": true,
+  "logicalWidth": 720,
+  "logicalHeight": 1280,
+  "backgroundColor": "#231917"
+}
+```
+
+### 4.2 `theme`
+Seluruh warna UI, gradient arena (saat background PNG belum tersedia), kartu, HP/Shield bar, dan font:
+```jsonc
+"theme": {
+  "palette": {
+    "primary": "#D97736",
+    "primaryDark": "#A4471E",
+    "secondary": "#F4E4C8",
+    "accent": "#F2B705",
+    "bgDark": "#231917",
+    "bgStage": "#3B2823",
+    "bgStageTop": "#3B2640",
+    "bgStageBottom": "#6D4330",
+    "bgFloor": "#2C1B14",
+    "panelBg": "#FFF8EC",
+    "panelBorder": "#3E2723",
+    "ink": "#1E1410",
+    "textPrimary": "#2B1B17",
+    "textMuted": "#6E5549",
+    "textLight": "#FFF8EC",
+    "cardAttack": "#E05246",
+    "cardDefend": "#3B82C4",
+    "cardUtility": "#49A078",
+    "cardBuff": "#E09619",
+    "hpBar": "#E05246",
+    "hpBarHero": "#4EA862",
+    "hpBarEnemy": "#E05246",
+    "shieldBar": "#3B82C4",
+    "energyOrb": "#F2B705",
+    "success": "#4EA862",
+    "danger": "#D94343",
+    "receiptBg": "#FFFDF7"
+  },
+  "typography": {
+    "fontFamily": "Silkscreen",
+    "fontUrl": "./assets/fonts/Silkscreen-Regular.ttf",
+    "bodyFontFamily": "monospace",
+    "bodyFontUrl": "",
+    "fallbackFont": "monospace"
+  }
+}
+```
+
+### 4.3 `assets` & `audioSettings`
+Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallback Pixel Renderer / 8-bit Synth** jika file belum tersedia di disk.
+- Key gambar standar meliputi:
+  - Latar & Brand: `brand_logo`, `bg_title`, `bg_board`, `bg_battle`
+  - UI 9-Slice: `ui_btn_primary`, `ui_btn_secondary`, `ui_btn_endturn`, `ui_btn_hud`, `ui_panel`, `ui_card_frame`, `ui_receipt_paper`
+  - Entitas & Menu: key `hero.spriteKey`, `enemies[].spriteKey`, `tasks[].menuIconKey`, `cards[].iconKey`
+  - Ikon Sistem: `intent_attack`, `intent_heavy`, `intent_block`, `icon_energy`, `icon_shield`, `icon_buff`, `icon_sound_on`, `icon_sound_off`, `icon_back`, `icon_star_filled`, `icon_star_empty`, `icon_check`
+- `spritesheets` (opsional): `{ [key]: { url, frameWidth, frameHeight, animations } }`
+- `pixelFallbacks` (opsional): `{ customPalette?: Record<string, string>, sprites?: Record<string, string[]> }` agar klien bisa menaruh pixel matrix kustom langsung di JSON saat menambah monster/level baru tanpa file PNG.
+- Key audio standar: `bgm_title`, `bgm_board`, `bgm_battle`, `sfx_ui_tap`, `sfx_card_play`, `sfx_hit`, `sfx_enemy_hit`, `sfx_block`, `sfx_buff`, `sfx_heal`, `sfx_serve`, `sfx_victory`, `sfx_defeat`.
+- `audioSettings`: `{ enabledByDefault, bgmEnabled, bgmVolume, sfxVolume, synthFallbackPreset }`.
+
+### 4.4 `ui` (`components`, `layout`, `copy`)
+- **`ui.components`**:
+  - `primaryButton`, `secondaryButton`, `endTurnButton`, `hudButton`, `panel`, `cardFrame`, `receiptPaper`
+  - Masing-masing mendefinisikan `textureKey`, `nineSlice: { left, right, top, bottom }`, serta `textColor`, `fontSize`, `readyBgTint`, dan `states` (`idleTint`, `hoverTint`, `pressedTint`, `pressedScale`, `idleScale`, `hoverScale`, `disabledAlpha`).
+- **`ui.layout`**:
+  - `title`: `{ showPortalRing, showMicroGuide, sparkleCount }`
+  - `orderBoard`: `{ enableOrderBoard, showDifficultyStars, showEnemyPreview, showRewardPoints }`
+  - `battle`: `{ hudHeightRatio, stageHeightRatio, stripHeightRatio, handHeightRatio, handColumns, showHelperStrip, heroScale, enemyScale }`
+- **`ui.copy`**:
+  - 100% seluruh string dan format template UI:
+    - Title: `tagline`, `startButton`, `microGuide` (`[{ step, label }]`)
+    - Order Board: `taskBoardTitle`, `taskBoardHint`, `taskProgressFormat`, `taskEnemyFormat`, `taskHpFormat`, `taskWaveFormat`, `taskCtaPlay`, `taskCtaDone`, `taskCtaLocked`, `backToTitleButton`, `soundOnLabel`, `soundOffLabel`
+    - Battle: `battleTargetFormat`, `turnFormat`, `waveFormat`, `energyLabel`, `energyValueFormat`, `buffActiveBadge`, `endTurnButton`, `turnBannerPlayer`, `turnBannerEnemy`, `waveClearBanner`, `helperDefault`, `helperNoEnergy`, `helperEnemyAttack`, `helperEnemyDefend`, `helperEnemyAct`, `floatCritFormat`, `floatDamageFormat`, `floatBlockFormat`, `floatHealFormat`, `floatBlockedText`, `payoffDropFormat`, `intentTooltips` (`ATTACK`, `HEAVY_ATTACK`, `BLOCK`)
+    - Result: `victoryTitle`, `defeatTitle`, `receiptHeader`, `receiptFooter`, `receiptLabels` (`menu`, `monster`, `waves`, `turns`, `turnUnit`, `hpLeft`, `score`, `scoreUnit`, `note`), `nextTaskButton`, `retryButton`, `backToBoardButton`
+
+### 4.5 `rules`, `hero`, `cards`, `enemies`
+- **`rules`**:
+  - `maxEnergyPerTurn`, `handSize`, `maxHandSize`, `resetBlockEachTurn`, `resetEnemyBlockEachTurn`, `discardRemainingHandOnEndTurn`
+  - `scoring`: `{ useTaskRewardAsBase, fallbackBaseScore, hpBonusPerPoint, turnPenaltyPerTurn, blockBonusPerPoint, minScore }`
+  - `juice`: `{ hitStopMs, cameraShakeIntensity, cameraShakeDurationMs, knockbackPx, cardPlayAnimMs, enemyTurnDelayMs }`
+- **`hero`**: `{ id, name, role, maxHp, spriteKey, weaponName, startingDeck: string[] }`
+- **`cards[]`**: `{ id, name, category: "ATTACK" | "DEFEND" | "UTILITY", cost, iconKey, shortLabel, description, effects: CardEffect[] }`
+  - `CardEffect.type` terbatas pada 5 tipe inti: `"DAMAGE" | "BLOCK" | "HEAL" | "BUFF_NEXT_ATTACK_MULTIPLIER" | "DRAW"`
+- **`enemies[]`**: `{ id, name, title, maxHp, spriteKey, dropItemId, dropItemName, intentPattern?: "SEQUENTIAL" | "RANDOM", intentLoop: EnemyIntent[] }`
+  - `EnemyIntent.type` terbatas pada 3 tipe inti: `"ATTACK" | "HEAVY_ATTACK" | "BLOCK"`
+
+### 4.6 `tasks[]` (Dynamic Level & Order Board)
+Setiap item di `tasks[]` mewakili 1 tiket pesanan / level pada Order Board (otomatis mendukung scroll jika jumlah level > 3):
+- Format dasar (`enemyId`): langsung bertarung melawan 1 monster.
+- Format lanjutan (`waves[]`): bertarung melawan beberapa monster beruntun dalam 1 shift, tiap wave mendukung `{ enemyId, hpMultiplier?, damageBonus?, healHeroPercent? }`.
+- `unlockRule` (opsional): `{ type: "NONE" | "PREVIOUS_TASK" | "TASKS_COMPLETED", requiredTaskIds?: string[], minCompletedCount?: number }`.
+- `stageOverride` (opsional): `{ bgKey?, bgmKey?, bgStageTop?, bgStageBottom?, bgFloor? }`.
+- `modifiers` (opsional): `{ energyPerTurnDelta?, heroMaxHpDelta? }`.
+
+### 4.7 `receiptRanks[]` & `defeatRank`
+- `receiptRanks`: array terurut ascending berdasar `maxTurns` (`{ maxTurns, title, comment }`).
+- `defeatRank`: `{ title, comment }`.
+
+---
+
+## 5. Kontrak Output Game Events (Pure I/O)
+
+Engine memancarkan event melalui Phaser `EventBus` internal dan `window.dispatchEvent(new CustomEvent('brew-brawl:output', { detail }))`:
+- `game:ready`: `{ configId, version, taskCount }`
+- `shift:started`: `{ configId, taskId, menuName, waveCount }`
+- `turn:ended`: `{ configId, taskId, turn, waveIndex, heroHp, heroMaxHp, enemyHp, enemyMaxHp }`
+- `shift:completed`: `{ configId, taskId, menuName, victory, wavesCleared, totalWaves, turns, heroHpRemaining, heroMaxHp, totalDamageBlocked, score, rankTitle, rankComment, completedTaskIds, allTasksCompleted }`

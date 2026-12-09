@@ -469,6 +469,19 @@ export class NonItEditorController {
                             const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                             this.ensureObj(lay, 'battle').showHelperStrip = val;
                         })
+                ),
+                createSelectField(
+                    'Model Tangan Kartu (Combat Hand)',
+                    cfg.ui.layout.battle.handMode,
+                    [
+                        { value: 'fan', label: 'Kipas Melengkung (Slay the Spire / Mobile)' },
+                        { value: 'grid', label: 'Grid 2×2 Klasik' }
+                    ],
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'battle').handMode = val === 'grid' ? 'grid' : 'fan';
+                        })
                 )
             );
 
@@ -486,7 +499,19 @@ export class NonItEditorController {
                         this.ensureObj(lay, 'battle').enemyScale = Number(val.toFixed(2));
                     })
                 ),
-                createNumberStepperField('Jumlah Kolom Kartu (1-3)', cfg.ui.layout.battle.handColumns, 1, 3, 1, (val) =>
+                createNumberStepperField('Skala Kartu Kipas (1.8-3.0)', cfg.ui.layout.battle.fanCardScale, 1.8, 3.0, 0.1, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'battle').fanCardScale = Number(val.toFixed(2));
+                    })
+                ),
+                createNumberStepperField('Sudut Kipas per Kartu (°)', cfg.ui.layout.battle.fanAngleStep, 0, 10, 0.5, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'battle').fanAngleStep = Number(val.toFixed(1));
+                    })
+                ),
+                createNumberStepperField('Jumlah Kolom Grid (1-3)', cfg.ui.layout.battle.handColumns, 1, 3, 1, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').handColumns = Math.max(1, Math.min(3, Math.round(val)));

@@ -169,6 +169,8 @@ function normalizeUiComponent(
 }
 
 function normalizeUiComponents(rawComps: Record<string, unknown>, palette: ThemePalette): UiComponentsMap {
+    const rawCardSheet = asRecord(rawComps.cardSheet);
+    const rawCategoryFrames = asRecord(rawCardSheet.categoryFrames);
     return {
         primaryButton: normalizeUiComponent(rawComps.primaryButton, 'ui_btn_primary', 16, palette.textLight, palette.ink, 4, 22),
         secondaryButton: normalizeUiComponent(rawComps.secondaryButton, 'ui_btn_secondary', 16, palette.textPrimary, palette.ink, 0, 18),
@@ -176,6 +178,20 @@ function normalizeUiComponents(rawComps: Record<string, unknown>, palette: Theme
         hudButton: normalizeUiComponent(rawComps.hudButton, 'ui_btn_hud', 10, palette.textPrimary, palette.ink, 0, 18),
         panel: normalizeUiComponent(rawComps.panel, 'ui_panel', 20, palette.textPrimary, palette.ink, 0, 16),
         cardFrame: normalizeUiComponent(rawComps.cardFrame, 'ui_card_frame', 12, palette.textPrimary, palette.ink, 0, 14),
+        cardSheet: {
+            enabled: asBoolean(rawCardSheet.enabled, true),
+            textureKey: asString(rawCardSheet.textureKey, 'ui_card_sheet'),
+            cellWidth: Math.max(16, asNumber(rawCardSheet.cellWidth, 71)),
+            cellHeight: Math.max(16, asNumber(rawCardSheet.cellHeight, 95)),
+            cols: Math.max(1, asNumber(rawCardSheet.cols, 4)),
+            rows: Math.max(1, asNumber(rawCardSheet.rows, 2)),
+            categoryFrames: {
+                ATTACK: Math.max(0, asNumber(rawCategoryFrames.ATTACK, 1)),
+                DEFEND: Math.max(0, asNumber(rawCategoryFrames.DEFEND, 0)),
+                UTILITY: Math.max(0, asNumber(rawCategoryFrames.UTILITY, 3)),
+                BUFF: Math.max(0, asNumber(rawCategoryFrames.BUFF, 6))
+            }
+        },
         receiptPaper: normalizeUiComponent(rawComps.receiptPaper, 'ui_receipt_paper', 18, palette.textPrimary, palette.ink, 0, 15)
     };
 }
@@ -248,6 +264,9 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
         helperEnemyAttack: asString(rawCopy.helperEnemyAttack, ''),
         helperEnemyDefend: asString(rawCopy.helperEnemyDefend, ''),
         helperEnemyAct: asString(rawCopy.helperEnemyAct, '{enemyName}: {intentLabel}'),
+        helperCardInspect: asString(rawCopy.helperCardInspect, 'Tap again or swipe up to play!'),
+        deckPileLabel: asString(rawCopy.deckPileLabel, 'Deck {count}'),
+        discardPileLabel: asString(rawCopy.discardPileLabel, 'Disc {count}'),
         floatCritFormat: asString(rawCopy.floatCritFormat, 'CRIT -{value}!'),
         floatDamageFormat: asString(rawCopy.floatDamageFormat, '-{value}'),
         floatBlockFormat: asString(rawCopy.floatBlockFormat, '+{value} BLK'),
@@ -299,11 +318,18 @@ function normalizeUiLayout(rawLayout: Record<string, unknown>): UiLayoutConfig {
             showRewardPoints: asBoolean(board.showRewardPoints, true)
         },
         battle: {
-            hudHeightRatio: asNumber(battle.hudHeightRatio, 0.11),
-            stageHeightRatio: asNumber(battle.stageHeightRatio, 0.43),
-            stripHeightRatio: asNumber(battle.stripHeightRatio, 0.1),
-            handHeightRatio: asNumber(battle.handHeightRatio, 0.36),
+            hudHeightRatio: asNumber(battle.hudHeightRatio, 0.1),
+            stageHeightRatio: asNumber(battle.stageHeightRatio, 0.5),
+            stripHeightRatio: asNumber(battle.stripHeightRatio, 0.08),
+            handHeightRatio: asNumber(battle.handHeightRatio, 0.32),
+            handMode: asString(battle.handMode, 'fan').toLowerCase() === 'grid' ? 'grid' : 'fan',
             handColumns: Math.max(1, Math.min(3, asNumber(battle.handColumns, 2))),
+            fanCardScale: Math.max(1.5, Math.min(3.5, asNumber(battle.fanCardScale, 2.5))),
+            fanSpacingPx: Math.max(80, Math.min(200, asNumber(battle.fanSpacingPx, 132))),
+            fanArchDropPx: Math.max(0, Math.min(28, asNumber(battle.fanArchDropPx, 10))),
+            fanAngleStep: Math.max(0, Math.min(12, asNumber(battle.fanAngleStep, 4.5))),
+            fanInspectLiftPx: Math.max(16, Math.min(96, asNumber(battle.fanInspectLiftPx, 48))),
+            fanInspectScale: Math.max(1.0, Math.min(1.4, asNumber(battle.fanInspectScale, 1.14))),
             showHelperStrip: asBoolean(battle.showHelperStrip, true),
             heroScale: asNumber(battle.heroScale, 1.0),
             enemyScale: asNumber(battle.enemyScale, 1.0)

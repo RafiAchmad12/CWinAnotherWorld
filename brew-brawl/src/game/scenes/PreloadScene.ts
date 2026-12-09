@@ -194,6 +194,31 @@ export class PreloadScene extends Scene {
         ]);
         ensureProceduralFallbacks(this, config, loadedCombined);
 
+        // Slice master card texture board into discrete portrait card frames if loaded
+        const cardSheet = config.ui.components.cardSheet;
+        if (cardSheet.enabled && this.loadedImageKeys.has(cardSheet.textureKey) && this.textures.exists(cardSheet.textureKey)) {
+            const cardTex = this.textures.get(cardSheet.textureKey);
+            const srcImg = cardTex.getSourceImage();
+            const srcW = srcImg ? srcImg.width : 0;
+            const srcH = srcImg ? srcImg.height : 0;
+            if (config.render.pixelArt) {
+                cardTex.setFilter(Textures.FilterMode.NEAREST);
+            }
+            const total = cardSheet.cols * cardSheet.rows;
+            for (let idx = 0; idx < total; idx++) {
+                const col = idx % cardSheet.cols;
+                const row = Math.floor(idx / cardSheet.cols);
+                const fx = col * cardSheet.cellWidth;
+                const fy = row * cardSheet.cellHeight;
+                if (fx + cardSheet.cellWidth <= srcW && fy + cardSheet.cellHeight <= srcH) {
+                    const frameName = String(idx);
+                    if (!cardTex.has(frameName)) {
+                        cardTex.add(frameName, 0, fx, fy, cardSheet.cellWidth, cardSheet.cellHeight);
+                    }
+                }
+            }
+        }
+
         // Register optional spritesheet animations when loaded
         for (const [key, sheet] of Object.entries(config.assets.spritesheets)) {
             if (!this.loadedSheetKeys.has(key)) continue;

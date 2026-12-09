@@ -1,4 +1,4 @@
-import { GameObjects, Scene, TintModes } from 'phaser';
+import { GameObjects, Input, Math as PhaserMath, Scene, TintModes } from 'phaser';
 import { formatCopy, hexToNumber } from '../config/ConfigLoader';
 import {
     createEntityDisplay,
@@ -19,6 +19,27 @@ interface BattleSceneInitData {
     taskId?: string;
     enemyId?: string;
     preservedEngine?: BattleEngine;
+}
+
+interface FanCardEntry {
+    container: GameObjects.Container;
+    handIndex: number;
+    baseX: number;
+    baseY: number;
+    baseAngle: number;
+    baseDepth: number;
+    baseScale: number;
+    canAfford: boolean;
+}
+
+interface ActiveCardGesture {
+    handIndex: number;
+    entry: FanCardEntry;
+    startX: number;
+    startY: number;
+    wasInspectedOnDown: boolean;
+    isDragging: boolean;
+    canAfford: boolean;
 }
 
 export class BattleScene extends Scene {
@@ -77,6 +98,11 @@ export class BattleScene extends Scene {
     // Hand
     private handContainer!: GameObjects.Container;
     private fxLayer!: GameObjects.Container;
+    private drawPileText!: GameObjects.Text;
+    private discardPileText!: GameObjects.Text;
+    private handCardEntries: FanCardEntry[] = [];
+    private inspectedHandIndex: number | null = null;
+    private activeCardGesture: ActiveCardGesture | null = null;
 
     constructor() {
         super('BattleScene');
@@ -148,6 +174,7 @@ export class BattleScene extends Scene {
         this.buildHandZone(w);
 
         this.fxLayer = this.add.container(0, 0).setDepth(30);
+        this.setupHandGestureListeners();
 
         this.refreshAllUI();
         if (!isLiveSyncRestore) {
@@ -310,10 +337,10 @@ export class BattleScene extends Scene {
         // Bottom stage border
         this.add.rectangle(w / 2, this.stripTopY - 2, w, 4, hexToNumber(p.ink)).setDepth(5);
 
-        // Combatant positions
-        const unitBottomY = this.stageTopY + this.stageHeight - (config.ui.layout.battle.showHelperStrip ? 148 : 88);
-        this.heroBaseY = unitBottomY - 62;
-        this.enemyBaseY = unitBottomY - 62;
+        // Combatant positions (leaves clear vertical gap above unit Name + HP bar)
+        const unitBottomY = this.stageTopY + this.stageHeight - (config.ui.layout.battle.showHelperStrip ? 152 : 94);
+        this.heroBaseY = unitBottomY - 88;
+        this.enemyBaseY = unitBottomY - 88;
 
         // Hero Unit
         this.heroContainer = this.add.container(this.heroBaseX, this.heroBaseY).setDepth(6);
@@ -356,9 +383,9 @@ export class BattleScene extends Scene {
         this.heroContainer.add(this.heroShieldBadge);
 
         // Hero Name + HP Bar (Larger 38px bar + 18px legible readout)
-        const heroBarY = unitBottomY + 42;
+        const heroBarY = unitBottomY + 48;
         this.add
-            .text(this.heroBaseX, heroBarY - 32, config.hero.name, {
+            .text(this.heroBaseX, heroBarY - 34, config.hero.name, {
                 fontFamily: font,
                 fontSize: '18px',
                 fontStyle: 'bold',
@@ -475,7 +502,7 @@ export class BattleScene extends Scene {
 
         // Enemy Name + HP Bar (Larger 38px bar + 18px legible readout)
         this.enemyNameText = this.add
-            .text(this.enemyBaseX, heroBarY - 32, '', {
+            .text(this.enemyBaseX, heroBarY - 34, '', {
                 fontFamily: font,
                 fontSize: '18px',
                 fontStyle: 'bold',
@@ -594,10 +621,54 @@ export class BattleScene extends Scene {
     private buildHandZone(w: number): void {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
+        const font = resolveFontFamily(config);
         const cy = this.handTopY + this.handHeight / 2;
 
-        this.add.rectangle(w / 2, cy, w, this.handHeight, hexToNumber(p.secondary)).setDepth(1);
-        this.handContainer = this.add.container(0, 0).setDepth(6);
+        const handBg = this.add.rectangle(w / 2, cy, w, this.handHeight, hexToNumber(p.secondary)).setDepth(1);
+        handBg.setInteractive();
+        handBg.on('pointerdown', () => {
+            if (!this.isAnimating && this.inspectedHandIndex !== null) {
+                this.setInspectedCard(null);
+            }
+        });
+
+        // Subtle arched felt groove behind the card fan
+        const archShadow = this.add
+            .ellipse(w / 2, this.handTopY + this.handHeight - 40, w * 0.92, 160, hexToNumber(p.bgDark), 0.14)
+            .setDepth(2);
+        void archShadow;
+
+        // Compact Draw & Discard pile pills in lower corners (clear of arched cards)
+        const pileY = this.handTopY + this.handHeight - 24;
+        this.add
+            .rectangle(76, pileY, 118, 30, hexToNumber(p.panelBg), 0.92)
+            .setStrokeStyle(3, hexToNumber(p.ink))
+            .setDepth(4);
+        this.drawPileText = this.add
+            .text(76, pileY, '', {
+                fontFamily: font,
+                fontSize: '12px',
+                fontStyle: 'bold',
+                color: p.textPrimary
+            })
+            .setOrigin(0.5)
+            .setDepth(5);
+
+        this.add
+            .rectangle(w - 76, pileY, 118, 30, hexToNumber(p.panelBg), 0.92)
+            .setStrokeStyle(3, hexToNumber(p.ink))
+            .setDepth(4);
+        this.discardPileText = this.add
+            .text(w - 76, pileY, '', {
+                fontFamily: font,
+                fontSize: '12px',
+                fontStyle: 'bold',
+                color: p.textMuted
+            })
+            .setOrigin(0.5)
+            .setDepth(5);
+
+        this.handContainer = this.add.container(0, 0).setDepth(15);
     }
 
     private refreshAllUI(): void {
@@ -718,22 +789,19 @@ export class BattleScene extends Scene {
             this.endTurnBtn.clearTintColor();
         }
 
+        // Deck & Discard pile readouts
+        if (this.drawPileText && this.discardPileText) {
+            this.drawPileText.setText(
+                formatCopy(config.ui.copy.deckPileLabel, { count: state.drawPile.length })
+            );
+            this.discardPileText.setText(
+                formatCopy(config.ui.copy.discardPileLabel, { count: state.discardPile.length })
+            );
+        }
+
         // Helper Prompt
         if (this.helperText && !this.isAnimating) {
-            if (!hasPlayableCard) {
-                this.helperText.setText(config.ui.copy.helperNoEnergy);
-            } else if (intent.type === 'BLOCK') {
-                this.helperText.setText(
-                    formatCopy(config.ui.copy.helperEnemyDefend, { enemyName: enemyDef.name })
-                );
-            } else {
-                this.helperText.setText(
-                    formatCopy(config.ui.copy.helperEnemyAttack, {
-                        enemyName: enemyDef.name,
-                        value: intent.value
-                    })
-                );
-            }
+            this.updateDefaultHelperText();
         }
 
         this.renderHand();
@@ -746,32 +814,247 @@ export class BattleScene extends Scene {
         return hasBuffEffect ? p.cardBuff : p.cardUtility;
     }
 
+    private updateDefaultHelperText(): void {
+        if (!this.helperText) return;
+        const config = GameStore.getConfig();
+        const state = this.engine.getState();
+        const intent = state.wave.currentIntent;
+        const hasPlayableCard = state.hand.some((c) => state.energy >= c.def.cost);
+
+        if (!hasPlayableCard) {
+            this.helperText.setText(config.ui.copy.helperNoEnergy);
+        } else if (intent.type === 'BLOCK') {
+            this.helperText.setText(
+                formatCopy(config.ui.copy.helperEnemyDefend, { enemyName: state.wave.enemyDef.name })
+            );
+        } else {
+            this.helperText.setText(
+                formatCopy(config.ui.copy.helperEnemyAttack, {
+                    enemyName: state.wave.enemyDef.name,
+                    value: intent.value
+                })
+            );
+        }
+    }
+
     private renderHand(): void {
         this.handContainer.removeAll(true);
+        this.handCardEntries = [];
+        this.inspectedHandIndex = null;
+        this.activeCardGesture = null;
 
         const config = GameStore.getConfig();
         const state = this.engine.getState();
         const p = config.theme.palette;
         const font = resolveFontFamily(config);
-
-        const cols = config.ui.layout.battle.handColumns;
-        const rows = Math.max(1, Math.ceil(config.rules.maxHandSize / cols));
-        const padX = 22;
-        const padY = 18;
-        const gap = 16;
+        const layout = config.ui.layout.battle;
         const w = config.render.logicalWidth;
-        const cardW = Math.floor((w - padX * 2 - gap * (cols - 1)) / cols);
-        const cardH = Math.floor((this.handHeight - padY * 2 - gap * (rows - 1)) / rows);
+
+        if (layout.handMode === 'grid') {
+            const cols = layout.handColumns;
+            const rows = Math.max(1, Math.ceil(config.rules.maxHandSize / cols));
+            const padX = 22;
+            const padY = 18;
+            const gap = 16;
+            const cardW = Math.floor((w - padX * 2 - gap * (cols - 1)) / cols);
+            const cardH = Math.floor((this.handHeight - padY * 2 - gap * (rows - 1)) / rows);
+
+            state.hand.forEach((cardInstance, idx) => {
+                const col = idx % cols;
+                const row = Math.floor(idx / cols);
+                const cx = padX + cardW / 2 + col * (cardW + gap);
+                const cy = this.handTopY + padY + cardH / 2 + row * (cardH + gap);
+                const baseAngle = idx % 2 === 0 ? -0.9 : 0.9;
+
+                const entry = this.createCardWidget(
+                    cardInstance,
+                    idx,
+                    cx,
+                    cy,
+                    cardW,
+                    cardH,
+                    baseAngle,
+                    idx + 1,
+                    font,
+                    p.ink
+                );
+                this.handCardEntries.push(entry);
+                this.handContainer.add(entry.container);
+            });
+            return;
+        }
+
+        // Mobile Fan Hand (Slay the Spire 2 x Balatro portrait proportion)
+        const cardSheet = config.ui.components.cardSheet;
+        const count = state.hand.length;
+        const cardW = Math.round(cardSheet.cellWidth * layout.fanCardScale);
+        const cardH = Math.round(cardSheet.cellHeight * layout.fanCardScale);
+        const maxSpan = Math.max(80, w - cardW - 36);
+        const spacing = count <= 1 ? 0 : Math.min(layout.fanSpacingPx, maxSpan / (count - 1));
+        const baseY = this.handTopY + Math.round(this.handHeight * 0.48);
 
         state.hand.forEach((cardInstance, idx) => {
-            const col = idx % cols;
-            const row = Math.floor(idx / cols);
-            const cx = padX + cardW / 2 + col * (cardW + gap);
-            const cy = this.handTopY + padY + cardH / 2 + row * (cardH + gap);
+            const t = idx - (count - 1) / 2;
+            const cx = w / 2 + t * spacing;
+            const cy = baseY + t * t * layout.fanArchDropPx;
+            const angle = t * layout.fanAngleStep;
 
-            const cardObj = this.createCardWidget(cardInstance, idx, cx, cy, cardW, cardH, font, p.ink);
-            this.handContainer.add(cardObj);
+            const entry = this.createCardWidget(
+                cardInstance,
+                idx,
+                cx,
+                cy,
+                cardW,
+                cardH,
+                angle,
+                idx + 1,
+                font,
+                p.ink
+            );
+            this.handCardEntries.push(entry);
+            this.handContainer.add(entry.container);
         });
+    }
+
+    private setupHandGestureListeners(): void {
+        const onPointerMove = (pointer: Input.Pointer) => {
+            const g = this.activeCardGesture;
+            if (!g || !pointer.isDown || this.isAnimating) return;
+
+            const dx = pointer.x - g.startX;
+            const dy = pointer.y - g.startY;
+            if (!g.isDragging && Math.hypot(dx, dy) > 16) {
+                g.isDragging = true;
+                this.tweens.killTweensOf(g.entry.container);
+                const layout = GameStore.getConfig().ui.layout.battle;
+                const dragScale = layout.handMode === 'fan' ? layout.fanInspectScale : 1.08;
+                g.entry.container.setDepth(110).setScale(dragScale);
+            }
+
+            if (g.isDragging) {
+                g.entry.container.setPosition(g.entry.baseX + dx, g.entry.baseY + dy - 22);
+                g.entry.container.setAngle(PhaserMath.Clamp(dx * 0.04, -12, 12));
+            }
+        };
+
+        const onPointerUp = (pointer: Input.Pointer) => {
+            const g = this.activeCardGesture;
+            if (!g) return;
+            this.activeCardGesture = null;
+
+            const dy = pointer.y - g.startY;
+            const state = this.engine.getState();
+
+            if (this.isAnimating || state.status !== 'PLAYER_TURN') {
+                this.setInspectedCard(null);
+                return;
+            }
+
+            const releasedInPlayZone = pointer.y < this.handTopY + 32 || dy < -95;
+
+            if (g.isDragging) {
+                if (g.canAfford && releasedInPlayZone) {
+                    this.handlePlayCard(g.handIndex, g.entry.container);
+                } else {
+                    if (!g.canAfford && releasedInPlayZone) {
+                        AudioManager.playSfx(this, 'sfx_ui_tap');
+                    }
+                    this.setInspectedCard(null);
+                }
+                return;
+            }
+
+            if (!g.canAfford) {
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                if (g.wasInspectedOnDown) {
+                    this.setInspectedCard(null);
+                }
+                return;
+            }
+
+            // Desktop mouse plays directly on click (hover already inspected); touch uses Tap-to-Inspect -> Tap-to-Play
+            const isMouseQuickPlay = !pointer.wasTouch;
+            if (g.wasInspectedOnDown || isMouseQuickPlay) {
+                this.handlePlayCard(g.handIndex, g.entry.container);
+            }
+        };
+
+        this.input.on('pointermove', onPointerMove);
+        this.input.on('pointerup', onPointerUp);
+
+        this.events.once('shutdown', () => {
+            this.input.off('pointermove', onPointerMove);
+            this.input.off('pointerup', onPointerUp);
+        });
+    }
+
+    private setInspectedCard(targetIndex: number | null): void {
+        this.inspectedHandIndex = targetIndex;
+        const config = GameStore.getConfig();
+        const layout = config.ui.layout.battle;
+        const frameComp = config.ui.components.cardFrame;
+        const isFan = layout.handMode === 'fan';
+
+        for (const entry of this.handCardEntries) {
+            this.tweens.killTweensOf(entry.container);
+
+            if (targetIndex === null) {
+                entry.container.setDepth(entry.baseDepth);
+                this.tweens.add({
+                    targets: entry.container,
+                    x: entry.baseX,
+                    y: entry.baseY,
+                    angle: entry.baseAngle,
+                    scale: entry.baseScale,
+                    duration: 130,
+                    ease: 'Cubic.easeOut'
+                });
+                continue;
+            }
+
+            if (entry.handIndex === targetIndex) {
+                entry.container.setDepth(100);
+                const lift = isFan ? layout.fanInspectLiftPx : 12;
+                const targetScale = isFan ? layout.fanInspectScale : frameComp.states.hoverScale;
+                this.tweens.add({
+                    targets: entry.container,
+                    x: entry.baseX,
+                    y: entry.baseY - lift,
+                    angle: 0,
+                    scale: targetScale,
+                    duration: 120,
+                    ease: 'Back.easeOut'
+                });
+            } else {
+                entry.container.setDepth(entry.baseDepth);
+                let shiftX = 0;
+                let dropY = 0;
+                if (isFan) {
+                    const delta = entry.handIndex - targetIndex;
+                    const dir = delta < 0 ? -1 : 1;
+                    shiftX = dir * Math.round(20 / Math.max(1, Math.abs(delta)));
+                    dropY = 6;
+                }
+                this.tweens.add({
+                    targets: entry.container,
+                    x: entry.baseX + shiftX,
+                    y: entry.baseY + dropY,
+                    angle: entry.baseAngle,
+                    scale: entry.baseScale,
+                    duration: 130,
+                    ease: 'Cubic.easeOut'
+                });
+            }
+        }
+
+        if (this.helperText && !this.isAnimating) {
+            const inspectedEntry = this.handCardEntries.find((e) => e.handIndex === targetIndex);
+            if (inspectedEntry && inspectedEntry.canAfford) {
+                this.helperText.setText(config.ui.copy.helperCardInspect);
+            } else {
+                this.updateDefaultHelperText();
+            }
+        }
     }
 
     private createCardWidget(
@@ -781,13 +1064,15 @@ export class BattleScene extends Scene {
         cy: number,
         cardW: number,
         cardH: number,
+        baseAngle: number,
+        baseDepth: number,
         font: string,
         inkHex: string
-    ): GameObjects.Container {
+    ): FanCardEntry {
         const config = GameStore.getConfig();
-        const state = this.engine.getState();
         const p = config.theme.palette;
         const frameComp = config.ui.components.cardFrame;
+        const cardSheet = config.ui.components.cardSheet;
         const ns = frameComp.nineSlice;
 
         const canAfford = !this.isAnimating && this.engine.canPlayCard(handIndex);
@@ -795,125 +1080,237 @@ export class BattleScene extends Scene {
             (e) => e.type === 'BUFF_NEXT_ATTACK_MULTIPLIER'
         );
         const stripeHex = this.getCardAccentHex(cardInstance.def.category, isBuffCard);
+        const isPortraitFan = cardH > cardW;
 
-        const baseAngle = handIndex % 2 === 0 ? -0.9 : 0.9;
-        const container = this.add.container(cx, cy).setAngle(baseAngle);
+        const container = this.add.container(cx, cy).setAngle(baseAngle).setDepth(baseDepth);
         const cardShadow = this.add.rectangle(4, 6, cardW, cardH, hexToNumber(inkHex), 0.35);
         container.add(cardShadow);
-        const bg = this.add
-            .nineslice(0, 0, frameComp.textureKey, undefined, cardW, cardH, ns.left, ns.right, ns.top, ns.bottom)
-            .setOrigin(0.5);
-        container.add(bg);
 
-        // Top color stripe
-        const stripe = this.add
-            .rectangle(0, -cardH / 2 + 12, cardW - 10, 16, hexToNumber(stripeHex))
-            .setStrokeStyle(3, hexToNumber(inkHex));
-        container.add(stripe);
+        const sheetFrameIdx = isBuffCard
+            ? cardSheet.categoryFrames.BUFF
+            : cardSheet.categoryFrames[cardInstance.def.category];
+        const sheetFrameKey = String(sheetFrameIdx);
+        const hasSheetFrame =
+            cardSheet.enabled &&
+            this.textures.exists(cardSheet.textureKey) &&
+            this.textures.get(cardSheet.textureKey).has(sheetFrameKey);
 
-        // Card Name (Top Left)
-        const nameTxt = this.add
-            .text(-cardW / 2 + 16, -cardH / 2 + 44, cardInstance.def.name, {
-                fontFamily: font,
-                fontSize: '18px',
-                fontStyle: 'bold',
-                color: p.textPrimary,
-                wordWrap: { width: cardW - 76 }
-            })
-            .setOrigin(0, 0.5);
-        container.add(nameTxt);
-
-        // Cost Orb (Top Right)
-        const costBox = this.add
-            .rectangle(cardW / 2 - 30, -cardH / 2 + 44, 42, 42, hexToNumber(p.energyOrb))
-            .setStrokeStyle(3, hexToNumber(inkHex));
-        const costTxt = this.add
-            .text(cardW / 2 - 30, -cardH / 2 + 44, String(cardInstance.def.cost), {
-                fontFamily: font,
-                fontSize: '19px',
-                fontStyle: 'bold',
-                color: p.ink
-            })
-            .setOrigin(0.5);
-        container.add([costBox, costTxt]);
-
-        // Icon Box (Bottom Left)
-        const iconY = 24;
-        const iconBox = this.add
-            .rectangle(-cardW / 2 + 48, iconY, 68, 68, hexToNumber(p.secondary))
-            .setStrokeStyle(3, hexToNumber(inkHex));
-        const iconImg = this.add
-            .image(-cardW / 2 + 48, iconY, cardInstance.def.iconKey)
-            .setDisplaySize(54, 54);
-        container.add([iconBox, iconImg]);
-
-        // Effect Pill (Bottom Right)
-        const pillW = cardW - 118;
-        const pillX = 38;
-        const previewLabel = this.engine.getCardPreviewLabel(cardInstance.def);
-        const pillBg = this.add
-            .rectangle(pillX, iconY - 18, pillW, 40, hexToNumber(stripeHex))
-            .setStrokeStyle(3, hexToNumber(inkHex));
-        const pillTxt = this.add
-            .text(pillX, iconY - 18, previewLabel, {
-                fontFamily: font,
-                fontSize: '17px',
-                fontStyle: 'bold',
-                color: p.textLight,
-                stroke: p.ink,
-                strokeThickness: 4
-            })
-            .setOrigin(0.5);
-        container.add([pillBg, pillTxt]);
-
-        // Short description below pill (legible 14px)
-        const descTxt = this.add
-            .text(pillX, iconY + 26, cardInstance.def.description, {
-                fontFamily: font,
-                fontSize: '14px',
-                color: p.textMuted,
-                align: 'center',
-                wordWrap: { width: pillW + 4 }
-            })
-            .setOrigin(0.5);
-        container.add(descTxt);
-
-        if (!canAfford) {
-            container.setAlpha(frameComp.states.disabledAlpha);
+        if (hasSheetFrame) {
+            const frameImg = this.add
+                .image(0, 0, cardSheet.textureKey, sheetFrameKey)
+                .setDisplaySize(cardW, cardH);
+            container.add(frameImg);
         } else {
-            container.setSize(cardW, cardH);
-            container.setInteractive({ useHandCursor: true });
-
-            container.on('pointerover', () => {
-                if (!this.isAnimating) {
-                    container.setScale(frameComp.states.hoverScale);
-                    container.setAngle(0);
-                    container.setY(cy - 6);
-                }
-            });
-            container.on('pointerout', () => {
-                container.setScale(frameComp.states.idleScale);
-                container.setAngle(baseAngle);
-                container.setY(cy);
-            });
-            container.on('pointerdown', () => {
-                if (!this.isAnimating) {
-                    container.setScale(frameComp.states.pressedScale);
-                    container.setAngle(0);
-                    container.setY(cy + 4);
-                }
-            });
-            container.on('pointerup', () => {
-                container.setScale(frameComp.states.idleScale);
-                container.setAngle(baseAngle);
-                container.setY(cy);
-                if (!this.isAnimating && state.status === 'PLAYER_TURN') {
-                    this.handlePlayCard(handIndex, container);
-                }
-            });
+            const bg = this.add
+                .nineslice(0, 0, frameComp.textureKey, undefined, cardW, cardH, ns.left, ns.right, ns.top, ns.bottom)
+                .setOrigin(0.5);
+            const stripe = this.add
+                .rectangle(0, -cardH / 2 + 12, cardW - 10, 14, hexToNumber(stripeHex))
+                .setStrokeStyle(3, hexToNumber(inkHex));
+            container.add([bg, stripe]);
         }
 
-        return container;
+        if (isPortraitFan) {
+            const halfW = cardW / 2;
+            const halfH = cardH / 2;
+
+            // 1. Top-Left Energy Cost Orb (Always exposed in overlapping fan)
+            const orbX = -halfW + 24;
+            const orbY = -halfH + 25;
+            const costBox = this.add
+                .rectangle(orbX, orbY, 34, 34, hexToNumber(canAfford ? p.energyOrb : p.bgDark))
+                .setStrokeStyle(3, hexToNumber(inkHex));
+            const costTxt = this.add
+                .text(orbX, orbY, String(cardInstance.def.cost), {
+                    fontFamily: font,
+                    fontSize: '17px',
+                    fontStyle: 'bold',
+                    color: canAfford ? p.ink : p.danger
+                })
+                .setOrigin(0.5);
+            container.add([costBox, costTxt]);
+
+            // 2. Top Card Name Header (Always visible along top edge)
+            const nameTxt = this.add
+                .text(17, -halfH + 26, cardInstance.def.name, {
+                    fontFamily: font,
+                    fontSize: '11px',
+                    fontStyle: 'bold',
+                    color: p.textLight,
+                    stroke: p.ink,
+                    strokeThickness: 4,
+                    align: 'center',
+                    wordWrap: { width: cardW - 62, useAdvancedWrap: true }
+                })
+                .setOrigin(0.5);
+            container.add(nameTxt);
+
+            // 3. Framed Pixel Icon Pedestal
+            const iconY = -22;
+            const iconBox = this.add
+                .rectangle(0, iconY, 74, 74, hexToNumber(p.panelBg), 0.94)
+                .setStrokeStyle(3, hexToNumber(inkHex));
+            const iconTrim = this.add
+                .rectangle(0, iconY + 34, 70, 6, hexToNumber(stripeHex));
+            const iconImg = this.add
+                .image(0, iconY - 2, cardInstance.def.iconKey)
+                .setDisplaySize(54, 54);
+            container.add([iconBox, iconTrim, iconImg]);
+
+            // 4. Effect Value Badge
+            const pillY = 38;
+            const previewLabel = this.engine.getCardPreviewLabel(cardInstance.def);
+            const pillBg = this.add
+                .rectangle(0, pillY, cardW - 28, 30, hexToNumber(stripeHex))
+                .setStrokeStyle(3, hexToNumber(inkHex));
+            const pillTxt = this.add
+                .text(0, pillY, previewLabel, {
+                    fontFamily: font,
+                    fontSize: '15px',
+                    fontStyle: 'bold',
+                    color: p.textLight,
+                    stroke: p.ink,
+                    strokeThickness: 4
+                })
+                .setOrigin(0.5);
+            container.add([pillBg, pillTxt]);
+
+            // 5. High-contrast description plate
+            const descY = 82;
+            const descPlate = this.add
+                .rectangle(0, descY, cardW - 22, 50, hexToNumber(p.panelBg), 0.92)
+                .setStrokeStyle(2, hexToNumber(inkHex));
+            const descTxt = this.add
+                .text(0, descY, cardInstance.def.description, {
+                    fontFamily: config.theme.typography.bodyFontFamily || font,
+                    fontSize: '11px',
+                    color: p.textPrimary,
+                    align: 'center',
+                    wordWrap: { width: cardW - 42, useAdvancedWrap: true }
+                })
+                .setOrigin(0.5);
+            container.add([descPlate, descTxt]);
+        } else {
+            // Compact Grid card layout
+            const nameTxt = this.add
+                .text(-cardW / 2 + 16, -cardH / 2 + 44, cardInstance.def.name, {
+                    fontFamily: font,
+                    fontSize: '18px',
+                    fontStyle: 'bold',
+                    color: p.textPrimary,
+                    wordWrap: { width: cardW - 76 }
+                })
+                .setOrigin(0, 0.5);
+            container.add(nameTxt);
+
+            const costBox = this.add
+                .rectangle(cardW / 2 - 30, -cardH / 2 + 44, 42, 42, hexToNumber(canAfford ? p.energyOrb : p.bgDark))
+                .setStrokeStyle(3, hexToNumber(inkHex));
+            const costTxt = this.add
+                .text(cardW / 2 - 30, -cardH / 2 + 44, String(cardInstance.def.cost), {
+                    fontFamily: font,
+                    fontSize: '19px',
+                    fontStyle: 'bold',
+                    color: canAfford ? p.ink : p.danger
+                })
+                .setOrigin(0.5);
+            container.add([costBox, costTxt]);
+
+            const iconY = 24;
+            const iconBox = this.add
+                .rectangle(-cardW / 2 + 48, iconY, 68, 68, hexToNumber(p.secondary))
+                .setStrokeStyle(3, hexToNumber(inkHex));
+            const iconImg = this.add
+                .image(-cardW / 2 + 48, iconY, cardInstance.def.iconKey)
+                .setDisplaySize(54, 54);
+            container.add([iconBox, iconImg]);
+
+            const pillW = cardW - 118;
+            const pillX = 38;
+            const previewLabel = this.engine.getCardPreviewLabel(cardInstance.def);
+            const pillBg = this.add
+                .rectangle(pillX, iconY - 18, pillW, 40, hexToNumber(stripeHex))
+                .setStrokeStyle(3, hexToNumber(inkHex));
+            const pillTxt = this.add
+                .text(pillX, iconY - 18, previewLabel, {
+                    fontFamily: font,
+                    fontSize: '17px',
+                    fontStyle: 'bold',
+                    color: p.textLight,
+                    stroke: p.ink,
+                    strokeThickness: 4
+                })
+                .setOrigin(0.5);
+            container.add([pillBg, pillTxt]);
+
+            const descTxt = this.add
+                .text(pillX, iconY + 26, cardInstance.def.description, {
+                    fontFamily: font,
+                    fontSize: '14px',
+                    color: p.textMuted,
+                    align: 'center',
+                    wordWrap: { width: pillW + 4 }
+                })
+                .setOrigin(0.5);
+            container.add(descTxt);
+        }
+
+        if (!canAfford) {
+            container.setAlpha(Math.max(0.55, frameComp.states.disabledAlpha));
+        }
+
+        const entry: FanCardEntry = {
+            container,
+            handIndex,
+            baseX: cx,
+            baseY: cy,
+            baseAngle,
+            baseDepth,
+            baseScale: frameComp.states.idleScale,
+            canAfford
+        };
+
+        container.setSize(cardW, cardH);
+        container.setInteractive({ useHandCursor: canAfford });
+
+        container.on('pointerover', (pointer: Input.Pointer) => {
+            if (!pointer.wasTouch && !this.isAnimating && !this.activeCardGesture) {
+                this.setInspectedCard(handIndex);
+            }
+        });
+
+        container.on('pointerout', (pointer: Input.Pointer) => {
+            if (
+                !pointer.wasTouch &&
+                !this.isAnimating &&
+                !this.activeCardGesture &&
+                this.inspectedHandIndex === handIndex
+            ) {
+                this.setInspectedCard(null);
+            }
+        });
+
+        container.on('pointerdown', (pointer: Input.Pointer) => {
+            if (this.isAnimating || this.engine.getState().status !== 'PLAYER_TURN') return;
+
+            const wasInspected = this.inspectedHandIndex === handIndex;
+            this.activeCardGesture = {
+                handIndex,
+                entry,
+                startX: pointer.x,
+                startY: pointer.y,
+                wasInspectedOnDown: wasInspected,
+                isDragging: false,
+                canAfford
+            };
+
+            if (!wasInspected) {
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                this.setInspectedCard(handIndex);
+            }
+        });
+
+        return entry;
     }
 
     private showIntentTooltip(): void {

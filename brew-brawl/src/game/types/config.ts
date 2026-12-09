@@ -157,6 +157,21 @@ export interface UiIconsMap {
     intentBlock: string;
 }
 
+export interface CardSheetConfig {
+    enabled: boolean;
+    textureKey: string;
+    cellWidth: number;
+    cellHeight: number;
+    cols: number;
+    rows: number;
+    categoryFrames: {
+        ATTACK: number;
+        DEFEND: number;
+        UTILITY: number;
+        BUFF: number;
+    };
+}
+
 export interface UiComponentsMap {
     primaryButton: UiComponentConfig;
     secondaryButton: UiComponentConfig;
@@ -164,6 +179,7 @@ export interface UiComponentsMap {
     hudButton: UiComponentConfig;
     panel: UiComponentConfig;
     cardFrame: UiComponentConfig;
+    cardSheet: CardSheetConfig;
     receiptPaper: UiComponentConfig;
 }
 
@@ -215,6 +231,9 @@ export interface UiCopy {
     helperEnemyAttack: string;
     helperEnemyDefend: string;
     helperEnemyAct: string;
+    helperCardInspect: string;
+    deckPileLabel: string;
+    discardPileLabel: string;
     floatCritFormat: string;
     floatDamageFormat: string;
     floatBlockFormat: string;
@@ -250,7 +269,14 @@ export interface UiLayoutConfig {
         stageHeightRatio: number;
         stripHeightRatio: number;
         handHeightRatio: number;
+        handMode: 'fan' | 'grid';
         handColumns: number;
+        fanCardScale: number;
+        fanSpacingPx: number;
+        fanArchDropPx: number;
+        fanAngleStep: number;
+        fanInspectLiftPx: number;
+        fanInspectScale: number;
         showHelperStrip: boolean;
         heroScale: number;
         enemyScale: number;

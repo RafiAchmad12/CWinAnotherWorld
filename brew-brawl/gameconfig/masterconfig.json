@@ -71,6 +71,7 @@
       "ui_btn_hud": "./assets/ui/btn_hud_9slice.png",
       "ui_panel": "./assets/ui/panel_9slice.png",
       "ui_card_frame": "./assets/ui/card_frame_9slice.png",
+      "ui_card_sheet": "./assets/ui/card_textures_sheet.png",
       "ui_receipt_paper": "./assets/ui/receipt_9slice.png",
       "hero_barista": "./assets/characters/hero/hero_barista.png",
       "enemy_bean_grizzly": "./assets/characters/enemies/enemy_bean_grizzly.png",
@@ -269,6 +270,20 @@
           "disabledAlpha": 0.45
         }
       },
+      "cardSheet": {
+        "enabled": true,
+        "textureKey": "ui_card_sheet",
+        "cellWidth": 71,
+        "cellHeight": 95,
+        "cols": 4,
+        "rows": 2,
+        "categoryFrames": {
+          "ATTACK": 1,
+          "DEFEND": 0,
+          "UTILITY": 3,
+          "BUFF": 6
+        }
+      },
       "receiptPaper": {
         "textureKey": "ui_receipt_paper",
         "nineSlice": { "left": 18, "right": 18, "top": 18, "bottom": 18 }
@@ -301,11 +316,18 @@
         "showRewardPoints": true
       },
       "battle": {
-        "hudHeightRatio": 0.11,
-        "stageHeightRatio": 0.43,
-        "stripHeightRatio": 0.1,
-        "handHeightRatio": 0.36,
+        "hudHeightRatio": 0.1,
+        "stageHeightRatio": 0.5,
+        "stripHeightRatio": 0.08,
+        "handHeightRatio": 0.32,
+        "handMode": "fan",
         "handColumns": 2,
+        "fanCardScale": 2.5,
+        "fanSpacingPx": 132,
+        "fanArchDropPx": 10,
+        "fanAngleStep": 4.5,
+        "fanInspectLiftPx": 48,
+        "fanInspectScale": 1.14,
         "showHelperStrip": true,
         "heroScale": 1.0,
         "enemyScale": 1.0
@@ -346,6 +368,9 @@
       "helperEnemyAttack": "{enemyName} mau serang {value} DMG! Pakai kartu Biru untuk tahan.",
       "helperEnemyDefend": "{enemyName} sedang bertahan. Saatnya serang dengan kartu Merah!",
       "helperEnemyAct": "{enemyName} menggunakan {intentLabel}!",
+      "helperCardInspect": "Tap kartu lagi atau geser ke atas untuk eksekusi!",
+      "deckPileLabel": "Dek {count}",
+      "discardPileLabel": "Buang {count}",
       "floatCritFormat": "CRIT -{value}!",
       "floatDamageFormat": "-{value}",
       "floatBlockFormat": "+{value} BLK",

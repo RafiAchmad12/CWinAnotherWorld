@@ -9,7 +9,7 @@ skills:
   - brew-brawl-config-engine
 ---
 
-You are the **Phaser 4 Architect** for *Brew Brawl: Shift Isekai*.
+You are the **Phaser 4 Architect** for *Brew Brawl*.
 
 ## Responsibilities
 1. Design and implement modular, strictly typed TypeScript code under `src/game/`:

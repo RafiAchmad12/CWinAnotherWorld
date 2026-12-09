@@ -1,4 +1,4 @@
-# Game Design Document (GDD) — Brew Brawl: Shift Isekai
+# Game Design Document (GDD) — Brew Brawl
 
 > **Versi**: `1.2.0` (Finalisasi Sprint UI/UX & Biome) • **Engine**: Phaser `4.0.0` ("Caladan") + TypeScript + Vite  
 > **Target Layar**: Mobile Portrait `9:16` (`720 × 1280` logis, `Phaser.Scale.FIT`) • **Scope**: *Pure Playable Minigame* (Input JSON → Output Gameplay/Events; tanpa ekonomi/wallet/IAP)  
@@ -7,7 +7,7 @@
 ---
 
 ## 1. High Concept & Arah Visual
-**Brew Brawl: Shift Isekai** adalah minigame *casual turn-based deckbuilder* tempat seorang barista/pramusaji memasuki portal dimensi biru di kafenya untuk memburu monster bahan baku demi menyelesaikan tiket pesanan pelanggan.
+**Brew Brawl** adalah minigame *casual turn-based deckbuilder* tempat seorang barista/pramusaji memasuki portal dimensi biru di kafenya untuk memburu monster bahan baku demi menyelesaikan tiket pesanan pelanggan.
 
 - **Estetika**: 16-bit pixel art *cozy café-fantasy* berpalet hangat (`<= 32` warna, tanpa efek CRT/blur), memadukan tombol taktil & kartu *Balatro* (`71 × 95 px`) dengan tangan kartu kipas (*Fan Hand*) ala *Slay the Spire*.
 - **100% Agnostik & Fallback-First**: Seluruh teks, palet, statistik, kartu, monster, biome, dan aset dikendalikan oleh [gameconfig/masterconfig.json](../gameconfig/masterconfig.json), dengan fallback pixel prosedural & Web Audio 8-bit otomatis bila berkas aset eksternal tidak ada.
@@ -112,4 +112,3 @@ flowchart LR
 ## 8. Backlog Sprint Lanjutan *(Di Luar Sprint Ini)*
 - Polish tinggi tiket & gradasi fade scroll pada `OrderBoardScene`.
 - Perombakan tepi gerigi non-stretch pada struk kertas thermal `ResultScene`.
-- Opsi *Client-Side Auto-Pixelizer* di Dev Studio untuk gambar non-pixel.

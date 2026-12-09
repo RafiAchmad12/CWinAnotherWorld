@@ -1,4 +1,4 @@
-# Brew Brawl: Shift Isekai — Project Guidelines
+# Brew Brawl — Project Guidelines
 
 ## 1. Tech Stack & Commands
 - **Engine**: Phaser `4.0.0` ("Caladan") — **NOT Phaser 3**. Always verify signatures against `node_modules/phaser/types/phaser.d.ts` before using unfamiliar APIs.

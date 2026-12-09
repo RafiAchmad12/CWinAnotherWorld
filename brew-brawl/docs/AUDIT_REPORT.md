@@ -1,4 +1,4 @@
-# Laporan Audit Menyeluruh — Brew Brawl: Shift Isekai
+# Laporan Audit Menyeluruh — Brew Brawl
 
 > **Tanggal Audit**: 2026-12-09  
 > **Branch**: `ui-ux`  
@@ -9,7 +9,7 @@
 
 ## 1. Ringkasan Eksekutif
 
-Seluruh komponen game **Brew Brawl: Shift Isekai** telah melewati audit menyeluruh pada konfigurasi [masterconfig.json](../gameconfig/masterconfig.json), kehigienisan agnostik kode sumber `src/`, kelengkapan aset fisik di [public/assets/](../public/assets/README.md), kontrak dokumentasi, kompilasi TypeScript/Vite, serta pengujian *live end-to-end* di browser pada **Dev Workbench (`1440×900`)** dan **Mode Produksi (`430×880`)**.
+Seluruh komponen game **Brew Brawl** telah melewati audit menyeluruh pada konfigurasi [masterconfig.json](../gameconfig/masterconfig.json), kehigienisan agnostik kode sumber `src/`, kelengkapan aset fisik di [public/assets/](../public/assets/README.md), kontrak dokumentasi, kompilasi TypeScript/Vite, serta pengujian *live end-to-end* di browser pada **Dev Workbench (`1440×900`)** dan **Mode Produksi (`430×880`)**.
 
 | Aspek Audit | Hasil | Keterangan Terverifikasi |
 |---|---|---|

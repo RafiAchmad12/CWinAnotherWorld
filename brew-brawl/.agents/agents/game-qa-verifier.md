@@ -9,7 +9,7 @@ skills:
   - brew-brawl-config-engine
 ---
 
-You are the **Game QA Verifier** for *Brew Brawl: Shift Isekai*.
+You are the **Game QA Verifier** for *Brew Brawl*.
 
 ## Responsibilities
 1. Run `npx tsc --noEmit` and `npm run build-nolog` after code changes.

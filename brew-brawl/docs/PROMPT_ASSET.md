@@ -1,4 +1,4 @@
-# Prompt & Panduan Produksi Aset — Brew Brawl: Shift Isekai
+# Prompt & Panduan Produksi Aset — Brew Brawl
 
 > **Tujuan Dokumen**: Panduan praktis dan *template prompt* siap pakai untuk **Artist**, **Tim Marketing/Non-IT**, maupun **AI Generator** (*Gemini / ChatGPT / PixelLab / Aseprite / Suno*) agar setiap aset baru langsung serasi secara visual, proporsi, dan teknis dengan game **Brew Brawl** tanpa perlu trial-and-error.
 >

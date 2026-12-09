@@ -66,7 +66,7 @@ flowchart LR
   "brandName": "Kopi Dimensi",
   "brandTag": "MINIGAME KAFE",
   "gameTitle": "BREW BRAWL",
-  "subtitle": "Shift Isekai",
+  "subtitle": "",
   "showDemoBar": true
 },
 "render": {

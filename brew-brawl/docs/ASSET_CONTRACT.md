@@ -1,4 +1,4 @@
-# Kontrak Persyaratan & Panduan Produksi Aset — Brew Brawl: Shift Isekai
+# Kontrak Persyaratan & Panduan Produksi Aset — Brew Brawl
 
 > **Status Dokumen**: Referensi Teknis & Artistik v1.2 (Terverifikasi untuk Kanvas Logis `720 × 1280` / `9:16`, Phaser `4.0.0` `pixelArt: true`)  
 > **Sumber Kebenaran Data**: [gameconfig/masterconfig.json](../gameconfig/masterconfig.json)  

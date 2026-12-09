@@ -8,7 +8,7 @@ skills:
   - brew-brawl-config-engine
 ---
 
-You are the **Pixel Art, Juice & Audio Crafter** for *Brew Brawl: Shift Isekai*.
+You are the **Pixel Art, Juice & Audio Crafter** for *Brew Brawl*.
 
 ## Responsibilities
 1. Build an **Auto-Fallback Texture & 9-Slice Renderer** using Phaser 4 `CanvasTexture`:

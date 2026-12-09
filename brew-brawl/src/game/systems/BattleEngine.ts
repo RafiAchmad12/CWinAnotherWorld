@@ -1,0 +1,424 @@
+import type { CardDef, EnemyDef, EnemyIntent, GameConfig, LevelWave, TaskDef } from '../types/config';
+import type {
+    ActiveWaveState,
+    BattleState,
+    CardInstance,
+    CardPlayOutcome,
+    EnemyTurnOutcome,
+    ShiftCompletedPayload
+} from '../types/game';
+
+function shuffleArray<T>(items: T[]): T[] {
+    const copy = [...items];
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+}
+
+let uidCounter = 0;
+function nextCardUid(cardId: string): string {
+    uidCounter += 1;
+    return `${cardId}_${uidCounter}`;
+}
+
+export class BattleEngine {
+    private readonly config: GameConfig;
+    private readonly cardMap = new Map<string, CardDef>();
+    private readonly enemyMap = new Map<string, EnemyDef>();
+    private state: BattleState;
+
+    constructor(config: GameConfig, task: TaskDef) {
+        this.config = config;
+        for (const c of config.cards) {
+            this.cardMap.set(c.id, c);
+        }
+        for (const e of config.enemies) {
+            this.enemyMap.set(e.id, e);
+        }
+
+        const heroMaxHp = Math.max(1, config.hero.maxHp + task.modifiers.heroMaxHpDelta);
+        const maxEnergy = Math.max(1, config.rules.maxEnergyPerTurn + task.modifiers.energyPerTurnDelta);
+        const drawPile = this.buildStartingDeck();
+        const wave = this.createWaveState(task, 0);
+
+        this.state = {
+            task,
+            turn: 1,
+            heroHp: heroMaxHp,
+            heroMaxHp,
+            heroShield: 0,
+            energy: maxEnergy,
+            maxEnergy,
+            nextAttackMultiplier: 1,
+            totalDamageDealt: 0,
+            totalDamageBlocked: 0,
+            hand: [],
+            drawPile,
+            discardPile: [],
+            wave,
+            status: 'PLAYER_TURN'
+        };
+
+        this.drawCards(config.rules.handSize);
+    }
+
+    public getState(): BattleState {
+        return this.state;
+    }
+
+    public getAllWaveEnemyNames(): string[] {
+        return this.state.task.waves.map((w) => this.resolveEnemyDef(w.enemyId).name);
+    }
+
+    private resolveEnemyDef(enemyId: string): EnemyDef {
+        return this.enemyMap.get(enemyId) ?? this.config.enemies[0];
+    }
+
+    private buildStartingDeck(): CardInstance[] {
+        const instances: CardInstance[] = [];
+        for (const cardId of this.config.hero.startingDeck) {
+            const def = this.cardMap.get(cardId);
+            if (def) {
+                instances.push({ uid: nextCardUid(def.id), def });
+            }
+        }
+        if (instances.length === 0) {
+            for (const def of this.config.cards) {
+                instances.push({ uid: nextCardUid(def.id), def });
+            }
+        }
+        return shuffleArray(instances);
+    }
+
+    private createWaveState(task: TaskDef, waveIndex: number): ActiveWaveState {
+        const waveConfig: LevelWave = task.waves[waveIndex] ?? task.waves[0];
+        const enemyDef = this.resolveEnemyDef(waveConfig.enemyId);
+        const enemyMaxHp = Math.max(1, Math.round(enemyDef.maxHp * waveConfig.hpMultiplier));
+        const intentIndex = 0;
+        const currentIntent = this.buildScaledIntent(enemyDef, intentIndex, waveConfig);
+
+        return {
+            waveIndex,
+            totalWaves: task.waves.length,
+            waveConfig,
+            enemyDef,
+            enemyHp: enemyMaxHp,
+            enemyMaxHp,
+            enemyShield: 0,
+            intentIndex,
+            currentIntent
+        };
+    }
+
+    private buildScaledIntent(enemyDef: EnemyDef, index: number, wave: LevelWave): EnemyIntent {
+        const raw = enemyDef.intentLoop[index % enemyDef.intentLoop.length];
+        const scaledValue =
+            raw.type === 'ATTACK' || raw.type === 'HEAVY_ATTACK'
+                ? Math.max(0, raw.value + wave.damageBonus)
+                : raw.value;
+        return {
+            ...raw,
+            value: scaledValue
+        };
+    }
+
+    private drawCards(count: number): CardInstance[] {
+        const drawn: CardInstance[] = [];
+        const cap = this.config.rules.maxHandSize;
+
+        for (let i = 0; i < count; i++) {
+            if (this.state.hand.length >= cap) {
+                break;
+            }
+            if (this.state.drawPile.length === 0) {
+                if (this.state.discardPile.length === 0) {
+                    break;
+                }
+                this.state.drawPile = shuffleArray(this.state.discardPile);
+                this.state.discardPile = [];
+            }
+            const next = this.state.drawPile.pop();
+            if (next) {
+                this.state.hand.push(next);
+                drawn.push(next);
+            }
+        }
+
+        return drawn;
+    }
+
+    public canPlayCard(handIndex: number): boolean {
+        if (this.state.status !== 'PLAYER_TURN') return false;
+        const card = this.state.hand[handIndex];
+        if (!card) return false;
+        return this.state.energy >= card.def.cost;
+    }
+
+    public getCardPreviewLabel(card: CardDef): string {
+        if (this.state.nextAttackMultiplier <= 1) {
+            return card.shortLabel;
+        }
+        const dmgEffect = card.effects.find((eff) => eff.type === 'DAMAGE');
+        if (!dmgEffect) {
+            return card.shortLabel;
+        }
+        const boosted = dmgEffect.value * this.state.nextAttackMultiplier;
+        return `${dmgEffect.value > 0 ? boosted : dmgEffect.value} DMG!`;
+    }
+
+    public playCard(handIndex: number): CardPlayOutcome | null {
+        if (!this.canPlayCard(handIndex)) {
+            return null;
+        }
+
+        const [card] = this.state.hand.splice(handIndex, 1);
+        this.state.energy -= card.def.cost;
+        this.state.discardPile.push(card);
+
+        let damageDealt = 0;
+        let wasCrit = false;
+        let blockedByEnemyShield = 0;
+        let shieldGained = 0;
+        let healedAmount = 0;
+        let multiplierApplied: number | null = null;
+        const drawnCards: CardInstance[] = [];
+
+        for (const effect of card.def.effects) {
+            switch (effect.type) {
+                case 'DAMAGE': {
+                    const mult = this.state.nextAttackMultiplier;
+                    if (mult > 1) {
+                        wasCrit = true;
+                    }
+                    const totalDmg = Math.max(0, effect.value * mult);
+                    this.state.nextAttackMultiplier = 1;
+
+                    const absorbed = Math.min(this.state.wave.enemyShield, totalDmg);
+                    this.state.wave.enemyShield -= absorbed;
+                    const hpLoss = totalDmg - absorbed;
+                    this.state.wave.enemyHp = Math.max(0, this.state.wave.enemyHp - hpLoss);
+
+                    damageDealt += totalDmg;
+                    blockedByEnemyShield += absorbed;
+                    this.state.totalDamageDealt += totalDmg;
+                    break;
+                }
+                case 'BLOCK': {
+                    const gain = Math.max(0, effect.value);
+                    this.state.heroShield += gain;
+                    shieldGained += gain;
+                    break;
+                }
+                case 'HEAL': {
+                    const prevHp = this.state.heroHp;
+                    this.state.heroHp = Math.min(this.state.heroMaxHp, prevHp + Math.max(0, effect.value));
+                    healedAmount += this.state.heroHp - prevHp;
+                    break;
+                }
+                case 'BUFF_NEXT_ATTACK_MULTIPLIER': {
+                    const multVal = Math.max(1, effect.value);
+                    this.state.nextAttackMultiplier = multVal;
+                    multiplierApplied = multVal;
+                    break;
+                }
+                case 'DRAW': {
+                    const drawn = this.drawCards(Math.max(0, effect.value));
+                    drawnCards.push(...drawn);
+                    break;
+                }
+            }
+        }
+
+        let waveCleared = false;
+        let victory = false;
+
+        if (this.state.wave.enemyHp <= 0) {
+            const hasMoreWaves = this.state.wave.waveIndex + 1 < this.state.wave.totalWaves;
+            if (hasMoreWaves) {
+                waveCleared = true;
+                this.state.status = 'WAVE_TRANSITION';
+            } else {
+                victory = true;
+                this.state.status = 'VICTORY';
+            }
+        }
+
+        return {
+            card,
+            damageDealt,
+            wasCrit,
+            blockedByEnemyShield,
+            shieldGained,
+            healedAmount,
+            multiplierApplied,
+            drawnCards,
+            waveCleared,
+            victory
+        };
+    }
+
+    public advanceToNextWave(): number {
+        const nextIndex = this.state.wave.waveIndex + 1;
+        const nextWave = this.createWaveState(this.state.task, nextIndex);
+        this.state.wave = nextWave;
+
+        let healedBetweenWaves = 0;
+        if (nextWave.waveConfig.healHeroPercent > 0) {
+            const prevHp = this.state.heroHp;
+            const healAmount = Math.round((this.state.heroMaxHp * nextWave.waveConfig.healHeroPercent) / 100);
+            this.state.heroHp = Math.min(this.state.heroMaxHp, prevHp + healAmount);
+            healedBetweenWaves = this.state.heroHp - prevHp;
+        }
+
+        if (this.config.rules.discardRemainingHandOnEndTurn) {
+            while (this.state.hand.length > 0) {
+                const discarded = this.state.hand.pop();
+                if (discarded) this.state.discardPile.push(discarded);
+            }
+        }
+
+        if (this.config.rules.resetBlockEachTurn) {
+            this.state.heroShield = 0;
+        }
+
+        this.state.turn += 1;
+        this.state.energy = this.state.maxEnergy;
+        this.drawCards(this.config.rules.handSize);
+        this.state.status = 'PLAYER_TURN';
+
+        return healedBetweenWaves;
+    }
+
+    public beginEnemyTurn(): void {
+        if (this.state.status !== 'PLAYER_TURN') return;
+        this.state.status = 'ENEMY_TURN';
+
+        if (this.config.rules.discardRemainingHandOnEndTurn) {
+            while (this.state.hand.length > 0) {
+                const discarded = this.state.hand.pop();
+                if (discarded) this.state.discardPile.push(discarded);
+            }
+        }
+    }
+
+    public resolveEnemyTurn(): EnemyTurnOutcome {
+        const intent = this.state.wave.currentIntent;
+
+        if (intent.type === 'BLOCK') {
+            this.state.wave.enemyShield += intent.value;
+            return {
+                intent,
+                enemyShieldGained: intent.value,
+                rawAttackDamage: 0,
+                blockedByHeroShield: 0,
+                hpDamageTaken: 0,
+                defeat: false
+            };
+        }
+
+        const rawDmg = intent.value;
+        const blocked = Math.min(this.state.heroShield, rawDmg);
+        this.state.heroShield -= blocked;
+        this.state.totalDamageBlocked += blocked;
+        const hpLoss = rawDmg - blocked;
+        this.state.heroHp = Math.max(0, this.state.heroHp - hpLoss);
+
+        const defeat = this.state.heroHp <= 0;
+        if (defeat) {
+            this.state.status = 'DEFEAT';
+        }
+
+        return {
+            intent,
+            enemyShieldGained: 0,
+            rawAttackDamage: rawDmg,
+            blockedByHeroShield: blocked,
+            hpDamageTaken: hpLoss,
+            defeat
+        };
+    }
+
+    public startNextPlayerTurn(): void {
+        if (this.state.status === 'VICTORY' || this.state.status === 'DEFEAT') {
+            return;
+        }
+
+        this.state.turn += 1;
+
+        const enemyDef = this.state.wave.enemyDef;
+        const loopLen = enemyDef.intentLoop.length;
+        const nextIntentIdx =
+            enemyDef.intentPattern === 'RANDOM' && loopLen > 1
+                ? Math.floor(Math.random() * loopLen)
+                : (this.state.wave.intentIndex + 1) % loopLen;
+
+        this.state.wave.intentIndex = nextIntentIdx;
+        this.state.wave.currentIntent = this.buildScaledIntent(
+            enemyDef,
+            nextIntentIdx,
+            this.state.wave.waveConfig
+        );
+
+        if (this.config.rules.resetBlockEachTurn) {
+            this.state.heroShield = 0;
+        }
+        if (this.config.rules.resetEnemyBlockEachTurn) {
+            this.state.wave.enemyShield = 0;
+        }
+
+        this.state.energy = this.state.maxEnergy;
+        this.drawCards(this.config.rules.handSize);
+        this.state.status = 'PLAYER_TURN';
+    }
+
+    public buildShiftResult(completedTaskIds: string[]): ShiftCompletedPayload {
+        const victory = this.state.status === 'VICTORY';
+        const scoring = this.config.rules.scoring;
+        const base = scoring.useTaskRewardAsBase
+            ? this.state.task.rewardPoints
+            : scoring.fallbackBaseScore;
+
+        const score = victory
+            ? Math.max(
+                  scoring.minScore,
+                  base +
+                      this.state.heroHp * scoring.hpBonusPerPoint +
+                      this.state.totalDamageBlocked * scoring.blockBonusPerPoint -
+                      this.state.turn * scoring.turnPenaltyPerTurn
+              )
+            : 0;
+
+        const rank = victory
+            ? this.config.receiptRanks.find((r) => this.state.turn <= r.maxTurns) ??
+              this.config.receiptRanks[this.config.receiptRanks.length - 1]
+            : this.config.defeatRank;
+
+        const wavesCleared = victory
+            ? this.state.wave.totalWaves
+            : this.state.wave.waveIndex;
+
+        const allTasksCompleted = this.config.tasks.every((t) => completedTaskIds.includes(t.id));
+
+        return {
+            configId: this.config.meta.configId,
+            taskId: this.state.task.id,
+            menuName: this.state.task.menuName,
+            enemyNames: this.getAllWaveEnemyNames(),
+            victory,
+            wavesCleared,
+            totalWaves: this.state.wave.totalWaves,
+            turns: this.state.turn,
+            heroHpRemaining: this.state.heroHp,
+            heroMaxHp: this.state.heroMaxHp,
+            totalDamageBlocked: this.state.totalDamageBlocked,
+            score,
+            rankTitle: rank.title,
+            rankComment: rank.comment,
+            receiptNote: this.state.task.receiptNote,
+            completedTaskIds: [...completedTaskIds],
+            allTasksCompleted
+        };
+    }
+}

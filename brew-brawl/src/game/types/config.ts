@@ -1,0 +1,399 @@
+export type CardCategory = 'ATTACK' | 'DEFEND' | 'UTILITY';
+
+export type CardEffectType =
+    | 'DAMAGE'
+    | 'BLOCK'
+    | 'HEAL'
+    | 'BUFF_NEXT_ATTACK_MULTIPLIER'
+    | 'DRAW';
+
+export interface CardEffect {
+    type: CardEffectType;
+    value: number;
+}
+
+export interface CardDef {
+    id: string;
+    name: string;
+    category: CardCategory;
+    cost: number;
+    iconKey: string;
+    shortLabel: string;
+    description: string;
+    effects: CardEffect[];
+}
+
+export type EnemyIntentType = 'ATTACK' | 'HEAVY_ATTACK' | 'BLOCK';
+
+export type EnemyIntentPattern = 'SEQUENTIAL' | 'RANDOM';
+
+export interface EnemyIntent {
+    type: EnemyIntentType;
+    value: number;
+    iconKey: string;
+    label: string;
+}
+
+export interface EnemyDef {
+    id: string;
+    name: string;
+    title: string;
+    maxHp: number;
+    spriteKey: string;
+    dropItemId: string;
+    dropItemName: string;
+    intentPattern: EnemyIntentPattern;
+    intentLoop: EnemyIntent[];
+}
+
+export interface LevelWave {
+    enemyId: string;
+    hpMultiplier: number;
+    damageBonus: number;
+    healHeroPercent: number;
+}
+
+export type UnlockRuleType = 'NONE' | 'PREVIOUS_TASK' | 'TASKS_COMPLETED';
+
+export interface UnlockRule {
+    type: UnlockRuleType;
+    requiredTaskIds?: string[];
+    minCompletedCount?: number;
+}
+
+export interface StageOverride {
+    bgKey?: string;
+    bgmKey?: string;
+    bgStageTop?: string;
+    bgStageBottom?: string;
+    bgFloor?: string;
+}
+
+export interface LevelModifiers {
+    energyPerTurnDelta: number;
+    heroMaxHpDelta: number;
+}
+
+export interface TaskDef {
+    id: string;
+    levelNumber: number;
+    menuName: string;
+    menuIconKey: string;
+    enemyId: string;
+    waves: LevelWave[];
+    difficulty: number;
+    flavorText: string;
+    rewardPoints: number;
+    receiptNote: string;
+    unlockRule: UnlockRule;
+    stageOverride?: StageOverride;
+    modifiers: LevelModifiers;
+}
+
+export interface HeroDef {
+    id: string;
+    name: string;
+    role: string;
+    maxHp: number;
+    spriteKey: string;
+    weaponName: string;
+    startingDeck: string[];
+}
+
+export interface ReceiptRankDef {
+    maxTurns: number;
+    title: string;
+    comment: string;
+}
+
+export interface DefeatRankDef {
+    title: string;
+    comment: string;
+}
+
+export interface NineSliceMargins {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+}
+
+export interface UiComponentStates {
+    idleTint: string;
+    hoverTint: string;
+    pressedTint: string;
+    pressedScale: number;
+    idleScale: number;
+    hoverScale: number;
+    disabledAlpha: number;
+}
+
+export interface UiComponentConfig {
+    textureKey: string;
+    nineSlice: NineSliceMargins;
+    textColor: string;
+    readyBgTint?: string;
+    fontSize: number;
+    states: UiComponentStates;
+}
+
+export interface UiComponentsMap {
+    primaryButton: UiComponentConfig;
+    secondaryButton: UiComponentConfig;
+    endTurnButton: UiComponentConfig;
+    hudButton: UiComponentConfig;
+    panel: UiComponentConfig;
+    cardFrame: UiComponentConfig;
+    receiptPaper: UiComponentConfig;
+}
+
+export interface MicroGuideStep {
+    step: string;
+    label: string;
+}
+
+export interface ReceiptLabels {
+    menu: string;
+    monster: string;
+    waves: string;
+    turns: string;
+    turnUnit: string;
+    hpLeft: string;
+    score: string;
+    scoreUnit: string;
+    note: string;
+}
+
+export interface UiCopy {
+    tagline: string;
+    startButton: string;
+    microGuide: MicroGuideStep[];
+    taskBoardTitle: string;
+    taskBoardHint: string;
+    taskProgressFormat: string;
+    taskEnemyFormat: string;
+    taskHpFormat: string;
+    taskWaveFormat: string;
+    taskCtaPlay: string;
+    taskCtaDone: string;
+    taskCtaLocked: string;
+    backToTitleButton: string;
+    soundOnLabel: string;
+    soundOffLabel: string;
+    battleTargetFormat: string;
+    turnFormat: string;
+    waveFormat: string;
+    energyLabel: string;
+    energyValueFormat: string;
+    buffActiveBadge: string;
+    endTurnButton: string;
+    turnBannerPlayer: string;
+    turnBannerEnemy: string;
+    waveClearBanner: string;
+    helperDefault: string;
+    helperNoEnergy: string;
+    helperEnemyAttack: string;
+    helperEnemyDefend: string;
+    helperEnemyAct: string;
+    floatCritFormat: string;
+    floatDamageFormat: string;
+    floatBlockFormat: string;
+    floatHealFormat: string;
+    floatBlockedText: string;
+    payoffDropFormat: string;
+    victoryTitle: string;
+    defeatTitle: string;
+    receiptHeader: string;
+    receiptFooter: string;
+    receiptLabels: ReceiptLabels;
+    nextTaskButton: string;
+    retryButton: string;
+    backToBoardButton: string;
+    intentTooltips: Record<EnemyIntentType, string>;
+}
+
+export interface UiLayoutConfig {
+    title: {
+        showPortalRing: boolean;
+        showMicroGuide: boolean;
+        sparkleCount: number;
+    };
+    orderBoard: {
+        enableOrderBoard: boolean;
+        showDifficultyStars: boolean;
+        showEnemyPreview: boolean;
+        showRewardPoints: boolean;
+    };
+    battle: {
+        hudHeightRatio: number;
+        stageHeightRatio: number;
+        stripHeightRatio: number;
+        handHeightRatio: number;
+        handColumns: number;
+        showHelperStrip: boolean;
+        heroScale: number;
+        enemyScale: number;
+    };
+}
+
+export interface ThemePalette {
+    primary: string;
+    primaryDark: string;
+    secondary: string;
+    accent: string;
+    bgDark: string;
+    bgStage: string;
+    bgStageTop: string;
+    bgStageBottom: string;
+    bgFloor: string;
+    panelBg: string;
+    panelBorder: string;
+    ink: string;
+    textPrimary: string;
+    textMuted: string;
+    textLight: string;
+    cardAttack: string;
+    cardDefend: string;
+    cardUtility: string;
+    cardBuff: string;
+    hpBar: string;
+    hpBarHero: string;
+    hpBarEnemy: string;
+    shieldBar: string;
+    energyOrb: string;
+    success: string;
+    danger: string;
+    receiptBg: string;
+}
+
+export interface ThemeTypography {
+    fontFamily: string;
+    fontUrl: string;
+    bodyFontFamily: string;
+    bodyFontUrl: string;
+    fallbackFont: string;
+}
+
+export interface SpritesheetAnimConfig {
+    start: number;
+    end: number;
+    frameRate: number;
+    repeat: number;
+}
+
+export interface SpritesheetAssetConfig {
+    url: string;
+    frameWidth: number;
+    frameHeight: number;
+    animations?: Record<string, SpritesheetAnimConfig>;
+}
+
+export interface PixelFallbacksConfig {
+    customPalette?: Record<string, string>;
+    sprites?: Record<string, string[]>;
+}
+
+export interface AssetsConfig {
+    images: Record<string, string>;
+    spritesheets: Record<string, SpritesheetAssetConfig>;
+    audio: Record<string, string>;
+    pixelFallbacks?: PixelFallbacksConfig;
+}
+
+export interface AudioSettingsConfig {
+    enabledByDefault: boolean;
+    bgmEnabled: boolean;
+    bgmVolume: number;
+    sfxVolume: number;
+    synthFallbackPreset: string;
+}
+
+export interface ScoringRules {
+    useTaskRewardAsBase: boolean;
+    fallbackBaseScore: number;
+    hpBonusPerPoint: number;
+    turnPenaltyPerTurn: number;
+    blockBonusPerPoint: number;
+    minScore: number;
+}
+
+export interface JuiceRules {
+    hitStopMs: number;
+    cameraShakeIntensity: number;
+    cameraShakeDurationMs: number;
+    knockbackPx: number;
+    cardPlayAnimMs: number;
+    enemyTurnDelayMs: number;
+}
+
+export interface RulesConfig {
+    maxEnergyPerTurn: number;
+    handSize: number;
+    maxHandSize: number;
+    resetBlockEachTurn: boolean;
+    resetEnemyBlockEachTurn: boolean;
+    discardRemainingHandOnEndTurn: boolean;
+    scoring: ScoringRules;
+    juice: JuiceRules;
+}
+
+export interface MetaConfig {
+    configId: string;
+    version: string;
+    locale: string;
+    brandName: string;
+    brandTag: string;
+    gameTitle: string;
+    subtitle: string;
+    showDemoBar: boolean;
+}
+
+export interface RenderConfig {
+    style: string;
+    pixelArt: boolean;
+    smoothPixelArt: boolean;
+    roundPixels: boolean;
+    logicalWidth: number;
+    logicalHeight: number;
+    backgroundColor: string;
+}
+
+export interface GameConfig {
+    schemaVersion: string;
+    meta: MetaConfig;
+    render: RenderConfig;
+    theme: {
+        palette: ThemePalette;
+        typography: ThemeTypography;
+    };
+    assets: AssetsConfig;
+    audioSettings: AudioSettingsConfig;
+    ui: {
+        components: UiComponentsMap;
+        layout: UiLayoutConfig;
+        copy: UiCopy;
+    };
+    rules: RulesConfig;
+    hero: HeroDef;
+    cards: CardDef[];
+    enemies: EnemyDef[];
+    tasks: TaskDef[];
+    receiptRanks: ReceiptRankDef[];
+    defeatRank: DefeatRankDef;
+}
+
+/** Loose raw JSON input before normalization (supports single config or masterconfig presets). */
+export type RawGameConfig = Record<string, unknown>;
+
+export interface PresetDescriptor {
+    key: string;
+    label: string;
+}
+
+export interface ResolvedConfigBundle {
+    isMaster: boolean;
+    activePresetKey: string;
+    presets: PresetDescriptor[];
+    activeConfig: GameConfig;
+    rawSource: unknown;
+}

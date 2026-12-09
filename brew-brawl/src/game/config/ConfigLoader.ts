@@ -1,0 +1,758 @@
+import type {
+    AssetsConfig,
+    AudioSettingsConfig,
+    CardDef,
+    CardEffect,
+    CardEffectType,
+    DefeatRankDef,
+    EnemyDef,
+    EnemyIntent,
+    EnemyIntentType,
+    GameConfig,
+    HeroDef,
+    LevelWave,
+    MetaConfig,
+    PresetDescriptor,
+    ReceiptRankDef,
+    RenderConfig,
+    ResolvedConfigBundle,
+    RulesConfig,
+    TaskDef,
+    ThemePalette,
+    ThemeTypography,
+    UiComponentConfig,
+    UiComponentsMap,
+    UiCopy,
+    UiLayoutConfig,
+    UnlockRule
+} from '../types/config';
+
+export const MASTER_CONFIG_URL = './gameconfig/masterconfig.json';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function deepMergeObjects(base: Record<string, unknown>, override: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = { ...base };
+    for (const [key, val] of Object.entries(override)) {
+        const prev = out[key];
+        if (isRecord(prev) && isRecord(val)) {
+            out[key] = deepMergeObjects(prev, val);
+        } else {
+            out[key] = val;
+        }
+    }
+    return out;
+}
+
+export function isMasterConfig(raw: unknown): raw is Record<string, unknown> {
+    return isRecord(raw) && isRecord(raw.presets) && Object.keys(raw.presets).length > 0;
+}
+
+function asString(value: unknown, fallback: string): string {
+    return typeof value === 'string' && value.length > 0 ? value : fallback;
+}
+
+function asNumber(value: unknown, fallback: number): number {
+    return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function asBoolean(value: unknown, fallback: boolean): boolean {
+    return typeof value === 'boolean' ? value : fallback;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+    return isRecord(value) ? value : {};
+}
+
+export function hexToNumber(hex: string, fallback = 0xffffff): number {
+    if (!hex) return fallback;
+    const cleaned = hex.trim().replace(/^#/, '');
+    if (!/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+        return fallback;
+    }
+    return parseInt(cleaned, 16);
+}
+
+export function formatCopy(template: string, vars: Record<string, string | number>): string {
+    let result = template;
+    for (const [key, val] of Object.entries(vars)) {
+        result = result.split(`{${key}}`).join(String(val));
+    }
+    return result;
+}
+
+function normalizePalette(rawPalette: Record<string, unknown>): ThemePalette {
+    const primary = asString(rawPalette.primary, '#D97736');
+    const secondary = asString(rawPalette.secondary, '#F4E4C8');
+    const accent = asString(rawPalette.accent, '#F2B705');
+    const bgDark = asString(rawPalette.bgDark, '#231917');
+    const bgStage = asString(rawPalette.bgStage, '#3B2823');
+    const panelBg = asString(rawPalette.panelBg, '#FFF8EC');
+    const panelBorder = asString(rawPalette.panelBorder, '#3E2723');
+    const textPrimary = asString(rawPalette.textPrimary, '#2B1B17');
+    const textLight = asString(rawPalette.textLight, '#FFF8EC');
+    const hpBar = asString(rawPalette.hpBar, '#E05246');
+    const cardUtility = asString(rawPalette.cardUtility, '#49A078');
+    const shieldBar = asString(rawPalette.shieldBar, '#3B82C4');
+
+    return {
+        primary,
+        primaryDark: asString(rawPalette.primaryDark, panelBorder),
+        secondary,
+        accent,
+        bgDark,
+        bgStage,
+        bgStageTop: asString(rawPalette.bgStageTop, bgStage),
+        bgStageBottom: asString(rawPalette.bgStageBottom, primary),
+        bgFloor: asString(rawPalette.bgFloor, bgDark),
+        panelBg,
+        panelBorder,
+        ink: asString(rawPalette.ink, bgDark),
+        textPrimary,
+        textMuted: asString(rawPalette.textMuted, panelBorder),
+        textLight,
+        cardAttack: asString(rawPalette.cardAttack, hpBar),
+        cardDefend: asString(rawPalette.cardDefend, shieldBar),
+        cardUtility,
+        cardBuff: asString(rawPalette.cardBuff, accent),
+        hpBar,
+        hpBarHero: asString(rawPalette.hpBarHero, cardUtility),
+        hpBarEnemy: asString(rawPalette.hpBarEnemy, hpBar),
+        shieldBar,
+        energyOrb: asString(rawPalette.energyOrb, accent),
+        success: asString(rawPalette.success, cardUtility),
+        danger: asString(rawPalette.danger, hpBar),
+        receiptBg: asString(rawPalette.receiptBg, panelBg)
+    };
+}
+
+function normalizeUiComponent(
+    rawComp: unknown,
+    defaultTextureKey: string,
+    defaultSlice: number,
+    defaultTextColor: string,
+    defaultFontSize: number
+): UiComponentConfig {
+    const rec = asRecord(rawComp);
+    const ns = asRecord(rec.nineSlice);
+    const st = asRecord(rec.states);
+    return {
+        textureKey: asString(rec.textureKey, defaultTextureKey),
+        nineSlice: {
+            left: asNumber(ns.left, defaultSlice),
+            right: asNumber(ns.right, defaultSlice),
+            top: asNumber(ns.top, defaultSlice),
+            bottom: asNumber(ns.bottom, defaultSlice)
+        },
+        textColor: asString(rec.textColor, defaultTextColor),
+        readyBgTint: typeof rec.readyBgTint === 'string' ? rec.readyBgTint : undefined,
+        fontSize: asNumber(rec.fontSize, defaultFontSize),
+        states: {
+            idleTint: asString(st.idleTint, '#FFFFFF'),
+            hoverTint: asString(st.hoverTint, '#FFFFFF'),
+            pressedTint: asString(st.pressedTint, '#D9D9D9'),
+            pressedScale: asNumber(st.pressedScale, 0.94),
+            idleScale: asNumber(st.idleScale, 1.0),
+            hoverScale: asNumber(st.hoverScale, 1.04),
+            disabledAlpha: asNumber(st.disabledAlpha, 0.45)
+        }
+    };
+}
+
+function normalizeUiComponents(rawComps: Record<string, unknown>, palette: ThemePalette): UiComponentsMap {
+    return {
+        primaryButton: normalizeUiComponent(rawComps.primaryButton, 'ui_btn_primary', 16, palette.textLight, 22),
+        secondaryButton: normalizeUiComponent(rawComps.secondaryButton, 'ui_btn_secondary', 16, palette.textPrimary, 18),
+        endTurnButton: normalizeUiComponent(rawComps.endTurnButton, 'ui_btn_endturn', 14, palette.textLight, 16),
+        hudButton: normalizeUiComponent(rawComps.hudButton, 'ui_btn_hud', 10, palette.textPrimary, 18),
+        panel: normalizeUiComponent(rawComps.panel, 'ui_panel', 20, palette.textPrimary, 16),
+        cardFrame: normalizeUiComponent(rawComps.cardFrame, 'ui_card_frame', 12, palette.textPrimary, 14),
+        receiptPaper: normalizeUiComponent(rawComps.receiptPaper, 'ui_receipt_paper', 18, palette.textPrimary, 15)
+    };
+}
+
+function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
+    const rawMicro = Array.isArray(rawCopy.microGuide) ? rawCopy.microGuide : [];
+    const microGuide =
+        rawMicro.length > 0
+            ? rawMicro.map((item, idx) => {
+                  const rec = asRecord(item);
+                  return {
+                      step: asString(rec.step, String(idx + 1)),
+                      label: asString(rec.label, '')
+                  };
+              })
+            : [
+                  { step: '1', label: 'Order' },
+                  { step: '2', label: 'Card' },
+                  { step: '3', label: 'Serve!' }
+              ];
+
+    const rawLabels = asRecord(rawCopy.receiptLabels);
+    const rawTooltips = asRecord(rawCopy.intentTooltips);
+
+    return {
+        tagline: asString(rawCopy.tagline, ''),
+        startButton: asString(rawCopy.startButton, 'START'),
+        microGuide,
+        taskBoardTitle: asString(rawCopy.taskBoardTitle, 'ORDERS'),
+        taskBoardHint: asString(rawCopy.taskBoardHint, ''),
+        taskProgressFormat: asString(rawCopy.taskProgressFormat, '{done}/{total}'),
+        taskEnemyFormat: asString(rawCopy.taskEnemyFormat, 'vs {enemyName}'),
+        taskHpFormat: asString(rawCopy.taskHpFormat, 'HP {maxHp}'),
+        taskWaveFormat: asString(rawCopy.taskWaveFormat, '{waves} Wave'),
+        taskCtaPlay: asString(rawCopy.taskCtaPlay, 'PLAY'),
+        taskCtaDone: asString(rawCopy.taskCtaDone, 'DONE'),
+        taskCtaLocked: asString(rawCopy.taskCtaLocked, 'LOCKED'),
+        backToTitleButton: asString(rawCopy.backToTitleButton, '< BACK'),
+        soundOnLabel: asString(rawCopy.soundOnLabel, 'SFX ON'),
+        soundOffLabel: asString(rawCopy.soundOffLabel, 'SFX OFF'),
+        battleTargetFormat: asString(rawCopy.battleTargetFormat, '{menuName}'),
+        turnFormat: asString(rawCopy.turnFormat, 'TURN {turn}'),
+        waveFormat: asString(rawCopy.waveFormat, 'WAVE {wave}/{totalWaves}'),
+        energyLabel: asString(rawCopy.energyLabel, 'ENERGY'),
+        energyValueFormat: asString(rawCopy.energyValueFormat, '{energy}/{maxEnergy}'),
+        buffActiveBadge: asString(rawCopy.buffActiveBadge, '{multiplier}x ATK'),
+        endTurnButton: asString(rawCopy.endTurnButton, 'END TURN'),
+        turnBannerPlayer: asString(rawCopy.turnBannerPlayer, 'YOUR TURN'),
+        turnBannerEnemy: asString(rawCopy.turnBannerEnemy, 'ENEMY TURN'),
+        waveClearBanner: asString(rawCopy.waveClearBanner, 'WAVE CLEAR!'),
+        helperDefault: asString(rawCopy.helperDefault, ''),
+        helperNoEnergy: asString(rawCopy.helperNoEnergy, ''),
+        helperEnemyAttack: asString(rawCopy.helperEnemyAttack, ''),
+        helperEnemyDefend: asString(rawCopy.helperEnemyDefend, ''),
+        helperEnemyAct: asString(rawCopy.helperEnemyAct, '{enemyName}: {intentLabel}'),
+        floatCritFormat: asString(rawCopy.floatCritFormat, 'CRIT -{value}!'),
+        floatDamageFormat: asString(rawCopy.floatDamageFormat, '-{value}'),
+        floatBlockFormat: asString(rawCopy.floatBlockFormat, '+{value} BLK'),
+        floatHealFormat: asString(rawCopy.floatHealFormat, '+{value} HP'),
+        floatBlockedText: asString(rawCopy.floatBlockedText, 'BLOCKED!'),
+        payoffDropFormat: asString(rawCopy.payoffDropFormat, '{dropItemName} -> {menuName}!'),
+        victoryTitle: asString(rawCopy.victoryTitle, 'ORDER COMPLETE!'),
+        defeatTitle: asString(rawCopy.defeatTitle, 'SHIFT FAILED!'),
+        receiptHeader: asString(rawCopy.receiptHeader, 'SHIFT RECEIPT'),
+        receiptFooter: asString(rawCopy.receiptFooter, ''),
+        receiptLabels: {
+            menu: asString(rawLabels.menu, 'Menu'),
+            monster: asString(rawLabels.monster, 'Monster'),
+            waves: asString(rawLabels.waves, 'Waves'),
+            turns: asString(rawLabels.turns, 'Turns'),
+            turnUnit: asString(rawLabels.turnUnit, 'Turn'),
+            hpLeft: asString(rawLabels.hpLeft, 'HP'),
+            score: asString(rawLabels.score, 'Score'),
+            scoreUnit: asString(rawLabels.scoreUnit, 'PTS'),
+            note: asString(rawLabels.note, 'Note')
+        },
+        nextTaskButton: asString(rawCopy.nextTaskButton, 'NEXT'),
+        retryButton: asString(rawCopy.retryButton, 'RETRY'),
+        backToBoardButton: asString(rawCopy.backToBoardButton, asString(rawCopy.nextTaskButton, 'BOARD')),
+        intentTooltips: {
+            ATTACK: asString(rawTooltips.ATTACK, '{value} DMG'),
+            HEAVY_ATTACK: asString(rawTooltips.HEAVY_ATTACK, '{value} DMG'),
+            BLOCK: asString(rawTooltips.BLOCK, '+{value} BLK')
+        }
+    };
+}
+
+function normalizeUiLayout(rawLayout: Record<string, unknown>): UiLayoutConfig {
+    const title = asRecord(rawLayout.title);
+    const board = asRecord(rawLayout.orderBoard);
+    const battle = asRecord(rawLayout.battle);
+
+    return {
+        title: {
+            showPortalRing: asBoolean(title.showPortalRing, true),
+            showMicroGuide: asBoolean(title.showMicroGuide, true),
+            sparkleCount: asNumber(title.sparkleCount, 8)
+        },
+        orderBoard: {
+            enableOrderBoard: asBoolean(board.enableOrderBoard, true),
+            showDifficultyStars: asBoolean(board.showDifficultyStars, true),
+            showEnemyPreview: asBoolean(board.showEnemyPreview, true),
+            showRewardPoints: asBoolean(board.showRewardPoints, true)
+        },
+        battle: {
+            hudHeightRatio: asNumber(battle.hudHeightRatio, 0.11),
+            stageHeightRatio: asNumber(battle.stageHeightRatio, 0.43),
+            stripHeightRatio: asNumber(battle.stripHeightRatio, 0.1),
+            handHeightRatio: asNumber(battle.handHeightRatio, 0.36),
+            handColumns: Math.max(1, Math.min(3, asNumber(battle.handColumns, 2))),
+            showHelperStrip: asBoolean(battle.showHelperStrip, true),
+            heroScale: asNumber(battle.heroScale, 1.0),
+            enemyScale: asNumber(battle.enemyScale, 1.0)
+        }
+    };
+}
+
+function normalizeCards(rawCards: unknown): CardDef[] {
+    if (!Array.isArray(rawCards) || rawCards.length === 0) {
+        throw new Error('Config invalid: "cards" must be a non-empty array.');
+    }
+
+    return rawCards.map((item, idx) => {
+        const rec = asRecord(item);
+        const categoryRaw = asString(rec.category, 'ATTACK').toUpperCase();
+        const category =
+            categoryRaw === 'DEFEND' || categoryRaw === 'UTILITY' ? categoryRaw : 'ATTACK';
+
+        const rawEffects = Array.isArray(rec.effects) ? rec.effects : [];
+        const effects: CardEffect[] = rawEffects.map((eff) => {
+            const eRec = asRecord(eff);
+            const effTypeRaw = asString(eRec.type, 'DAMAGE').toUpperCase();
+            let effType: CardEffectType = 'DAMAGE';
+            if (
+                effTypeRaw === 'DAMAGE' ||
+                effTypeRaw === 'BLOCK' ||
+                effTypeRaw === 'HEAL' ||
+                effTypeRaw === 'BUFF_NEXT_ATTACK_MULTIPLIER' ||
+                effTypeRaw === 'DRAW'
+            ) {
+                effType = effTypeRaw;
+            }
+            return {
+                type: effType,
+                value: asNumber(eRec.value, 0)
+            };
+        });
+
+        return {
+            id: asString(rec.id, `card_${idx}`),
+            name: asString(rec.name, `Card ${idx + 1}`),
+            category,
+            cost: Math.max(0, asNumber(rec.cost, 1)),
+            iconKey: asString(rec.iconKey, ''),
+            shortLabel: asString(rec.shortLabel, ''),
+            description: asString(rec.description, ''),
+            effects
+        };
+    });
+}
+
+function normalizeEnemies(rawEnemies: unknown): EnemyDef[] {
+    if (!Array.isArray(rawEnemies) || rawEnemies.length === 0) {
+        throw new Error('Config invalid: "enemies" must be a non-empty array.');
+    }
+
+    return rawEnemies.map((item, idx) => {
+        const rec = asRecord(item);
+        const rawIntents = Array.isArray(rec.intentLoop) ? rec.intentLoop : [];
+        const intentLoop: EnemyIntent[] =
+            rawIntents.length > 0
+                ? rawIntents.map((intent) => {
+                      const iRec = asRecord(intent);
+                      const typeRaw = asString(iRec.type, 'ATTACK').toUpperCase();
+                      let type: EnemyIntentType = 'ATTACK';
+                      if (typeRaw === 'HEAVY_ATTACK' || typeRaw === 'BLOCK') {
+                          type = typeRaw;
+                      }
+                      return {
+                          type,
+                          value: Math.max(0, asNumber(iRec.value, 5)),
+                          iconKey: asString(
+                              iRec.iconKey,
+                              type === 'BLOCK'
+                                  ? 'intent_block'
+                                  : type === 'HEAVY_ATTACK'
+                                    ? 'intent_heavy'
+                                    : 'intent_attack'
+                          ),
+                          label: asString(iRec.label, type)
+                      };
+                  })
+                : [{ type: 'ATTACK', value: 5, iconKey: 'intent_attack', label: 'ATTACK' }];
+
+        const patternRaw = asString(rec.intentPattern, 'SEQUENTIAL').toUpperCase();
+
+        return {
+            id: asString(rec.id, `enemy_${idx}`),
+            name: asString(rec.name, `Enemy ${idx + 1}`),
+            title: asString(rec.title, ''),
+            maxHp: Math.max(1, asNumber(rec.maxHp, 24)),
+            spriteKey: asString(rec.spriteKey, ''),
+            dropItemId: asString(rec.dropItemId, ''),
+            dropItemName: asString(rec.dropItemName, ''),
+            intentPattern: patternRaw === 'RANDOM' ? 'RANDOM' : 'SEQUENTIAL',
+            intentLoop
+        };
+    });
+}
+
+function normalizeTasks(rawTasks: unknown, enemies: EnemyDef[]): TaskDef[] {
+    if (!Array.isArray(rawTasks) || rawTasks.length === 0) {
+        throw new Error('Config invalid: "tasks" must be a non-empty array.');
+    }
+
+    const fallbackEnemyId = enemies[0].id;
+
+    return rawTasks.map((item, idx) => {
+        const rec = asRecord(item);
+        const rawWaves = Array.isArray(rec.waves) ? rec.waves : [];
+        const baseEnemyId = asString(rec.enemyId, '');
+
+        const waves: LevelWave[] =
+            rawWaves.length > 0
+                ? rawWaves.map((w) => {
+                      const wRec = asRecord(w);
+                      return {
+                          enemyId: asString(wRec.enemyId, baseEnemyId || fallbackEnemyId),
+                          hpMultiplier: Math.max(0.1, asNumber(wRec.hpMultiplier, 1)),
+                          damageBonus: asNumber(wRec.damageBonus, 0),
+                          healHeroPercent: Math.max(0, Math.min(100, asNumber(wRec.healHeroPercent, 0)))
+                      };
+                  })
+                : [
+                      {
+                          enemyId: baseEnemyId || fallbackEnemyId,
+                          hpMultiplier: 1,
+                          damageBonus: 0,
+                          healHeroPercent: 0
+                      }
+                  ];
+
+        const rawUnlock = asRecord(rec.unlockRule);
+        const unlockTypeRaw = asString(rawUnlock.type, 'NONE').toUpperCase();
+        const unlockRule: UnlockRule = {
+            type:
+                unlockTypeRaw === 'PREVIOUS_TASK' || unlockTypeRaw === 'TASKS_COMPLETED'
+                    ? unlockTypeRaw
+                    : 'NONE',
+            requiredTaskIds: Array.isArray(rawUnlock.requiredTaskIds)
+                ? rawUnlock.requiredTaskIds.filter((x): x is string => typeof x === 'string')
+                : undefined,
+            minCompletedCount:
+                typeof rawUnlock.minCompletedCount === 'number' ? rawUnlock.minCompletedCount : undefined
+        };
+
+        const rawStage = asRecord(rec.stageOverride);
+        const hasStageOverride = Object.keys(rawStage).length > 0;
+        const rawMods = asRecord(rec.modifiers);
+
+        return {
+            id: asString(rec.id, `task_${idx}`),
+            levelNumber: asNumber(rec.levelNumber, idx + 1),
+            menuName: asString(rec.menuName, `Order ${idx + 1}`),
+            menuIconKey: asString(rec.menuIconKey, ''),
+            enemyId: waves[0].enemyId,
+            waves,
+            difficulty: Math.max(1, asNumber(rec.difficulty, 1)),
+            flavorText: asString(rec.flavorText, ''),
+            rewardPoints: Math.max(0, asNumber(rec.rewardPoints, 150)),
+            receiptNote: asString(rec.receiptNote, ''),
+            unlockRule,
+            stageOverride: hasStageOverride
+                ? {
+                      bgKey: typeof rawStage.bgKey === 'string' ? rawStage.bgKey : undefined,
+                      bgmKey: typeof rawStage.bgmKey === 'string' ? rawStage.bgmKey : undefined,
+                      bgStageTop: typeof rawStage.bgStageTop === 'string' ? rawStage.bgStageTop : undefined,
+                      bgStageBottom:
+                          typeof rawStage.bgStageBottom === 'string' ? rawStage.bgStageBottom : undefined,
+                      bgFloor: typeof rawStage.bgFloor === 'string' ? rawStage.bgFloor : undefined
+                  }
+                : undefined,
+            modifiers: {
+                energyPerTurnDelta: asNumber(rawMods.energyPerTurnDelta, 0),
+                heroMaxHpDelta: asNumber(rawMods.heroMaxHpDelta, 0)
+            }
+        };
+    });
+}
+
+export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | null): GameConfig {
+    if (!isRecord(rawInput)) {
+        throw new Error('Config invalid: Root JSON must be an object.');
+    }
+
+    const rawMeta = asRecord(rawInput.meta);
+    const rawRender = asRecord(rawInput.render);
+    const rawTheme = asRecord(rawInput.theme);
+    const rawAssets = asRecord(rawInput.assets);
+    const rawAudioSettings = asRecord(rawInput.audioSettings);
+    const rawUi = asRecord(rawInput.ui);
+    const rawRules = asRecord(rawInput.rules);
+    const rawHero = asRecord(rawInput.hero);
+
+    const palette = normalizePalette(asRecord(rawTheme.palette));
+    const rawTypo = asRecord(rawTheme.typography);
+    const typography: ThemeTypography = {
+        fontFamily: asString(rawTypo.fontFamily, 'monospace'),
+        fontUrl: asString(rawTypo.fontUrl, ''),
+        bodyFontFamily: asString(rawTypo.bodyFontFamily, asString(rawTypo.fontFamily, 'monospace')),
+        bodyFontUrl: asString(rawTypo.bodyFontUrl, ''),
+        fallbackFont: asString(rawTypo.fallbackFont, 'monospace')
+    };
+
+    const meta: MetaConfig = {
+        configId: asString(rawMeta.configId, 'default-config'),
+        version: asString(rawMeta.version, '1.0.0'),
+        locale: asString(rawMeta.locale, 'id-ID'),
+        brandName: asString(rawMeta.brandName, 'Brand'),
+        brandTag: asString(rawMeta.brandTag, asString(rawMeta.brandName, 'MINIGAME')),
+        gameTitle: asString(rawMeta.gameTitle, 'GAME'),
+        subtitle: asString(rawMeta.subtitle, ''),
+        showDemoBar:
+            demoOverride !== null && demoOverride !== undefined
+                ? demoOverride
+                : asBoolean(rawMeta.showDemoBar, true)
+    };
+
+    const render: RenderConfig = {
+        style: asString(rawRender.style, 'pixel'),
+        pixelArt: asBoolean(rawRender.pixelArt, true),
+        smoothPixelArt: asBoolean(rawRender.smoothPixelArt, false),
+        roundPixels: asBoolean(rawRender.roundPixels, true),
+        logicalWidth: asNumber(rawRender.logicalWidth, 720),
+        logicalHeight: asNumber(rawRender.logicalHeight, 1280),
+        backgroundColor: asString(rawRender.backgroundColor, palette.bgDark)
+    };
+
+    const rawImages = asRecord(rawAssets.images);
+    const images: Record<string, string> = {};
+    for (const [k, v] of Object.entries(rawImages)) {
+        if (typeof v === 'string') images[k] = v;
+    }
+
+    const rawAudio = asRecord(rawAssets.audio);
+    const audio: Record<string, string> = {};
+    for (const [k, v] of Object.entries(rawAudio)) {
+        if (typeof v === 'string') audio[k] = v;
+    }
+
+    const rawSheets = asRecord(rawAssets.spritesheets);
+    const spritesheets: AssetsConfig['spritesheets'] = {};
+    for (const [k, v] of Object.entries(rawSheets)) {
+        if (isRecord(v) && typeof v.url === 'string') {
+            spritesheets[k] = {
+                url: v.url,
+                frameWidth: asNumber(v.frameWidth, 64),
+                frameHeight: asNumber(v.frameHeight, 64),
+                animations: isRecord(v.animations)
+                    ? (v.animations as AssetsConfig['spritesheets'][string]['animations'])
+                    : undefined
+            };
+        }
+    }
+
+    const rawPixelFallbacks = asRecord(rawAssets.pixelFallbacks);
+    const assets: AssetsConfig = {
+        images,
+        spritesheets,
+        audio,
+        pixelFallbacks:
+            Object.keys(rawPixelFallbacks).length > 0
+                ? {
+                      customPalette: isRecord(rawPixelFallbacks.customPalette)
+                          ? (rawPixelFallbacks.customPalette as Record<string, string>)
+                          : undefined,
+                      sprites: isRecord(rawPixelFallbacks.sprites)
+                          ? (rawPixelFallbacks.sprites as Record<string, string[]>)
+                          : undefined
+                  }
+                : undefined
+    };
+
+    const audioSettings: AudioSettingsConfig = {
+        enabledByDefault: asBoolean(rawAudioSettings.enabledByDefault, true),
+        bgmEnabled: asBoolean(rawAudioSettings.bgmEnabled, true),
+        bgmVolume: Math.max(0, Math.min(1, asNumber(rawAudioSettings.bgmVolume, 0.35))),
+        sfxVolume: Math.max(0, Math.min(1, asNumber(rawAudioSettings.sfxVolume, 0.75))),
+        synthFallbackPreset: asString(rawAudioSettings.synthFallbackPreset, 'lofi_cafe')
+    };
+
+    const rawScoring = asRecord(rawRules.scoring);
+    const rawJuice = asRecord(rawRules.juice);
+    const rules: RulesConfig = {
+        maxEnergyPerTurn: Math.max(1, asNumber(rawRules.maxEnergyPerTurn, 3)),
+        handSize: Math.max(1, asNumber(rawRules.handSize, 4)),
+        maxHandSize: Math.max(1, asNumber(rawRules.maxHandSize, asNumber(rawRules.handSize, 4))),
+        resetBlockEachTurn: asBoolean(rawRules.resetBlockEachTurn, true),
+        resetEnemyBlockEachTurn: asBoolean(rawRules.resetEnemyBlockEachTurn, false),
+        discardRemainingHandOnEndTurn: asBoolean(rawRules.discardRemainingHandOnEndTurn, true),
+        scoring: {
+            useTaskRewardAsBase: asBoolean(rawScoring.useTaskRewardAsBase, true),
+            fallbackBaseScore: asNumber(rawScoring.fallbackBaseScore, 200),
+            hpBonusPerPoint: asNumber(rawScoring.hpBonusPerPoint, 10),
+            turnPenaltyPerTurn: asNumber(rawScoring.turnPenaltyPerTurn, 25),
+            blockBonusPerPoint: asNumber(rawScoring.blockBonusPerPoint, 3),
+            minScore: asNumber(rawScoring.minScore, 100)
+        },
+        juice: {
+            hitStopMs: Math.max(0, asNumber(rawJuice.hitStopMs, 60)),
+            cameraShakeIntensity: Math.max(0, asNumber(rawJuice.cameraShakeIntensity, 0.008)),
+            cameraShakeDurationMs: Math.max(0, asNumber(rawJuice.cameraShakeDurationMs, 120)),
+            knockbackPx: Math.max(0, asNumber(rawJuice.knockbackPx, 18)),
+            cardPlayAnimMs: Math.max(40, asNumber(rawJuice.cardPlayAnimMs, 150)),
+            enemyTurnDelayMs: Math.max(60, asNumber(rawJuice.enemyTurnDelayMs, 360))
+        }
+    };
+
+    const cards = normalizeCards(rawInput.cards);
+    const enemies = normalizeEnemies(rawInput.enemies);
+    const tasks = normalizeTasks(rawInput.tasks, enemies);
+
+    const rawDeck = Array.isArray(rawHero.startingDeck)
+        ? rawHero.startingDeck.filter((id): id is string => typeof id === 'string')
+        : cards.map((c) => c.id);
+
+    const hero: HeroDef = {
+        id: asString(rawHero.id, 'hero_default'),
+        name: asString(rawHero.name, 'Hero'),
+        role: asString(rawHero.role, ''),
+        maxHp: Math.max(1, asNumber(rawHero.maxHp, 30)),
+        spriteKey: asString(rawHero.spriteKey, 'hero_default'),
+        weaponName: asString(rawHero.weaponName, ''),
+        startingDeck: rawDeck.length > 0 ? rawDeck : cards.map((c) => c.id)
+    };
+
+    const rawRanks = Array.isArray(rawInput.receiptRanks) ? rawInput.receiptRanks : [];
+    const receiptRanks: ReceiptRankDef[] = (
+        rawRanks.length > 0
+            ? rawRanks.map((r) => {
+                  const rec = asRecord(r);
+                  return {
+                      maxTurns: asNumber(rec.maxTurns, 99),
+                      title: asString(rec.title, 'RANK'),
+                      comment: asString(rec.comment, '')
+                  };
+              })
+            : [{ maxTurns: 99, title: 'SHIFT COMPLETE', comment: '' }]
+    ).sort((a, b) => a.maxTurns - b.maxTurns);
+
+    const rawDefeatRank = asRecord(rawInput.defeatRank);
+    const defeatRank: DefeatRankDef = {
+        title: asString(rawDefeatRank.title, 'TRY AGAIN'),
+        comment: asString(rawDefeatRank.comment, '')
+    };
+
+    return {
+        schemaVersion: asString(rawInput.schemaVersion, '1.0.0'),
+        meta,
+        render,
+        theme: {
+            palette,
+            typography
+        },
+        assets,
+        audioSettings,
+        ui: {
+            components: normalizeUiComponents(asRecord(rawUi.components), palette),
+            layout: normalizeUiLayout(asRecord(rawUi.layout)),
+            copy: normalizeUiCopy(asRecord(rawUi.copy))
+        },
+        rules,
+        hero,
+        cards,
+        enemies,
+        tasks,
+        receiptRanks,
+        defeatRank
+    };
+}
+
+export function resolveConfigBundle(
+    rawInput: unknown,
+    requestedPresetKey?: string,
+    demoOverride?: boolean | null
+): ResolvedConfigBundle {
+    if (!isRecord(rawInput)) {
+        throw new Error('Config invalid: Root JSON must be an object.');
+    }
+
+    if (isMasterConfig(rawInput)) {
+        const rawShared = asRecord(rawInput.shared);
+        const rawPresets = asRecord(rawInput.presets);
+        const presetKeys = Object.keys(rawPresets);
+        if (presetKeys.length === 0) {
+            throw new Error('Master config invalid: "presets" must contain at least one preset.');
+        }
+
+        const defaultKey = asString(rawInput.defaultPreset, presetKeys[0]);
+        const activePresetKey =
+            requestedPresetKey && rawPresets[requestedPresetKey]
+                ? requestedPresetKey
+                : rawPresets[defaultKey]
+                  ? defaultKey
+                  : presetKeys[0];
+
+        const presets: PresetDescriptor[] = presetKeys.map((key) => {
+            const pObj = asRecord(rawPresets[key]);
+            const pMeta = asRecord(pObj.meta);
+            return {
+                key,
+                label: asString(pObj.label, asString(pMeta.brandName, key))
+            };
+        });
+
+        const selectedRaw = asRecord(rawPresets[activePresetKey]);
+        const merged = deepMergeObjects(rawShared, selectedRaw);
+        if (!merged.schemaVersion && typeof rawInput.schemaVersion === 'string') {
+            merged.schemaVersion = rawInput.schemaVersion;
+        }
+        const mergedMeta = asRecord(merged.meta);
+        if (mergedMeta.showDemoBar === undefined && typeof rawInput.showDemoBar === 'boolean') {
+            merged.meta = { ...mergedMeta, showDemoBar: rawInput.showDemoBar };
+        }
+
+        const activeConfig = normalizeGameConfig(merged, demoOverride);
+        return {
+            isMaster: true,
+            activePresetKey,
+            presets,
+            activeConfig,
+            rawSource: rawInput
+        };
+    }
+
+    const activeConfig = normalizeGameConfig(rawInput, demoOverride);
+    const fallbackKey = requestedPresetKey || activeConfig.meta.configId || 'custom';
+    return {
+        isMaster: false,
+        activePresetKey: fallbackKey,
+        presets: [{ key: fallbackKey, label: activeConfig.meta.brandName }],
+        activeConfig,
+        rawSource: rawInput
+    };
+}
+
+export interface QueryResolution {
+    presetKey?: string;
+    configUrl: string;
+    demoOverride: boolean | null;
+}
+
+export function resolveQueryParams(): QueryResolution {
+    if (typeof window === 'undefined') {
+        return { configUrl: MASTER_CONFIG_URL, demoOverride: null };
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const customUrl = params.get('configUrl');
+    const rawPreset = params.get('preset') ?? params.get('config');
+    const presetParam = rawPreset ? rawPreset.toLowerCase() : undefined;
+    const demoParam = params.get('demo');
+
+    let demoOverride: boolean | null = null;
+    if (demoParam === '1' || demoParam === 'true') demoOverride = true;
+    else if (demoParam === '0' || demoParam === 'false') demoOverride = false;
+
+    return {
+        presetKey: presetParam && presetParam !== 'master' ? presetParam : undefined,
+        configUrl: customUrl || MASTER_CONFIG_URL,
+        demoOverride
+    };
+}
+
+export async function fetchConfigBundleFromUrl(
+    url: string,
+    requestedPresetKey?: string,
+    demoOverride?: boolean | null
+): Promise<ResolvedConfigBundle> {
+    const separator = url.includes('?') ? '&' : '?';
+    const response = await fetch(`${url}${separator}_t=${Date.now()}`, { cache: 'no-store' });
+    if (!response.ok) {
+        throw new Error(`Failed to load gameconfig from "${url}" (HTTP ${response.status}).`);
+    }
+    const raw = (await response.json()) as unknown;
+    return resolveConfigBundle(raw, requestedPresetKey, demoOverride);
+}

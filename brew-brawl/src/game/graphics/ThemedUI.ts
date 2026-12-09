@@ -1,0 +1,178 @@
+import { GameObjects, Scene } from 'phaser';
+import type { GameConfig, UiComponentConfig } from '../types/config';
+import { hexToNumber } from '../config/ConfigLoader';
+
+export function resolveFontFamily(config: GameConfig): string {
+    const primary = config.theme.typography.fontFamily;
+    const fallback = config.theme.typography.fallbackFont || 'monospace';
+    if (!primary || primary === fallback) {
+        return fallback;
+    }
+    return `"${primary}", ${fallback}`;
+}
+
+export interface NineSliceButtonOptions {
+    scene: Scene;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    component: UiComponentConfig;
+    label: string;
+    fontFamily: string;
+    fontSize?: number;
+    iconKey?: string;
+    iconSize?: number;
+    onClick: () => void;
+}
+
+export interface ThemedButtonHandle {
+    container: GameObjects.Container;
+    bg: GameObjects.NineSlice;
+    labelText: GameObjects.Text;
+    icon?: GameObjects.Image;
+    setEnabled(enabled: boolean): void;
+    setLabel(text: string): void;
+    setTintColor(hex: string): void;
+    clearTintColor(): void;
+}
+
+export function createNineSliceButton(opts: NineSliceButtonOptions): ThemedButtonHandle {
+    const { scene, x, y, width, height, component, label, fontFamily, onClick } = opts;
+    const ns = component.nineSlice;
+    const states = component.states;
+
+    const container = scene.add.container(x, y);
+    const bg = scene.add
+        .nineslice(0, 0, component.textureKey, undefined, width, height, ns.left, ns.right, ns.top, ns.bottom)
+        .setOrigin(0.5);
+
+    const idleTint = hexToNumber(states.idleTint, 0xffffff);
+    const hoverTint = hexToNumber(states.hoverTint, idleTint);
+    const pressedTint = hexToNumber(states.pressedTint, 0xd9d9d9);
+    let activeBaseTint: number | null = null;
+    let enabled = true;
+
+    bg.setTint(idleTint);
+
+    const labelText = scene.add
+        .text(opts.iconKey ? 14 : 0, 0, label, {
+            fontFamily,
+            fontSize: `${opts.fontSize ?? component.fontSize}px`,
+            fontStyle: 'bold',
+            color: component.textColor,
+            align: 'center',
+            stroke: '#1E1410',
+            strokeThickness: component.textColor.toUpperCase() === '#2B1B17' ? 0 : 4
+        })
+        .setOrigin(0.5);
+
+    container.add([bg, labelText]);
+
+    let icon: GameObjects.Image | undefined;
+    if (opts.iconKey && scene.textures.exists(opts.iconKey)) {
+        const iconSize = opts.iconSize ?? 22;
+        icon = scene.add.image(-width * 0.28, 0, opts.iconKey).setDisplaySize(iconSize, iconSize);
+        container.add(icon);
+        labelText.setX(iconSize * 0.55);
+    }
+
+    container.setSize(width, height);
+    container.setInteractive({ useHandCursor: true });
+
+    container.on('pointerover', () => {
+        if (!enabled) return;
+        bg.setTint(activeBaseTint ?? hoverTint);
+    });
+
+    container.on('pointerout', () => {
+        if (!enabled) return;
+        container.setScale(1);
+        bg.setTint(activeBaseTint ?? idleTint);
+    });
+
+    container.on('pointerdown', () => {
+        if (!enabled) return;
+        container.setScale(states.pressedScale);
+        bg.setTint(pressedTint);
+    });
+
+    container.on('pointerup', () => {
+        if (!enabled) return;
+        container.setScale(1);
+        bg.setTint(activeBaseTint ?? idleTint);
+        onClick();
+    });
+
+    return {
+        container,
+        bg,
+        labelText,
+        icon,
+        setEnabled(next: boolean) {
+            enabled = next;
+            container.setAlpha(next ? 1 : states.disabledAlpha);
+            if (!next) {
+                container.setScale(1);
+                bg.setTint(activeBaseTint ?? idleTint);
+            }
+            if (container.input) {
+                container.input.cursor = next ? 'pointer' : 'default';
+            }
+        },
+        setLabel(text: string) {
+            labelText.setText(text);
+        },
+        setTintColor(hex: string) {
+            activeBaseTint = hexToNumber(hex, idleTint);
+            bg.setTint(activeBaseTint);
+        },
+        clearTintColor() {
+            activeBaseTint = null;
+            bg.setTint(idleTint);
+        }
+    };
+}
+
+export function createPanel(
+    scene: Scene,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    component: UiComponentConfig
+): GameObjects.NineSlice {
+    const ns = component.nineSlice;
+    return scene.add
+        .nineslice(x, y, component.textureKey, undefined, width, height, ns.left, ns.right, ns.top, ns.bottom)
+        .setOrigin(0.5);
+}
+
+export function createPixelSceneBackdrop(
+    scene: Scene,
+    key: string,
+    config: GameConfig,
+    overrideColors?: { top?: string; bottom?: string; floor?: string }
+): GameObjects.GameObject {
+    const w = config.render.logicalWidth;
+    const h = config.render.logicalHeight;
+
+    if (!overrideColors && scene.textures.exists(key)) {
+        return scene.add.image(w / 2, h / 2, key).setDisplaySize(w, h);
+    }
+
+    const p = config.theme.palette;
+    const g = scene.add.graphics();
+    const top = hexToNumber(overrideColors?.top ?? p.bgStageTop);
+    const bot = hexToNumber(overrideColors?.bottom ?? p.bgStageBottom);
+    const floor = hexToNumber(overrideColors?.floor ?? p.bgFloor);
+    const ink = hexToNumber(p.ink);
+
+    g.fillGradientStyle(top, top, bot, bot, 1);
+    g.fillRect(0, 0, w, h);
+    g.fillStyle(floor, 1);
+    g.fillRect(0, Math.round(h * 0.72), w, Math.round(h * 0.28));
+    g.fillStyle(ink, 1);
+    g.fillRect(0, Math.round(h * 0.72), w, 6);
+    return g;
+}

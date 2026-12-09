@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <link rel="stylesheet" href="./style.css" />
+    <title>Brew Brawl: Shift Isekai</title>
+</head>
+<body>
+    <div id="app">
+        <div id="demo-bar" class="demo-bar" style="display: none;">
+            <span class="demo-label">MASTER CONFIG:</span>
+            <div class="demo-actions">
+                <div id="demo-preset-buttons" class="demo-actions"></div>
+                <button id="btnOpenJson" class="demo-btn json-btn" type="button">{} JSON</button>
+                <button id="btnToggleProdView" class="demo-btn prod-btn" type="button" title="Hide demo bar for production preview">Prod</button>
+            </div>
+        </div>
+        <div id="game-container"></div>
+    </div>
+
+    <div id="json-modal-backdrop" class="json-modal-backdrop">
+        <div class="json-modal">
+            <div class="json-modal-header">
+                <h3>LIVE masterconfig.json EDITOR</h3>
+                <button id="btnCloseJsonModal" class="demo-btn" type="button">X</button>
+            </div>
+            <textarea id="json-textarea" class="json-textarea" spellcheck="false"></textarea>
+            <div id="json-error-bar" class="json-error-bar"></div>
+            <div class="json-modal-footer">
+                <button id="btnResetJsonModal" class="demo-btn" type="button">Reset Master</button>
+                <button id="btnApplyJsonModal" class="demo-btn active" type="button">Apply Config</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

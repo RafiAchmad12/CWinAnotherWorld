@@ -1,0 +1,347 @@
+import { GameObjects, Scene } from 'phaser';
+import { formatCopy, hexToNumber } from '../config/ConfigLoader';
+import {
+    createNineSliceButton,
+    createPanel,
+    createPixelSceneBackdrop,
+    resolveFontFamily
+} from '../graphics/ThemedUI';
+import { AudioManager } from '../systems/AudioManager';
+import { GameStore } from '../systems/GameStore';
+import type { TaskDef } from '../types/config';
+
+export class OrderBoardScene extends Scene {
+    private listContainer!: GameObjects.Container;
+    private scrollY = 0;
+    private maxScroll = 0;
+    private isDragging = false;
+    private dragDistance = 0;
+    private dragStartY = 0;
+    private dragStartScrollY = 0;
+
+    constructor() {
+        super('OrderBoardScene');
+    }
+
+    public create(): void {
+        const config = GameStore.getConfig();
+        const p = config.theme.palette;
+        const w = config.render.logicalWidth;
+        const h = config.render.logicalHeight;
+        const font = resolveFontFamily(config);
+
+        this.cameras.main.setBackgroundColor(config.render.backgroundColor);
+        AudioManager.startBgm(this, 'bgm_board', config);
+
+        // 1. Backdrop
+        createPixelSceneBackdrop(this, 'bg_board', config);
+
+        // 2. Header Panel
+        const headerY = 98;
+        createPanel(this, w / 2, headerY, 668, 136, config.ui.components.panel).setDepth(2);
+
+        this.add
+            .text(56, headerY - 30, config.ui.copy.taskBoardTitle, {
+                fontFamily: font,
+                fontSize: '21px',
+                fontStyle: 'bold',
+                color: p.primary,
+                wordWrap: { width: 420 }
+            })
+            .setOrigin(0, 0.5)
+            .setDepth(3);
+
+        this.add
+            .text(56, headerY + 20, config.ui.copy.taskBoardHint, {
+                fontFamily: font,
+                fontSize: '15px',
+                color: p.textMuted,
+                wordWrap: { width: 430 }
+            })
+            .setOrigin(0, 0.5)
+            .setDepth(3);
+
+        const doneCount = config.tasks.filter((t) => GameStore.isTaskCompleted(t.id)).length;
+        const progressStr = formatCopy(config.ui.copy.taskProgressFormat, {
+            done: doneCount,
+            total: config.tasks.length
+        });
+
+        this.add
+            .rectangle(594, headerY, 168, 52, hexToNumber(p.accent))
+            .setStrokeStyle(4, hexToNumber(p.ink))
+            .setDepth(3);
+        this.add
+            .text(594, headerY, progressStr, {
+                fontFamily: font,
+                fontSize: '15px',
+                fontStyle: 'bold',
+                color: p.ink
+            })
+            .setOrigin(0.5)
+            .setDepth(4);
+
+        // 3. Scrollable Dynamic Order List
+        const listTop = 186;
+        const listBottom = h - 134;
+        const viewportHeight = listBottom - listTop;
+
+        this.scrollY = 0;
+        this.listContainer = this.add.container(0, listTop).setDepth(2);
+
+        const maskShape = this.make.graphics({ x: 0, y: 0 });
+        maskShape.fillStyle(0xffffff);
+        maskShape.fillRect(0, listTop, w, viewportHeight);
+        const mask = maskShape.createGeometryMask();
+        this.listContainer.setMask(mask);
+
+        const cardH = 196;
+        const cardGap = 20;
+        let currentY = cardH / 2 + 6;
+
+        config.tasks.forEach((task, idx) => {
+            const cardContainer = this.buildOrderTicket(task, idx, w / 2, currentY, cardH);
+            this.listContainer.add(cardContainer);
+            currentY += cardH + cardGap;
+        });
+
+        const totalContentHeight = Math.max(0, currentY - cardGap + 12);
+        this.maxScroll = Math.max(0, totalContentHeight - viewportHeight);
+
+        // Scroll support (wheel + touch drag) when tasks exceed viewport height
+        this.input.on('wheel', (_pointer: unknown, _objs: unknown, _dx: number, dy: number) => {
+            if (this.maxScroll <= 0) return;
+            this.applyScroll(this.scrollY + dy * 0.6, listTop);
+        });
+
+        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+            this.isDragging = true;
+            this.dragDistance = 0;
+            this.dragStartY = pointer.y;
+            this.dragStartScrollY = this.scrollY;
+        });
+
+        this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+            if (!this.isDragging || !pointer.isDown || this.maxScroll <= 0) return;
+            const deltaY = pointer.y - this.dragStartY;
+            this.dragDistance = Math.max(this.dragDistance, Math.abs(deltaY));
+            this.applyScroll(this.dragStartScrollY - deltaY, listTop);
+        });
+
+        this.input.on('pointerup', () => {
+            this.isDragging = false;
+        });
+
+        // 4. Footer Navigation & Sound Toggle
+        const footerY = h - 68;
+        const backBtn = createNineSliceButton({
+            scene: this,
+            x: 152,
+            y: footerY,
+            width: 240,
+            height: 68,
+            component: config.ui.components.secondaryButton,
+            label: config.ui.copy.backToTitleButton,
+            fontFamily: font,
+            fontSize: 17,
+            onClick: () => {
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                this.scene.start('TitleScene');
+            }
+        });
+        backBtn.container.setDepth(5);
+
+        const soundLabel = () =>
+            GameStore.isSoundEnabled() ? config.ui.copy.soundOnLabel : config.ui.copy.soundOffLabel;
+        const soundIconKey = () => (GameStore.isSoundEnabled() ? 'icon_sound_on' : 'icon_sound_off');
+
+        const soundBtn = createNineSliceButton({
+            scene: this,
+            x: w - 152,
+            y: footerY,
+            width: 240,
+            height: 68,
+            component: config.ui.components.secondaryButton,
+            label: soundLabel(),
+            fontFamily: font,
+            fontSize: 17,
+            iconKey: soundIconKey(),
+            iconSize: 24,
+            onClick: () => {
+                AudioManager.unlock();
+                GameStore.toggleSound();
+                AudioManager.syncSoundState(this, config);
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                soundBtn.setLabel(soundLabel());
+                if (soundBtn.icon) {
+                    soundBtn.icon.setTexture(soundIconKey());
+                }
+            }
+        });
+        soundBtn.container.setDepth(5);
+    }
+
+    private applyScroll(nextScroll: number, listTop: number): void {
+        this.scrollY = Math.max(0, Math.min(this.maxScroll, nextScroll));
+        this.listContainer.y = listTop - this.scrollY;
+    }
+
+    private buildOrderTicket(
+        task: TaskDef,
+        index: number,
+        centerX: number,
+        centerY: number,
+        height: number
+    ): GameObjects.Container {
+        const config = GameStore.getConfig();
+        const p = config.theme.palette;
+        const font = resolveFontFamily(config);
+        const isDone = GameStore.isTaskCompleted(task.id);
+        const isUnlocked = GameStore.isTaskUnlocked(task, index);
+
+        const firstWave = task.waves[0];
+        const enemy = config.enemies.find((e) => e.id === firstWave.enemyId) ?? config.enemies[0];
+        const totalHp = task.waves.reduce((sum, w) => {
+            const e = config.enemies.find((en) => en.id === w.enemyId) ?? config.enemies[0];
+            return sum + Math.max(1, Math.round(e.maxHp * w.hpMultiplier));
+        }, 0);
+
+        const container = this.add.container(centerX, centerY);
+        const ticketWidth = 668;
+        const panelBg = createPanel(this, 0, 0, ticketWidth, height, config.ui.components.panel);
+
+        if (isDone) {
+            panelBg.setTint(0xe8f5e9);
+        } else if (!isUnlocked) {
+            panelBg.setTint(0xd0cbc6);
+            container.setAlpha(0.75);
+        }
+        container.add(panelBg);
+
+        // Left menu icon box
+        const iconBox = this.add
+            .rectangle(-248, 0, 112, 112, hexToNumber(p.secondary))
+            .setStrokeStyle(4, hexToNumber(p.ink));
+        const menuSprite = this.add.image(-248, 0, task.menuIconKey).setDisplaySize(86, 86);
+        container.add([iconBox, menuSprite]);
+
+        // Middle Info
+        const titlePrefix = `#${task.levelNumber} `;
+        const titleTxt = this.add
+            .text(-174, -56, `${titlePrefix}${task.menuName}`, {
+                fontFamily: font,
+                fontSize: '20px',
+                fontStyle: 'bold',
+                color: p.textPrimary,
+                wordWrap: { width: 320 }
+            })
+            .setOrigin(0, 0.5);
+        container.add(titleTxt);
+
+        if (config.ui.layout.orderBoard.showEnemyPreview) {
+            const previewSprite = this.add.image(-160, -10, enemy.spriteKey).setDisplaySize(32, 32);
+            const enemyLabel = formatCopy(config.ui.copy.taskEnemyFormat, { enemyName: enemy.name });
+            const waveSuffix =
+                task.waves.length > 1
+                    ? ` • ${formatCopy(config.ui.copy.taskWaveFormat, { waves: task.waves.length })}`
+                    : '';
+            const enemyTxt = this.add
+                .text(-134, -10, `${enemyLabel}${waveSuffix}`, {
+                    fontFamily: font,
+                    fontSize: '15px',
+                    fontStyle: 'bold',
+                    color: p.textMuted,
+                    wordWrap: { width: 280 }
+                })
+                .setOrigin(0, 0.5);
+            container.add([previewSprite, enemyTxt]);
+        }
+
+        // Difficulty Stars + Enemy HP + Optional Reward Points
+        let metaX = -174;
+        if (config.ui.layout.orderBoard.showDifficultyStars) {
+            const maxStars = Math.max(3, task.difficulty);
+            for (let s = 0; s < maxStars; s++) {
+                const starKey = s < task.difficulty ? 'icon_star_filled' : 'icon_star_empty';
+                const starImg = this.add.image(metaX + 12 + s * 24, 34, starKey).setDisplaySize(20, 20);
+                container.add(starImg);
+            }
+            metaX += maxStars * 24 + 10;
+        }
+
+        const hpStr = formatCopy(config.ui.copy.taskHpFormat, { maxHp: totalHp });
+        const ptsStr =
+            config.ui.layout.orderBoard.showRewardPoints && task.rewardPoints > 0
+                ? ` • ${task.rewardPoints} ${config.ui.copy.receiptLabels.scoreUnit}`
+                : '';
+        const metaTxt = this.add
+            .text(metaX, 34, `${hpStr}${ptsStr}`, {
+                fontFamily: font,
+                fontSize: '14px',
+                fontStyle: 'bold',
+                color: p.primaryDark
+            })
+            .setOrigin(0, 0.5);
+        container.add(metaTxt);
+
+        if (task.flavorText) {
+            const flavorTxt = this.add
+                .text(-174, 68, task.flavorText, {
+                    fontFamily: font,
+                    fontSize: '12px',
+                    color: p.textMuted,
+                    wordWrap: { width: 330 }
+                })
+                .setOrigin(0, 0.5);
+            container.add(flavorTxt);
+        }
+
+        // Right CTA Pill
+        const ctaColor = !isUnlocked ? p.textMuted : isDone ? p.success : p.primary;
+        const ctaLabel = !isUnlocked
+            ? config.ui.copy.taskCtaLocked
+            : isDone
+              ? config.ui.copy.taskCtaDone
+              : config.ui.copy.taskCtaPlay;
+
+        const ctaBtn = this.add
+            .rectangle(238, 0, 140, 72, hexToNumber(ctaColor))
+            .setStrokeStyle(4, hexToNumber(p.ink));
+        const ctaText = this.add
+            .text(isDone ? 228 : 238, 0, ctaLabel, {
+                fontFamily: font,
+                fontSize: '15px',
+                fontStyle: 'bold',
+                color: p.textLight,
+                align: 'center'
+            })
+            .setOrigin(0.5);
+        container.add([ctaBtn, ctaText]);
+
+        if (isDone) {
+            const checkImg = this.add.image(284, 0, 'icon_check').setDisplaySize(22, 22);
+            container.add(checkImg);
+        }
+
+        if (isUnlocked) {
+            container.setSize(ticketWidth, height);
+            container.setInteractive({ useHandCursor: true });
+
+            container.on('pointerdown', () => {
+                panelBg.setScale(0.98);
+            });
+            container.on('pointerout', () => {
+                panelBg.setScale(1);
+            });
+            container.on('pointerup', () => {
+                panelBg.setScale(1);
+                if (this.dragDistance > 12) return;
+                AudioManager.unlock();
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                this.scene.start('BattleScene', { taskId: task.id });
+            });
+        }
+
+        return container;
+    }
+}

@@ -1,0 +1,188 @@
+import { GameObjects, Scene } from 'phaser';
+import type { AvailableAssetsResult } from '../config/AssetProbe';
+import { hexToNumber } from '../config/ConfigLoader';
+import {
+    clearGeneratedFallbackTextures,
+    ensureProceduralFallbacks
+} from '../graphics/ProceduralAssetGenerator';
+import { resolveFontFamily } from '../graphics/ThemedUI';
+import { emitGameOutput } from '../systems/EventBus';
+import { GameStore } from '../systems/GameStore';
+
+const LOADED_IMAGE_URLS_KEY = '__loadedImageUrls';
+const LOADED_AUDIO_URLS_KEY = '__loadedAudioUrls';
+
+interface PreloadInitData {
+    availableAssets?: AvailableAssetsResult;
+}
+
+export class PreloadScene extends Scene {
+    private loadedImageKeys = new Set<string>();
+    private loadedSheetKeys = new Set<string>();
+    private availableAssets?: AvailableAssetsResult;
+
+    constructor() {
+        super('PreloadScene');
+    }
+
+    public init(data?: PreloadInitData): void {
+        this.availableAssets = data?.availableAssets;
+    }
+
+    public preload(): void {
+        const config = GameStore.getConfig();
+        const p = config.theme.palette;
+        const w = config.render.logicalWidth;
+        const h = config.render.logicalHeight;
+
+        this.cameras.main.setBackgroundColor(config.render.backgroundColor);
+        clearGeneratedFallbackTextures(this);
+
+        const prevImageUrls =
+            (this.registry.get(LOADED_IMAGE_URLS_KEY) as Record<string, string> | undefined) ?? {};
+        const prevAudioUrls =
+            (this.registry.get(LOADED_AUDIO_URLS_KEY) as Record<string, string> | undefined) ?? {};
+        const nextImageUrls: Record<string, string> = {};
+        const nextAudioUrls: Record<string, string> = {};
+
+        this.loadedImageKeys = new Set<string>();
+        this.loadedSheetKeys = new Set<string>();
+
+        // Minimal theme-colored loading bar
+        const barW = 420;
+        const barH = 28;
+        const barX = w / 2 - barW / 2;
+        const barY = h / 2;
+
+        const box = this.add.graphics();
+        box.fillStyle(hexToNumber(p.ink), 1);
+        box.fillRect(barX - 4, barY - 4, barW + 8, barH + 8);
+        box.fillStyle(hexToNumber(p.bgStage), 1);
+        box.fillRect(barX, barY, barW, barH);
+
+        const fill: GameObjects.Graphics = this.add.graphics();
+        const titleTxt = this.add
+            .text(w / 2, barY - 48, config.meta.gameTitle, {
+                fontFamily: resolveFontFamily(config),
+                fontSize: '28px',
+                fontStyle: 'bold',
+                color: p.accent
+            })
+            .setOrigin(0.5);
+
+        this.load.on('progress', (progress: number) => {
+            fill.clear();
+            fill.fillStyle(hexToNumber(p.primary), 1);
+            fill.fillRect(barX + 2, barY + 2, Math.max(8, (barW - 4) * progress), barH - 4);
+        });
+
+        this.load.on('filecomplete', (key: string, type: string) => {
+            if (type === 'image') {
+                this.loadedImageKeys.add(key);
+            } else if (type === 'spritesheet') {
+                this.loadedSheetKeys.add(key);
+            }
+        });
+
+        this.load.on('loaderror', () => {
+            // Missing external PNG/WAV files are expected when using procedural fallback mode
+        });
+
+        // Queue images (only those verified as real assets, avoiding SPA HTML decode errors)
+        const available = this.availableAssets;
+        const sheets = config.assets.spritesheets;
+        for (const [key, url] of Object.entries(config.assets.images)) {
+            if (!url || sheets[key]) continue;
+            if (available && !available.images.has(key)) continue;
+            nextImageUrls[key] = url;
+            if (prevImageUrls[key] && prevImageUrls[key] !== url && this.textures.exists(key)) {
+                this.textures.remove(key);
+            }
+            if (!this.textures.exists(key)) {
+                this.load.image(key, url);
+            } else {
+                this.loadedImageKeys.add(key);
+            }
+        }
+
+        // Queue optional spritesheets
+        for (const [key, sheet] of Object.entries(sheets)) {
+            if (!sheet.url) continue;
+            if (available && !available.spritesheets.has(key)) continue;
+            nextImageUrls[key] = sheet.url;
+            if (prevImageUrls[key] && prevImageUrls[key] !== sheet.url && this.textures.exists(key)) {
+                this.textures.remove(key);
+            }
+            if (!this.textures.exists(key)) {
+                this.load.spritesheet(key, sheet.url, {
+                    frameWidth: sheet.frameWidth,
+                    frameHeight: sheet.frameHeight
+                });
+            } else {
+                this.loadedSheetKeys.add(key);
+            }
+        }
+
+        // Queue audio (only real audio files verified by preflight check)
+        for (const [key, url] of Object.entries(config.assets.audio)) {
+            if (!url) continue;
+            if (available && !available.audio.has(key)) continue;
+            nextAudioUrls[key] = url;
+            if (prevAudioUrls[key] && prevAudioUrls[key] !== url && this.cache.audio.exists(key)) {
+                this.cache.audio.remove(key);
+            }
+            if (!this.cache.audio.exists(key)) {
+                this.load.audio(key, url);
+            }
+        }
+
+        this.registry.set(LOADED_IMAGE_URLS_KEY, nextImageUrls);
+        this.registry.set(LOADED_AUDIO_URLS_KEY, nextAudioUrls);
+
+        this.events.once('shutdown', () => {
+            titleTxt.destroy();
+            fill.destroy();
+            box.destroy();
+        });
+    }
+
+    public create(): void {
+        const config = GameStore.getConfig();
+
+        const loadedCombined = new Set<string>([
+            ...this.loadedImageKeys,
+            ...this.loadedSheetKeys
+        ]);
+        ensureProceduralFallbacks(this, config, loadedCombined);
+
+        // Register optional spritesheet animations when loaded
+        for (const [key, sheet] of Object.entries(config.assets.spritesheets)) {
+            if (!this.loadedSheetKeys.has(key) || !sheet.animations) continue;
+            for (const [animName, anim] of Object.entries(sheet.animations)) {
+                const fullKey = `${key}:${animName}`;
+                if (!this.anims.exists(fullKey)) {
+                    this.anims.create({
+                        key: fullKey,
+                        frames: this.anims.generateFrameNumbers(key, {
+                            start: anim.start,
+                            end: anim.end
+                        }),
+                        frameRate: anim.frameRate,
+                        repeat: anim.repeat
+                    });
+                }
+            }
+        }
+
+        emitGameOutput({
+            type: 'game:ready',
+            payload: {
+                configId: config.meta.configId,
+                version: config.meta.version,
+                taskCount: config.tasks.length
+            }
+        });
+
+        this.scene.start('TitleScene');
+    }
+}

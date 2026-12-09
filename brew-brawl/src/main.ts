@@ -1,0 +1,103 @@
+import {
+    fetchConfigBundleFromUrl,
+    isMasterConfig,
+    MASTER_CONFIG_URL,
+    resolveConfigBundle,
+    resolveQueryParams
+} from './game/config/ConfigLoader';
+import { BrewBrawlGameController } from './game/main';
+import { emitGameOutput, subscribeGameOutput } from './game/systems/EventBus';
+import { GameStore } from './game/systems/GameStore';
+import { initDemoBar } from './game/ui/DemoBar';
+import type { BrewBrawlApi } from './game/types/game';
+
+declare global {
+    interface Window {
+        BrewBrawl?: BrewBrawlApi;
+    }
+}
+
+async function bootstrap(): Promise<void> {
+    const query = resolveQueryParams();
+    let initialBundle;
+    let activeConfigUrl = query.configUrl;
+    let isLiveEditedOverride = false;
+
+    try {
+        initialBundle = await fetchConfigBundleFromUrl(
+            activeConfigUrl,
+            query.presetKey,
+            query.demoOverride
+        );
+    } catch (err) {
+        console.warn('[BrewBrawl] Config load failed, falling back to masterconfig.json:', err);
+        activeConfigUrl = MASTER_CONFIG_URL;
+        initialBundle = await fetchConfigBundleFromUrl(
+            MASTER_CONFIG_URL,
+            query.presetKey,
+            query.demoOverride
+        );
+    }
+
+    GameStore.initBundle(initialBundle);
+    document.title = `${initialBundle.activeConfig.meta.gameTitle} — ${initialBundle.activeConfig.meta.brandName}`;
+
+    const controller = new BrewBrawlGameController('game-container');
+    let syncDemoBar = () => {};
+
+    const api: BrewBrawlApi = {
+        getActiveConfig() {
+            return GameStore.getConfig();
+        },
+        getPresets() {
+            return GameStore.getPresets();
+        },
+        getSessionState() {
+            return GameStore.getSession();
+        },
+        async switchPreset(presetKey: string) {
+            const rawSource = GameStore.getRawConfig();
+            const bundle =
+                isLiveEditedOverride && isMasterConfig(rawSource)
+                    ? resolveConfigBundle(rawSource, presetKey, query.demoOverride)
+                    : await fetchConfigBundleFromUrl(activeConfigUrl, presetKey, query.demoOverride);
+
+            GameStore.applyBundle(bundle, true);
+            controller.restartWithActiveConfig();
+            syncDemoBar();
+            emitGameOutput({
+                type: 'config:swapped',
+                payload: {
+                    configId: bundle.activeConfig.meta.configId,
+                    presetKey: bundle.activePresetKey,
+                    taskCount: bundle.activeConfig.tasks.length
+                }
+            });
+        },
+        async loadConfig(rawConfig: unknown, label = 'custom') {
+            isLiveEditedOverride = true;
+            const bundle = resolveConfigBundle(rawConfig, label, query.demoOverride);
+            GameStore.applyBundle(bundle, true);
+            controller.restartWithActiveConfig();
+            syncDemoBar();
+            emitGameOutput({
+                type: 'config:swapped',
+                payload: {
+                    configId: bundle.activeConfig.meta.configId,
+                    presetKey: bundle.activePresetKey,
+                    taskCount: bundle.activeConfig.tasks.length
+                }
+            });
+        },
+        onOutput(listener) {
+            return subscribeGameOutput(listener);
+        }
+    };
+
+    window.BrewBrawl = api;
+    syncDemoBar = initDemoBar(api);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    void bootstrap();
+});

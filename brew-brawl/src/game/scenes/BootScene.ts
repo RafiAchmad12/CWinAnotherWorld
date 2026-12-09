@@ -1,0 +1,50 @@
+import { Scene } from 'phaser';
+import { probeAvailableAssets } from '../config/AssetProbe';
+import { AudioManager } from '../systems/AudioManager';
+import { GameStore } from '../systems/GameStore';
+
+async function tryLoadCustomFont(fontFamily: string, fontUrl: string): Promise<void> {
+    if (!fontUrl || typeof FontFace === 'undefined' || typeof document === 'undefined') {
+        return;
+    }
+
+    try {
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 1200);
+        const res = await fetch(fontUrl, { signal: controller.signal });
+        window.clearTimeout(timer);
+        if (!res.ok) return;
+
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('text/html')) return;
+
+        const buffer = await res.arrayBuffer();
+        const face = new FontFace(fontFamily, buffer);
+        const loaded = await face.load();
+        document.fonts.add(loaded);
+    } catch {
+        // Gracefully fall back to typography.fallbackFont when offline or font file absent
+    }
+}
+
+export class BootScene extends Scene {
+    constructor() {
+        super('BootScene');
+    }
+
+    public create(): void {
+        const config = GameStore.getConfig();
+        this.cameras.main.setBackgroundColor(config.render.backgroundColor);
+
+        this.input.once('pointerdown', () => {
+            AudioManager.unlock();
+        });
+
+        void Promise.all([
+            tryLoadCustomFont(config.theme.typography.fontFamily, config.theme.typography.fontUrl),
+            probeAvailableAssets(config)
+        ]).then(([, availableAssets]) => {
+            this.scene.start('PreloadScene', { availableAssets });
+        });
+    }
+}

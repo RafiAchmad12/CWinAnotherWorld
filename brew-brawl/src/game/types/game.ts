@@ -1,0 +1,115 @@
+import type { CardDef, EnemyDef, EnemyIntent, GameConfig, LevelWave, PresetDescriptor, TaskDef } from './config';
+
+export interface CardInstance {
+    uid: string;
+    def: CardDef;
+}
+
+export interface ActiveWaveState {
+    waveIndex: number;
+    totalWaves: number;
+    waveConfig: LevelWave;
+    enemyDef: EnemyDef;
+    enemyHp: number;
+    enemyMaxHp: number;
+    enemyShield: number;
+    intentIndex: number;
+    currentIntent: EnemyIntent;
+}
+
+export interface BattleState {
+    task: TaskDef;
+    turn: number;
+    heroHp: number;
+    heroMaxHp: number;
+    heroShield: number;
+    energy: number;
+    maxEnergy: number;
+    nextAttackMultiplier: number;
+    totalDamageDealt: number;
+    totalDamageBlocked: number;
+    hand: CardInstance[];
+    drawPile: CardInstance[];
+    discardPile: CardInstance[];
+    wave: ActiveWaveState;
+    status: 'PLAYER_TURN' | 'ENEMY_TURN' | 'WAVE_TRANSITION' | 'VICTORY' | 'DEFEAT';
+}
+
+export interface SessionState {
+    presetKey: string;
+    completedTaskIds: string[];
+    soundEnabled: boolean;
+    lastResult?: ShiftCompletedPayload;
+}
+
+export interface CardPlayOutcome {
+    card: CardInstance;
+    damageDealt: number;
+    wasCrit: boolean;
+    blockedByEnemyShield: number;
+    shieldGained: number;
+    healedAmount: number;
+    multiplierApplied: number | null;
+    drawnCards: CardInstance[];
+    waveCleared: boolean;
+    victory: boolean;
+}
+
+export interface EnemyTurnOutcome {
+    intent: EnemyIntent;
+    enemyShieldGained: number;
+    rawAttackDamage: number;
+    blockedByHeroShield: number;
+    hpDamageTaken: number;
+    defeat: boolean;
+}
+
+export interface ShiftCompletedPayload {
+    configId: string;
+    taskId: string;
+    menuName: string;
+    enemyNames: string[];
+    victory: boolean;
+    wavesCleared: number;
+    totalWaves: number;
+    turns: number;
+    heroHpRemaining: number;
+    heroMaxHp: number;
+    totalDamageBlocked: number;
+    score: number;
+    rankTitle: string;
+    rankComment: string;
+    receiptNote: string;
+    completedTaskIds: string[];
+    allTasksCompleted: boolean;
+}
+
+export type GameOutputEvent =
+    | { type: 'game:ready'; payload: { configId: string; version: string; taskCount: number } }
+    | { type: 'config:swapped'; payload: { configId: string; presetKey: string; taskCount: number } }
+    | { type: 'shift:started'; payload: { configId: string; taskId: string; menuName: string; waveCount: number } }
+    | {
+          type: 'turn:ended';
+          payload: {
+              configId: string;
+              taskId: string;
+              turn: number;
+              waveIndex: number;
+              heroHp: number;
+              heroMaxHp: number;
+              enemyHp: number;
+              enemyMaxHp: number;
+          };
+      }
+    | { type: 'shift:completed'; payload: ShiftCompletedPayload };
+
+export type GameOutputListener = (event: GameOutputEvent) => void;
+
+export interface BrewBrawlApi {
+    getActiveConfig(): GameConfig;
+    getPresets(): PresetDescriptor[];
+    getSessionState(): SessionState;
+    switchPreset(presetKey: string): Promise<void>;
+    loadConfig(rawConfig: unknown, label?: string): Promise<void>;
+    onOutput(listener: GameOutputListener): () => void;
+}

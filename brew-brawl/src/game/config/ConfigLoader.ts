@@ -17,6 +17,7 @@ import type {
     RenderConfig,
     ResolvedConfigBundle,
     RulesConfig,
+    StageAmbientFxType,
     TaskDef,
     ThemePalette,
     ThemeTypography,
@@ -511,6 +512,10 @@ function normalizeTasks(rawTasks: unknown, enemies: EnemyDef[]): TaskDef[] {
             stageOverride: hasStageOverride
                 ? {
                       bgKey: typeof rawStage.bgKey === 'string' ? rawStage.bgKey : undefined,
+                      ambientFx:
+                          typeof rawStage.ambientFx === 'string'
+                              ? (rawStage.ambientFx as StageAmbientFxType)
+                              : undefined,
                       bgmKey: typeof rawStage.bgmKey === 'string' ? rawStage.bgmKey : undefined,
                       bgStageTop: typeof rawStage.bgStageTop === 'string' ? rawStage.bgStageTop : undefined,
                       bgStageBottom:

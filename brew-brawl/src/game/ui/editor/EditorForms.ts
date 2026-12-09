@@ -1644,6 +1644,34 @@ export class NonItEditorController {
                     t.rewardPoints = Math.max(0, Math.round(val));
                 })
             ),
+            createSelectField(
+                'Lingkungan Arena Tempur (Biome)',
+                task.stageOverride?.bgKey || 'bg_battle',
+                [
+                    { value: 'bg_battle_meadow', label: 'Padang Rumput (Meadow)' },
+                    { value: 'bg_battle_forest', label: 'Hutan Magis (Mystic Forest)' },
+                    { value: 'bg_battle_barren', label: 'Tanah Gersang (Barren Lands)' },
+                    { value: 'bg_battle_volcano', label: 'Gunung Berapi (Volcano Ridge)' },
+                    { value: 'bg_battle', label: 'Interior Kafe Malam (Klasik)' }
+                ],
+                (val) => {
+                    const ambientMap: Record<string, string> = {
+                        bg_battle_meadow: 'breeze',
+                        bg_battle_forest: 'fireflies',
+                        bg_battle_barren: 'dust',
+                        bg_battle_volcano: 'embers',
+                        bg_battle: 'steam'
+                    };
+                    this.mutateTask(idx, (t) => {
+                        t.stageOverride = {
+                            ...(t.stageOverride ?? {}),
+                            bgKey: val,
+                            ambientFx: (ambientMap[val] ?? 'steam') as NonNullable<TaskDef['stageOverride']>['ambientFx']
+                        };
+                    });
+                    this.cb.onSectionChanged('orders', 'BattleScene', { taskId: task.id });
+                }
+            ),
             createTextField('Teks Cerita di Tiket Order', task.flavorText, (val) =>
                 this.mutateTask(idx, (t) => {
                     t.flavorText = val;

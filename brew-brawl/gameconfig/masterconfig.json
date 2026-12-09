@@ -4,10 +4,10 @@
     "configId": "brew-brawl-master-v1",
     "version": "1.1.0",
     "locale": "id-ID",
-    "brandName": "Kopi Dimensi",
+    "brandName": "Dimensi Lain CW COFFE ",
     "brandTag": "MINIGAME KAFE",
     "gameTitle": "BREW BRAWL",
-    "subtitle": "Shift Isekai",
+    "subtitle": "",
     "showDemoBar": true
   },
   "render": {
@@ -21,7 +21,7 @@
   },
   "theme": {
     "palette": {
-      "primary": "#D97736",
+      "primary": "#DF6C20",
       "primaryDark": "#A4471E",
       "secondary": "#F4E4C8",
       "accent": "#F2B705",
@@ -65,6 +65,10 @@
       "bg_title": "./assets/backgrounds/bg_title.png",
       "bg_board": "./assets/backgrounds/bg_board.png",
       "bg_battle": "./assets/backgrounds/bg_battle.png",
+      "bg_battle_forest": "./assets/backgrounds/bg_battle_forest.png",
+      "bg_battle_barren": "./assets/backgrounds/bg_battle_barren.png",
+      "bg_battle_meadow": "./assets/backgrounds/bg_battle_meadow.png",
+      "bg_battle_volcano": "./assets/backgrounds/bg_battle_volcano.png",
       "ui_btn_primary": "./assets/ui/btn_primary_9slice.png",
       "ui_btn_secondary": "./assets/ui/btn_secondary_9slice.png",
       "ui_btn_endturn": "./assets/ui/btn_endturn_9slice.png",
@@ -111,10 +115,30 @@
         "frameWidth": 64,
         "frameHeight": 64,
         "animations": {
-          "idle": { "start": 0, "end": 2, "frameRate": 5, "repeat": -1 },
-          "attack": { "start": 3, "end": 5, "frameRate": 12, "repeat": 0 },
-          "hit": { "start": 6, "end": 7, "frameRate": 10, "repeat": 0 },
-          "dead": { "start": 8, "end": 9, "frameRate": 6, "repeat": 0 }
+          "idle": {
+            "start": 0,
+            "end": 2,
+            "frameRate": 5,
+            "repeat": -1
+          },
+          "attack": {
+            "start": 3,
+            "end": 5,
+            "frameRate": 12,
+            "repeat": 0
+          },
+          "hit": {
+            "start": 6,
+            "end": 7,
+            "frameRate": 10,
+            "repeat": 0
+          },
+          "dead": {
+            "start": 8,
+            "end": 9,
+            "frameRate": 6,
+            "repeat": 0
+          }
         }
       },
       "enemy_bean_grizzly": {
@@ -122,10 +146,30 @@
         "frameWidth": 64,
         "frameHeight": 64,
         "animations": {
-          "idle": { "start": 0, "end": 2, "frameRate": 5, "repeat": -1 },
-          "attack": { "start": 3, "end": 5, "frameRate": 12, "repeat": 0 },
-          "hit": { "start": 6, "end": 7, "frameRate": 10, "repeat": 0 },
-          "dead": { "start": 8, "end": 9, "frameRate": 6, "repeat": 0 }
+          "idle": {
+            "start": 0,
+            "end": 2,
+            "frameRate": 5,
+            "repeat": -1
+          },
+          "attack": {
+            "start": 3,
+            "end": 5,
+            "frameRate": 12,
+            "repeat": 0
+          },
+          "hit": {
+            "start": 6,
+            "end": 7,
+            "frameRate": 10,
+            "repeat": 0
+          },
+          "dead": {
+            "start": 8,
+            "end": 9,
+            "frameRate": 6,
+            "repeat": 0
+          }
         }
       },
       "enemy_leaf_slime": {
@@ -133,10 +177,30 @@
         "frameWidth": 64,
         "frameHeight": 64,
         "animations": {
-          "idle": { "start": 0, "end": 2, "frameRate": 5, "repeat": -1 },
-          "attack": { "start": 3, "end": 5, "frameRate": 12, "repeat": 0 },
-          "hit": { "start": 6, "end": 7, "frameRate": 10, "repeat": 0 },
-          "dead": { "start": 8, "end": 9, "frameRate": 6, "repeat": 0 }
+          "idle": {
+            "start": 0,
+            "end": 2,
+            "frameRate": 5,
+            "repeat": -1
+          },
+          "attack": {
+            "start": 3,
+            "end": 5,
+            "frameRate": 12,
+            "repeat": 0
+          },
+          "hit": {
+            "start": 6,
+            "end": 7,
+            "frameRate": 10,
+            "repeat": 0
+          },
+          "dead": {
+            "start": 8,
+            "end": 9,
+            "frameRate": 6,
+            "repeat": 0
+          }
         }
       },
       "enemy_butter_golem": {
@@ -144,10 +208,30 @@
         "frameWidth": 64,
         "frameHeight": 64,
         "animations": {
-          "idle": { "start": 0, "end": 2, "frameRate": 5, "repeat": -1 },
-          "attack": { "start": 3, "end": 5, "frameRate": 12, "repeat": 0 },
-          "hit": { "start": 6, "end": 7, "frameRate": 10, "repeat": 0 },
-          "dead": { "start": 8, "end": 9, "frameRate": 6, "repeat": 0 }
+          "idle": {
+            "start": 0,
+            "end": 2,
+            "frameRate": 5,
+            "repeat": -1
+          },
+          "attack": {
+            "start": 3,
+            "end": 5,
+            "frameRate": 12,
+            "repeat": 0
+          },
+          "hit": {
+            "start": 6,
+            "end": 7,
+            "frameRate": 10,
+            "repeat": 0
+          },
+          "dead": {
+            "start": 8,
+            "end": 9,
+            "frameRate": 6,
+            "repeat": 0
+          }
         }
       },
       "enemy_chashu_boar": {
@@ -155,10 +239,30 @@
         "frameWidth": 64,
         "frameHeight": 64,
         "animations": {
-          "idle": { "start": 0, "end": 2, "frameRate": 5, "repeat": -1 },
-          "attack": { "start": 3, "end": 5, "frameRate": 12, "repeat": 0 },
-          "hit": { "start": 6, "end": 7, "frameRate": 10, "repeat": 0 },
-          "dead": { "start": 8, "end": 9, "frameRate": 6, "repeat": 0 }
+          "idle": {
+            "start": 0,
+            "end": 2,
+            "frameRate": 5,
+            "repeat": -1
+          },
+          "attack": {
+            "start": 3,
+            "end": 5,
+            "frameRate": 12,
+            "repeat": 0
+          },
+          "hit": {
+            "start": 6,
+            "end": 7,
+            "frameRate": 10,
+            "repeat": 0
+          },
+          "dead": {
+            "start": 8,
+            "end": 9,
+            "frameRate": 6,
+            "repeat": 0
+          }
         }
       },
       "enemy_nori_kraken": {
@@ -166,10 +270,30 @@
         "frameWidth": 64,
         "frameHeight": 64,
         "animations": {
-          "idle": { "start": 0, "end": 2, "frameRate": 5, "repeat": -1 },
-          "attack": { "start": 3, "end": 5, "frameRate": 12, "repeat": 0 },
-          "hit": { "start": 6, "end": 7, "frameRate": 10, "repeat": 0 },
-          "dead": { "start": 8, "end": 9, "frameRate": 6, "repeat": 0 }
+          "idle": {
+            "start": 0,
+            "end": 2,
+            "frameRate": 5,
+            "repeat": -1
+          },
+          "attack": {
+            "start": 3,
+            "end": 5,
+            "frameRate": 12,
+            "repeat": 0
+          },
+          "hit": {
+            "start": 6,
+            "end": 7,
+            "frameRate": 10,
+            "repeat": 0
+          },
+          "dead": {
+            "start": 8,
+            "end": 9,
+            "frameRate": 6,
+            "repeat": 0
+          }
         }
       }
     },
@@ -200,7 +324,12 @@
     "components": {
       "primaryButton": {
         "textureKey": "ui_btn_primary",
-        "nineSlice": { "left": 16, "right": 16, "top": 16, "bottom": 16 },
+        "nineSlice": {
+          "left": 16,
+          "right": 16,
+          "top": 16,
+          "bottom": 16
+        },
         "textColor": "#FFF8EC",
         "strokeColor": "#1E1410",
         "strokeThickness": 4,
@@ -215,7 +344,12 @@
       },
       "secondaryButton": {
         "textureKey": "ui_btn_secondary",
-        "nineSlice": { "left": 16, "right": 16, "top": 16, "bottom": 16 },
+        "nineSlice": {
+          "left": 16,
+          "right": 16,
+          "top": 16,
+          "bottom": 16
+        },
         "textColor": "#2B1B17",
         "strokeColor": "#1E1410",
         "strokeThickness": 0,
@@ -230,7 +364,12 @@
       },
       "endTurnButton": {
         "textureKey": "ui_btn_endturn",
-        "nineSlice": { "left": 14, "right": 14, "top": 14, "bottom": 14 },
+        "nineSlice": {
+          "left": 14,
+          "right": 14,
+          "top": 14,
+          "bottom": 14
+        },
         "textColor": "#FFF8EC",
         "strokeColor": "#1E1410",
         "strokeThickness": 4,
@@ -246,7 +385,12 @@
       },
       "hudButton": {
         "textureKey": "ui_btn_hud",
-        "nineSlice": { "left": 10, "right": 10, "top": 10, "bottom": 10 },
+        "nineSlice": {
+          "left": 10,
+          "right": 10,
+          "top": 10,
+          "bottom": 10
+        },
         "textColor": "#2B1B17",
         "strokeColor": "#1E1410",
         "strokeThickness": 0,
@@ -260,13 +404,23 @@
       },
       "panel": {
         "textureKey": "ui_panel",
-        "nineSlice": { "left": 20, "right": 20, "top": 20, "bottom": 20 }
+        "nineSlice": {
+          "left": 20,
+          "right": 20,
+          "top": 20,
+          "bottom": 20
+        }
       },
       "cardFrame": {
         "textureKey": "ui_card_frame",
-        "nineSlice": { "left": 12, "right": 12, "top": 12, "bottom": 12 },
+        "nineSlice": {
+          "left": 12,
+          "right": 12,
+          "top": 12,
+          "bottom": 12
+        },
         "states": {
-          "idleScale": 1.0,
+          "idleScale": 1,
           "hoverScale": 1.04,
           "pressedScale": 0.96,
           "disabledAlpha": 0.45
@@ -288,7 +442,12 @@
       },
       "receiptPaper": {
         "textureKey": "ui_receipt_paper",
-        "nineSlice": { "left": 18, "right": 18, "top": 18, "bottom": 18 }
+        "nineSlice": {
+          "left": 18,
+          "right": 18,
+          "top": 18,
+          "bottom": 18
+        }
       }
     },
     "icons": {
@@ -308,7 +467,7 @@
     "layout": {
       "title": {
         "showPortalRing": true,
-        "showMicroGuide": true,
+        "showMicroGuide": false,
         "sparkleCount": 10,
         "portalSheetKey": "portal_isekai",
         "portalFrameWidth": 96,
@@ -336,17 +495,26 @@
         "fanInspectLiftPx": 48,
         "fanInspectScale": 1.14,
         "showHelperStrip": true,
-        "heroScale": 1.0,
-        "enemyScale": 1.0
+        "heroScale": 1,
+        "enemyScale": 1
       }
     },
     "copy": {
       "tagline": "Pramusaji Terjebak di Dimensi Kafe!",
       "startButton": "MULAI SHIFT",
       "microGuide": [
-        { "step": "1", "label": "Pilih Order" },
-        { "step": "2", "label": "Tap Kartu" },
-        { "step": "3", "label": "Sajikan!" }
+        {
+          "step": "1",
+          "label": "Pilih Order"
+        },
+        {
+          "step": "2",
+          "label": "Tap Kartu"
+        },
+        {
+          "step": "3",
+          "label": "Sajikan!"
+        }
       ],
       "taskBoardTitle": "PAPAN PESANAN HARIAN",
       "taskBoardHint": "Pilih pesanan & buru monster bahannya!",
@@ -464,7 +632,12 @@
       "iconKey": "icon_portafilter",
       "shortLabel": "DMG 6",
       "description": "Pukul monster dengan portafilter besi.",
-      "effects": [{ "type": "DAMAGE", "value": 6 }]
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 6
+        }
+      ]
     },
     {
       "id": "card_boiling_steam",
@@ -474,7 +647,12 @@
       "iconKey": "icon_steam",
       "shortLabel": "DMG 11",
       "description": "Semburan uap mesin espresso bertekanan tinggi.",
-      "effects": [{ "type": "DAMAGE", "value": 11 }]
+      "effects": [
+        {
+          "type": "DAMAGE",
+          "value": 11
+        }
+      ]
     },
     {
       "id": "card_tray_parry",
@@ -482,9 +660,14 @@
       "category": "DEFEND",
       "cost": 1,
       "iconKey": "icon_tray",
-      "shortLabel": "BLK +6",
+      "shortLabel": "BLOCK +6",
       "description": "Tangkis cakaran monster dengan nampan baja.",
-      "effects": [{ "type": "BLOCK", "value": 6 }]
+      "effects": [
+        {
+          "type": "BLOCK",
+          "value": 6
+        }
+      ]
     },
     {
       "id": "card_apron_dodge",
@@ -492,11 +675,17 @@
       "category": "DEFEND",
       "cost": 1,
       "iconKey": "icon_apron",
-      "shortLabel": "BLK +4 | +1",
+      "shortLabel": "BLOCK +4",
       "description": "Tangkis +4 dan ambil 1 kartu tambahan.",
       "effects": [
-        { "type": "BLOCK", "value": 4 },
-        { "type": "DRAW", "value": 1 }
+        {
+          "type": "BLOCK",
+          "value": 4
+        },
+        {
+          "type": "DRAW",
+          "value": 1
+        }
       ]
     },
     {
@@ -507,7 +696,12 @@
       "iconKey": "icon_doubleshot",
       "shortLabel": "NEXT 2X",
       "description": "Serangan berikutnya menghasilkan 2x damage.",
-      "effects": [{ "type": "BUFF_NEXT_ATTACK_MULTIPLIER", "value": 2 }]
+      "effects": [
+        {
+          "type": "BUFF_NEXT_ATTACK_MULTIPLIER",
+          "value": 2
+        }
+      ]
     },
     {
       "id": "card_quick_sip",
@@ -517,7 +711,12 @@
       "iconKey": "icon_quicksip",
       "shortLabel": "HEAL +6",
       "description": "Seruput cepat untuk memulihkan 6 HP.",
-      "effects": [{ "type": "HEAL", "value": 6 }]
+      "effects": [
+        {
+          "type": "HEAL",
+          "value": 6
+        }
+      ]
     }
   ],
   "enemies": [
@@ -531,9 +730,24 @@
       "dropItemName": "Biji Espresso Murni",
       "intentPattern": "SEQUENTIAL",
       "intentLoop": [
-        { "type": "ATTACK", "value": 6, "iconKey": "intent_attack", "label": "Cakar Sangrai" },
-        { "type": "BLOCK", "value": 5, "iconKey": "intent_block", "label": "Kulit Gosong" },
-        { "type": "HEAVY_ATTACK", "value": 10, "iconKey": "intent_heavy", "label": "Tindihan Kafein" }
+        {
+          "type": "ATTACK",
+          "value": 6,
+          "iconKey": "intent_attack",
+          "label": "Cakar Sangrai"
+        },
+        {
+          "type": "BLOCK",
+          "value": 5,
+          "iconKey": "intent_block",
+          "label": "Kulit Gosong"
+        },
+        {
+          "type": "HEAVY_ATTACK",
+          "value": 10,
+          "iconKey": "intent_heavy",
+          "label": "Tindihan Kafein"
+        }
       ]
     },
     {
@@ -546,9 +760,24 @@
       "dropItemName": "Bubuk Ceremonial Matcha",
       "intentPattern": "SEQUENTIAL",
       "intentLoop": [
-        { "type": "ATTACK", "value": 5, "iconKey": "intent_attack", "label": "Cipratan Pekat" },
-        { "type": "ATTACK", "value": 7, "iconKey": "intent_attack", "label": "Lompatan Lengket" },
-        { "type": "BLOCK", "value": 6, "iconKey": "intent_block", "label": "Gelembung Busa" }
+        {
+          "type": "ATTACK",
+          "value": 5,
+          "iconKey": "intent_attack",
+          "label": "Cipratan Pekat"
+        },
+        {
+          "type": "ATTACK",
+          "value": 7,
+          "iconKey": "intent_attack",
+          "label": "Lompatan Lengket"
+        },
+        {
+          "type": "BLOCK",
+          "value": 6,
+          "iconKey": "intent_block",
+          "label": "Gelembung Busa"
+        }
       ]
     },
     {
@@ -561,9 +790,24 @@
       "dropItemName": "Adonan Mentega Emas",
       "intentPattern": "SEQUENTIAL",
       "intentLoop": [
-        { "type": "BLOCK", "value": 7, "iconKey": "intent_block", "label": "Lapisan Pastry" },
-        { "type": "HEAVY_ATTACK", "value": 11, "iconKey": "intent_heavy", "label": "Hantaman Oven" },
-        { "type": "ATTACK", "value": 6, "iconKey": "intent_attack", "label": "Remah Tajam" }
+        {
+          "type": "BLOCK",
+          "value": 7,
+          "iconKey": "intent_block",
+          "label": "Lapisan Pastry"
+        },
+        {
+          "type": "HEAVY_ATTACK",
+          "value": 11,
+          "iconKey": "intent_heavy",
+          "label": "Hantaman Oven"
+        },
+        {
+          "type": "ATTACK",
+          "value": 6,
+          "iconKey": "intent_attack",
+          "label": "Remah Tajam"
+        }
       ]
     },
     {
@@ -576,9 +820,24 @@
       "dropItemName": "Irisan Chashu Empuk",
       "intentPattern": "SEQUENTIAL",
       "intentLoop": [
-        { "type": "ATTACK", "value": 6, "iconKey": "intent_attack", "label": "Serudukan Panas" },
-        { "type": "BLOCK", "value": 5, "iconKey": "intent_block", "label": "Kulit Karamel" },
-        { "type": "HEAVY_ATTACK", "value": 11, "iconKey": "intent_heavy", "label": "Amukan Wajan" }
+        {
+          "type": "ATTACK",
+          "value": 6,
+          "iconKey": "intent_attack",
+          "label": "Serudukan Panas"
+        },
+        {
+          "type": "BLOCK",
+          "value": 5,
+          "iconKey": "intent_block",
+          "label": "Kulit Karamel"
+        },
+        {
+          "type": "HEAVY_ATTACK",
+          "value": 11,
+          "iconKey": "intent_heavy",
+          "label": "Amukan Wajan"
+        }
       ]
     },
     {
@@ -591,9 +850,24 @@
       "dropItemName": "Kaldu Shoyu Laut Dalam",
       "intentPattern": "SEQUENTIAL",
       "intentLoop": [
-        { "type": "ATTACK", "value": 5, "iconKey": "intent_attack", "label": "Cambuk Nori" },
-        { "type": "ATTACK", "value": 8, "iconKey": "intent_attack", "label": "Tinta Shoyu" },
-        { "type": "BLOCK", "value": 6, "iconKey": "intent_block", "label": "Balutan Rumput Laut" }
+        {
+          "type": "ATTACK",
+          "value": 5,
+          "iconKey": "intent_attack",
+          "label": "Cambuk Nori"
+        },
+        {
+          "type": "ATTACK",
+          "value": 8,
+          "iconKey": "intent_attack",
+          "label": "Tinta Shoyu"
+        },
+        {
+          "type": "BLOCK",
+          "value": 6,
+          "iconKey": "intent_block",
+          "label": "Balutan Rumput Laut"
+        }
       ]
     }
   ],
@@ -608,7 +882,13 @@
       "flavorText": "Pelanggan butuh kafein darurat. Kalahkan Bean Grizzly!",
       "rewardPoints": 150,
       "receiptNote": "Ekstraksi sempurna tanpa ampas.",
-      "unlockRule": { "type": "NONE" }
+      "stageOverride": {
+        "bgKey": "bg_battle_meadow",
+        "ambientFx": "breeze"
+      },
+      "unlockRule": {
+        "type": "NONE"
+      }
     },
     {
       "id": "task_matcha_latte",
@@ -620,7 +900,13 @@
       "flavorText": "Kumpulkan bubuk teh murni dari Matcha Slime.",
       "rewardPoints": 200,
       "receiptNote": "Aroma teh hijau yang menenangkan.",
-      "unlockRule": { "type": "NONE" }
+      "stageOverride": {
+        "bgKey": "bg_battle_forest",
+        "ambientFx": "fireflies"
+      },
+      "unlockRule": {
+        "type": "NONE"
+      }
     },
     {
       "id": "task_tonkotsu",
@@ -632,7 +918,13 @@
       "flavorText": "Menu spesial kafe! Kalahkan Chashu Boar untuk kuah gurih.",
       "rewardPoints": 220,
       "receiptNote": "Kuah kental dimasak 12 jam penuh.",
-      "unlockRule": { "type": "NONE" }
+      "stageOverride": {
+        "bgKey": "bg_battle_barren",
+        "ambientFx": "dust"
+      },
+      "unlockRule": {
+        "type": "NONE"
+      }
     },
     {
       "id": "task_shoyu",
@@ -644,7 +936,13 @@
       "flavorText": "Rebut kaldu laut dalam dari Nori Kraken!",
       "rewardPoints": 240,
       "receiptNote": "Gurih ringan dengan nori super renyah.",
-      "unlockRule": { "type": "NONE" }
+      "stageOverride": {
+        "bgKey": "bg_battle_forest",
+        "ambientFx": "fireflies"
+      },
+      "unlockRule": {
+        "type": "NONE"
+      }
     },
     {
       "id": "task_croissant",
@@ -656,7 +954,13 @@
       "flavorText": "Tumbangkan Butter Golem demi pastry paling renyah!",
       "rewardPoints": 300,
       "receiptNote": "Renyah di luar, lembut di dalam.",
-      "unlockRule": { "type": "NONE" }
+      "stageOverride": {
+        "bgKey": "bg_battle_volcano",
+        "ambientFx": "embers"
+      },
+      "unlockRule": {
+        "type": "NONE"
+      }
     }
   ],
   "receiptRanks": [

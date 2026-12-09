@@ -64,8 +64,11 @@ export interface UnlockRule {
     minCompletedCount?: number;
 }
 
+export type StageAmbientFxType = 'fireflies' | 'dust' | 'breeze' | 'embers' | 'steam' | 'none';
+
 export interface StageOverride {
     bgKey?: string;
+    ambientFx?: StageAmbientFxType;
     bgmKey?: string;
     bgStageTop?: string;
     bgStageBottom?: string;

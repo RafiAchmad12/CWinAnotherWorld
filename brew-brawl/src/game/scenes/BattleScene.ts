@@ -12,7 +12,7 @@ import { AudioManager } from '../systems/AudioManager';
 import { BattleEngine } from '../systems/BattleEngine';
 import { emitGameOutput } from '../systems/EventBus';
 import { GameStore } from '../systems/GameStore';
-import type { CardCategory, TaskDef } from '../types/config';
+import type { CardCategory, StageAmbientFxType, TaskDef } from '../types/config';
 import type { CardInstance } from '../types/game';
 
 interface BattleSceneInitData {
@@ -334,6 +334,9 @@ export class BattleScene extends Scene {
             g.fillRect(0, floorY, w, 6);
         }
 
+        // Dynamic living environmental motion per biome
+        this.spawnStageAmbientFx(w, bgKey, task.stageOverride?.ambientFx);
+
         // Bottom stage border
         this.add.rectangle(w / 2, this.stripTopY - 2, w, 4, hexToNumber(p.ink)).setDepth(5);
 
@@ -551,6 +554,183 @@ export class BattleScene extends Scene {
                 })
                 .setOrigin(0.5)
                 .setDepth(8);
+        }
+    }
+
+    private spawnStageAmbientFx(w: number, bgKey: string, explicitFx?: StageAmbientFxType): void {
+        let mode: StageAmbientFxType = explicitFx ?? 'steam';
+        if (!explicitFx) {
+            if (bgKey.includes('forest')) mode = 'fireflies';
+            else if (bgKey.includes('barren')) mode = 'dust';
+            else if (bgKey.includes('meadow')) mode = 'breeze';
+            else if (bgKey.includes('volcano')) mode = 'embers';
+        }
+        if (mode === 'none') return;
+
+        const p = GameStore.getConfig().theme.palette;
+        const stageTop = this.stageTopY;
+        const stageH = this.stageHeight;
+        const ambientLayer = this.add.container(0, 0).setDepth(3);
+
+        if (mode === 'fireflies') {
+            const runeGlow = this.add.ellipse(w / 2, stageTop + stageH * 0.48, 86, 124, hexToNumber(p.shieldBar), 0.18);
+            ambientLayer.add(runeGlow);
+            this.tweens.add({
+                targets: runeGlow,
+                alpha: 0.36,
+                scaleX: 1.15,
+                scaleY: 1.1,
+                duration: 1500,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut'
+            });
+            for (let i = 0; i < 12; i++) {
+                const fx = 34 + ((i * 63) % (w - 68));
+                const fy = stageTop + 42 + ((i * 47) % Math.round(stageH * 0.68));
+                const col = i % 3 === 0 ? hexToNumber(p.textLight) : i % 2 === 0 ? hexToNumber(p.shieldBar) : hexToNumber(p.cardUtility);
+                const halo = this.add.circle(fx, fy, 9, col, 0.22);
+                const dot = this.add.rectangle(fx, fy, 6, 6, col);
+                ambientLayer.add([halo, dot]);
+                this.tweens.add({
+                    targets: [halo, dot],
+                    x: fx + (i % 2 === 0 ? 22 : -22),
+                    y: fy - 18 - (i % 3) * 8,
+                    alpha: 0.25,
+                    duration: 1600 + (i % 4) * 380,
+                    yoyo: true,
+                    repeat: -1,
+                    ease: 'Sine.easeInOut',
+                    delay: i * 170
+                });
+            }
+            return;
+        }
+
+        if (mode === 'dust') {
+            const sunHaze = this.add.ellipse(w / 2, stageTop + stageH * 0.38, 170, 90, hexToNumber(p.accent), 0.14);
+            ambientLayer.add(sunHaze);
+            this.tweens.add({
+                targets: sunHaze,
+                alpha: 0.28,
+                scaleX: 1.18,
+                duration: 1800,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut'
+            });
+            for (let i = 0; i < 10; i++) {
+                const startX = -20 - (i % 3) * 40;
+                const sy = stageTop + 70 + ((i * 49) % Math.round(stageH * 0.65));
+                const dust = this.add.rectangle(startX, sy, 14 + (i % 3) * 8, 4, hexToNumber(i % 2 === 0 ? p.accent : p.primary), 0.42);
+                ambientLayer.add(dust);
+                this.tweens.add({
+                    targets: dust,
+                    x: w + 40,
+                    y: sy + (i % 2 === 0 ? -12 : 10),
+                    alpha: 0.08,
+                    duration: 2100 + (i % 4) * 450,
+                    repeat: -1,
+                    delay: i * 240
+                });
+            }
+            return;
+        }
+
+        if (mode === 'breeze') {
+            for (let cIdx = 0; cIdx < 3; cIdx++) {
+                const cy = stageTop + 42 + cIdx * 36;
+                const startX = 60 + cIdx * 210;
+                const wisp = this.add.rectangle(startX, cy, 88 + cIdx * 22, 14, hexToNumber(p.textLight), 0.24);
+                ambientLayer.add(wisp);
+                this.tweens.add({
+                    targets: wisp,
+                    x: w + 90,
+                    duration: 9000 + cIdx * 1800,
+                    repeat: -1,
+                    onRepeat: () => {
+                        wisp.x = -90;
+                    }
+                });
+            }
+            for (let i = 0; i < 10; i++) {
+                const sx = w + 16 + (i % 4) * 32;
+                const sy = stageTop + 36 + ((i * 53) % Math.round(stageH * 0.56));
+                const leaf = this.add
+                    .rectangle(sx, sy, 7, 5, hexToNumber(i % 2 === 0 ? p.hpBarHero : p.accent), 0.78)
+                    .setAngle(25);
+                ambientLayer.add(leaf);
+                this.tweens.add({
+                    targets: leaf,
+                    x: -30,
+                    y: sy + 95,
+                    angle: 190,
+                    duration: 3200 + (i % 4) * 520,
+                    repeat: -1,
+                    delay: i * 310
+                });
+            }
+            return;
+        }
+
+        if (mode === 'embers') {
+            const magmaGlow = this.add.rectangle(w / 2, stageTop + stageH * 0.62, w, 96, hexToNumber(p.hpBarEnemy), 0.14);
+            ambientLayer.add(magmaGlow);
+            this.tweens.add({
+                targets: magmaGlow,
+                alpha: 0.3,
+                duration: 1100,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut'
+            });
+            for (let i = 0; i < 14; i++) {
+                const ex = 28 + ((i * 51) % (w - 56));
+                const startY = stageTop + Math.round(stageH * 0.68) + (i % 3) * 14;
+                const col = i % 3 === 0 ? hexToNumber(p.accent) : i % 2 === 0 ? hexToNumber(p.primary) : hexToNumber(p.hpBarEnemy);
+                const ember = this.add.rectangle(ex, startY, i % 3 === 0 ? 7 : 5, i % 3 === 0 ? 7 : 5, col, 0.92);
+                ambientLayer.add(ember);
+                this.tweens.add({
+                    targets: ember,
+                    x: ex + (i % 2 === 0 ? 28 : -28),
+                    y: stageTop + 26 + (i % 4) * 24,
+                    alpha: 0.08,
+                    scale: 0.4,
+                    duration: 1700 + (i % 5) * 340,
+                    repeat: -1,
+                    ease: 'Quad.easeOut',
+                    delay: i * 160
+                });
+            }
+            return;
+        }
+
+        // Default Café cozy warm steam & lamp flicker
+        for (const lx of [236, 484]) {
+            const lampHalo = this.add.circle(lx, stageTop + 56, 36, hexToNumber(p.accent), 0.14);
+            ambientLayer.add(lampHalo);
+            this.tweens.add({
+                targets: lampHalo,
+                alpha: 0.26,
+                scale: 1.12,
+                duration: 1400,
+                yoyo: true,
+                repeat: -1
+            });
+        }
+        for (let i = 0; i < 6; i++) {
+            const sx = 240 + i * 48;
+            const sy = stageTop + Math.round(stageH * 0.56);
+            const steam = this.add.rectangle(sx, sy, 8, 8, hexToNumber(p.secondary), 0.3);
+            ambientLayer.add(steam);
+            this.tweens.add({
+                targets: steam,
+                y: sy - 64,
+                alpha: 0,
+                duration: 2100 + i * 240,
+                repeat: -1,
+                delay: i * 320
+            });
         }
     }
 

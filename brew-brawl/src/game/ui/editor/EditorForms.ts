@@ -534,6 +534,7 @@ export class NonItEditorController {
                 title: 'Layar Awal (Portal)',
                 fields: [
                     { key: 'tagline', label: 'Tagline Utama' },
+                    { key: 'portalInviteQuote', label: 'Ajakan Barista di Portal' },
                     { key: 'startButton', label: 'Teks Tombol Mulai' }
                 ]
             },
@@ -934,7 +935,7 @@ export class NonItEditorController {
             ...Object.keys(cfg.assets.spritesheets)
         ]);
         return Array.from(known)
-            .filter(Boolean)
+            .filter((key) => Boolean(key) && !key.startsWith('portal_') && !key.startsWith('ui_'))
             .map((key) => {
                 const hasAnim = Boolean(cfg.assets.spritesheets[key]);
                 return { value: key, label: hasAnim ? `${key} (Animasi 4-State)` : key };
@@ -1094,7 +1095,7 @@ export class NonItEditorController {
         deckGrp.append(chipWrap, addRow);
 
         const spriteChoice = createSelectField(
-            'Pilih Sprite / Animasi Karakter',
+            'Pilih Sprite / Animasi Karakter (Battle)',
             cfg.hero.spriteKey,
             this.getCharacterSpriteOptions(cfg),
             (val) => {
@@ -1107,11 +1108,36 @@ export class NonItEditorController {
         );
         grp.appendChild(spriteChoice);
 
+        const portraitKey = cfg.hero.portraitKey || 'hero_barista_portrait';
+        const portraitRow = el('div', 'subitem-row two-col');
+        const portraitThumbWrap = el('div', 'tile-canvas-wrap');
+        portraitThumbWrap.appendChild(createTextureCanvas(portraitKey, 64));
+        const portraitUploadBtn = el('button', 'icon-action-btn');
+        portraitUploadBtn.type = 'button';
+        portraitUploadBtn.append(makeLucideIcon(Upload, 14), el('span', undefined, 'Ganti Art Portal Hero'));
+        portraitUploadBtn.addEventListener('click', () => {
+            this.cb.commitMutation((d) => {
+                const heroObj = this.ensureObj(d, 'hero');
+                if (!heroObj.portraitKey) heroObj.portraitKey = portraitKey;
+            });
+            this.cb.requestImageUpload(portraitKey, 'image');
+        });
+        portraitRow.append(portraitThumbWrap, portraitUploadBtn);
+        grp.append(
+            el('div', 'field-label', 'Art Karakter Layar Portal (Statis Non-Gameplay)'),
+            portraitRow
+        );
+
         const advGrid = el('div', 'form-grid');
         advGrid.append(
             createTextField('Sprite Key Hero', cfg.hero.spriteKey, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'hero').spriteKey = val;
+                }), { mono: true }
+            ),
+            createTextField('Portrait Key Portal Hero', cfg.hero.portraitKey ?? '', (val) =>
+                this.cb.commitMutation((d) => {
+                    this.ensureObj(d, 'hero').portraitKey = val;
                 }), { mono: true }
             ),
             createTextField('Path File PNG Statis Hero', heroUrl, (val) =>

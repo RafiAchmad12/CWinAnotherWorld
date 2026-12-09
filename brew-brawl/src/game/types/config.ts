@@ -99,6 +99,7 @@ export interface HeroDef {
     role: string;
     maxHp: number;
     spriteKey: string;
+    portraitKey?: string;
     weaponName: string;
     startingDeck: string[];
 }
@@ -234,6 +235,7 @@ export interface UiCopy {
     helperCardInspect: string;
     deckPileLabel: string;
     discardPileLabel: string;
+    portalInviteQuote: string;
     floatCritFormat: string;
     floatDamageFormat: string;
     floatBlockFormat: string;
@@ -257,6 +259,11 @@ export interface UiLayoutConfig {
         showPortalRing: boolean;
         showMicroGuide: boolean;
         sparkleCount: number;
+        portalSheetKey: string;
+        portalFrameWidth: number;
+        portalFrameHeight: number;
+        portalFrameCount: number;
+        portalGlowColor: string;
     };
     orderBoard: {
         enableOrderBoard: boolean;

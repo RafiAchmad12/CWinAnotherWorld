@@ -267,6 +267,7 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
         helperCardInspect: asString(rawCopy.helperCardInspect, 'Tap again or swipe up to play!'),
         deckPileLabel: asString(rawCopy.deckPileLabel, 'Deck {count}'),
         discardPileLabel: asString(rawCopy.discardPileLabel, 'Disc {count}'),
+        portalInviteQuote: asString(rawCopy.portalInviteQuote, ''),
         floatCritFormat: asString(rawCopy.floatCritFormat, 'CRIT -{value}!'),
         floatDamageFormat: asString(rawCopy.floatDamageFormat, '-{value}'),
         floatBlockFormat: asString(rawCopy.floatBlockFormat, '+{value} BLK'),
@@ -309,7 +310,12 @@ function normalizeUiLayout(rawLayout: Record<string, unknown>): UiLayoutConfig {
         title: {
             showPortalRing: asBoolean(title.showPortalRing, true),
             showMicroGuide: asBoolean(title.showMicroGuide, true),
-            sparkleCount: asNumber(title.sparkleCount, 8)
+            sparkleCount: asNumber(title.sparkleCount, 8),
+            portalSheetKey: asString(title.portalSheetKey, 'portal_isekai'),
+            portalFrameWidth: Math.max(16, asNumber(title.portalFrameWidth, 96)),
+            portalFrameHeight: Math.max(16, asNumber(title.portalFrameHeight, 96)),
+            portalFrameCount: Math.max(1, asNumber(title.portalFrameCount, 6)),
+            portalGlowColor: asString(title.portalGlowColor, '#4FA8F5')
         },
         orderBoard: {
             enableOrderBoard: asBoolean(board.enableOrderBoard, true),
@@ -663,6 +669,10 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
         role: asString(rawHero.role, ''),
         maxHp: Math.max(1, asNumber(rawHero.maxHp, 30)),
         spriteKey: asString(rawHero.spriteKey, 'hero_default'),
+        portraitKey:
+            typeof rawHero.portraitKey === 'string' && rawHero.portraitKey.length > 0
+                ? rawHero.portraitKey
+                : undefined,
         weaponName: asString(rawHero.weaponName, ''),
         startingDeck: rawDeck.length > 0 ? rawDeck : cards.map((c) => c.id)
     };

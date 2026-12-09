@@ -3,7 +3,6 @@ import { hexToNumber } from '../config/ConfigLoader';
 import {
     createEntityDisplay,
     createNineSliceButton,
-    createPanel,
     createPixelSceneBackdrop,
     resolveFontFamily
 } from '../graphics/ThemedUI';
@@ -19,136 +18,230 @@ export class TitleScene extends Scene {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
         const w = config.render.logicalWidth;
-        const h = config.render.logicalHeight;
         const font = resolveFontFamily(config);
+        const titleLayout = config.ui.layout.title;
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         AudioManager.startBgm(this, 'bgm_title', config);
 
-        // 1. Backdrop
+        // 1. Cozy Night Pixel Café Environment Backdrop (window left, curved crimson counter right)
         createPixelSceneBackdrop(this, 'bg_title', config);
 
-        // 2. Floating Portal Sparkles
-        const sparkleCount = config.ui.layout.title.sparkleCount;
-        for (let i = 0; i < sparkleCount; i++) {
-            const sx = 64 + ((i * 97) % (w - 128));
-            const sy = 140 + ((i * 137) % (h - 380));
-            const rect = this.add
-                .rectangle(sx, sy, 14, 14, hexToNumber(p.accent))
-                .setStrokeStyle(3, hexToNumber(p.ink));
-            this.tweens.add({
-                targets: rect,
-                y: sy - 22,
-                scale: 1.25,
-                alpha: 0.45,
-                duration: 1300 + (i % 4) * 320,
-                yoyo: true,
-                repeat: -1,
-                ease: 'Sine.easeInOut',
-                delay: i * 180
-            });
-        }
+        const enterAdventure = () => {
+            AudioManager.unlock();
+            AudioManager.playSfx(this, 'sfx_ui_tap');
+            if (config.ui.layout.orderBoard.enableOrderBoard) {
+                this.scene.start('OrderBoardScene');
+            } else {
+                const firstTask = config.tasks[0];
+                this.scene.start('BattleScene', { taskId: firstTask.id });
+            }
+        };
 
-        // 3. Brand Header Badge Panel (with Balatro-style offset drop shadow)
+        // 2. Clean Text-Only Game Title Floating Above Environment (Zero White Panel Box)
         this.add
-            .rectangle(w / 2 + 4, 218, 640, 260, hexToNumber(p.ink), 0.55)
-            .setDepth(1);
-        const badgePanel = createPanel(this, w / 2, 210, 640, 260, config.ui.components.panel);
-        badgePanel.setDepth(2);
-
-        const tagText = this.add
-            .text(w / 2, 118, config.meta.brandTag.toUpperCase(), {
+            .text(w / 2 + 5, 134, config.meta.gameTitle, {
                 fontFamily: font,
-                fontSize: '17px',
+                fontSize: '62px',
                 fontStyle: 'bold',
-                color: p.ink
-            })
-            .setOrigin(0.5)
-            .setDepth(4);
-        this.add
-            .rectangle(w / 2, 118, Math.max(250, Math.min(560, tagText.width + 54)), 40, hexToNumber(p.accent))
-            .setStrokeStyle(4, hexToNumber(p.ink))
-            .setDepth(3);
-
-        this.add
-            .text(w / 2, 182, config.meta.gameTitle, {
-                fontFamily: font,
-                fontSize: '46px',
-                fontStyle: 'bold',
-                color: p.primary,
+                color: p.primaryDark,
                 stroke: p.ink,
-                strokeThickness: 8,
+                strokeThickness: 12,
                 align: 'center',
-                wordWrap: { width: 580 }
+                wordWrap: { width: 640 }
             })
             .setOrigin(0.5)
-            .setDepth(4);
+            .setDepth(5);
+
+        this.add
+            .text(w / 2, 128, config.meta.gameTitle, {
+                fontFamily: font,
+                fontSize: '62px',
+                fontStyle: 'bold',
+                color: p.accent,
+                stroke: p.ink,
+                strokeThickness: 10,
+                align: 'center',
+                wordWrap: { width: 640 }
+            })
+            .setOrigin(0.5)
+            .setDepth(6);
 
         const subLine = [config.meta.brandName, config.meta.subtitle].filter(Boolean).join(' • ');
-        this.add
-            .text(w / 2, 240, subLine, {
-                fontFamily: font,
-                fontSize: '20px',
-                fontStyle: 'bold',
-                color: p.textPrimary,
-                align: 'center'
-            })
-            .setOrigin(0.5)
-            .setDepth(4);
+        if (subLine) {
+            this.add
+                .text(w / 2, 200, subLine, {
+                    fontFamily: font,
+                    fontSize: '20px',
+                    fontStyle: 'bold',
+                    color: p.textLight,
+                    stroke: p.ink,
+                    strokeThickness: 6,
+                    align: 'center',
+                    wordWrap: { width: 620 }
+                })
+                .setOrigin(0.5)
+                .setDepth(6);
+        }
 
-        this.add
-            .text(w / 2, 286, config.ui.copy.tagline, {
-                fontFamily: font,
-                fontSize: '18px',
-                color: p.textMuted,
-                align: 'center',
-                wordWrap: { width: 580 }
-            })
-            .setOrigin(0.5)
-            .setDepth(4);
+        // 3. Dynamic Swirling Blue Isekai Portal (Left-Center Stage)
+        const portalX = 224;
+        const portalY = 548;
+        const portalColorHex = titleLayout.portalGlowColor;
+        const portalColorNum = hexToNumber(portalColorHex);
 
-        // 4. Center Portal + Hero Showcase
-        const portalY = 585;
-        if (config.ui.layout.title.showPortalRing) {
-            const outerGlow = this.add
-                .circle(w / 2, portalY, 154, hexToNumber(p.primary), 0.3)
-                .setStrokeStyle(6, hexToNumber(p.ink));
-            const midRing = this.add
-                .circle(w / 2, portalY, 134, hexToNumber(p.primary))
-                .setStrokeStyle(6, hexToNumber(p.ink));
-            const innerRing = this.add.circle(w / 2, portalY, 100, hexToNumber(p.accent));
-
+        if (titleLayout.showPortalRing) {
+            const outerAura = this.add
+                .ellipse(portalX, portalY, 326, 366, portalColorNum, 0.22)
+                .setDepth(2);
+            const midAura = this.add
+                .ellipse(portalX, portalY, 260, 302, portalColorNum, 0.34)
+                .setDepth(2);
             this.tweens.add({
-                targets: [outerGlow, midRing, innerRing],
-                scale: 1.05,
-                duration: 1200,
+                targets: [outerAura, midAura],
+                scaleX: 1.07,
+                scaleY: 1.05,
+                alpha: 0.48,
+                duration: 1350,
                 yoyo: true,
                 repeat: -1,
                 ease: 'Sine.easeInOut'
             });
+
+            const portalKey = titleLayout.portalSheetKey;
+            const spinAnim = `${portalKey}:spin`;
+            let portalObj: Phaser.GameObjects.Sprite | Phaser.GameObjects.Container;
+
+            if (portalKey && this.textures.exists(portalKey) && this.anims.exists(spinAnim)) {
+                const portalSprite = this.add
+                    .sprite(portalX, portalY, portalKey, '0')
+                    .setDisplaySize(296, 296)
+                    .setDepth(3);
+                portalSprite.play(spinAnim);
+                portalObj = portalSprite;
+            } else {
+                const fallbackRing = this.add.container(portalX, portalY).setDepth(3);
+                const rOuter = this.add
+                    .ellipse(0, 0, 210, 256, portalColorNum, 0.5)
+                    .setStrokeStyle(6, hexToNumber(p.ink));
+                const rInner = this.add
+                    .ellipse(0, 0, 148, 194, hexToNumber(p.textLight), 0.72)
+                    .setStrokeStyle(4, portalColorNum);
+                fallbackRing.add([rOuter, rInner]);
+                portalObj = fallbackRing;
+            }
+
+            this.tweens.add({
+                targets: portalObj,
+                y: portalY - 7,
+                duration: 1600,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut'
+            });
+
+            // Portal itself is tappable to jump straight into the adventure
+            portalObj.setInteractive({ useHandCursor: true });
+            portalObj.on('pointerover', () => {
+                portalObj.setScale(portalObj.scale * 1.04);
+            });
+            portalObj.on('pointerout', () => {
+                if (portalObj instanceof Phaser.GameObjects.Sprite) {
+                    portalObj.setDisplaySize(296, 296);
+                } else {
+                    portalObj.setScale(1);
+                }
+            });
+            portalObj.on('pointerup', enterAdventure);
+
+            // Swirling & inward-pulled pixel sparkles around the blue portal
+            const sparkleCount = Math.max(4, titleLayout.sparkleCount);
+            for (let i = 0; i < sparkleCount; i++) {
+                const startAngle = ((Math.PI * 2) / sparkleCount) * i;
+                const radiusX = 115 + (i % 3) * 28;
+                const radiusY = 148 + (i % 2) * 26;
+                const sx = portalX + Math.cos(startAngle) * radiusX;
+                const sy = portalY + Math.sin(startAngle) * radiusY;
+                const moteColor = i % 2 === 0 ? hexToNumber(p.textLight) : portalColorNum;
+                const mote = this.add
+                    .rectangle(sx, sy, i % 3 === 0 ? 10 : 7, i % 3 === 0 ? 10 : 7, moteColor)
+                    .setStrokeStyle(2, hexToNumber(p.ink))
+                    .setDepth(4);
+
+                this.tweens.add({
+                    targets: mote,
+                    x: portalX + Math.cos(startAngle + 0.5) * (radiusX * 0.45),
+                    y: portalY + Math.sin(startAngle + 0.5) * (radiusY * 0.45),
+                    alpha: 0.15,
+                    scale: 0.55,
+                    duration: 1200 + (i % 4) * 260,
+                    repeat: -1,
+                    ease: 'Cubic.easeIn',
+                    delay: i * 160
+                });
+            }
         }
 
-        const heroSprite = createEntityDisplay(this, w / 2, portalY - 4, config.hero.spriteKey, 164, 164).setDepth(5);
+        // 4. Static Non-Gameplay Hero Key-Art Portrait (Leaning on Right Red Counter, Inviting Toward Portal)
+        const portraitKey =
+            config.hero.portraitKey && this.textures.exists(config.hero.portraitKey)
+                ? config.hero.portraitKey
+                : config.hero.spriteKey;
+        const isDedicatedPortrait = Boolean(
+            config.hero.portraitKey && portraitKey === config.hero.portraitKey
+        );
 
-        this.tweens.add({
-            targets: heroSprite,
-            y: portalY - 14,
-            duration: 450,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Stepped',
-            easeParams: [2]
-        });
+        const heroX = 528;
+        const heroY = 584;
+        if (isDedicatedPortrait) {
+            const portraitImg = this.add.image(heroX, heroY, portraitKey).setDisplaySize(304, 304).setDepth(4);
+            // Crop cleanly at hip/counter rim so legs tuck naturally behind the curved crimson table
+            const srcImg = portraitImg.texture.getSourceImage();
+            if (srcImg && srcImg.width > 0 && srcImg.height > 0) {
+                portraitImg.setCrop(0, 0, srcImg.width, Math.round(srcImg.height * 0.79));
+            }
+        } else {
+            createEntityDisplay(this, heroX, heroY, portraitKey, 200, 200, false).setDepth(4);
+        }
+
+        // Optional in-character invitation callout cleanly in dark upper-right wall space
+        if (config.ui.copy.portalInviteQuote) {
+            const bubbleX = 496;
+            const bubbleY = 304;
+            this.add
+                .rectangle(bubbleX + 3, bubbleY + 3, 308, 54, hexToNumber(p.ink), 0.45)
+                .setDepth(4);
+            this.add
+                .rectangle(bubbleX, bubbleY, 308, 54, hexToNumber(p.panelBg))
+                .setStrokeStyle(4, hexToNumber(p.ink))
+                .setDepth(5);
+            this.add
+                .rectangle(bubbleX + 24, bubbleY + 29, 12, 12, hexToNumber(p.panelBg))
+                .setAngle(45)
+                .setStrokeStyle(3, hexToNumber(p.ink))
+                .setDepth(4);
+            this.add
+                .text(bubbleX, bubbleY, config.ui.copy.portalInviteQuote, {
+                    fontFamily: font,
+                    fontSize: '13px',
+                    fontStyle: 'bold',
+                    color: p.textPrimary,
+                    align: 'center',
+                    wordWrap: { width: 282 }
+                })
+                .setOrigin(0.5)
+                .setDepth(6);
+        }
 
         const heroTag = [config.hero.name, config.hero.role].filter(Boolean).join(' — ');
         this.add
-            .rectangle(w / 2, portalY + 178, 410, 46, hexToNumber(p.ink), 0.92)
+            .rectangle(534, 796, 336, 40, hexToNumber(p.ink), 0.92)
             .setStrokeStyle(3, hexToNumber(p.accent))
             .setDepth(5);
         this.add
-            .text(w / 2, portalY + 178, heroTag, {
+            .text(534, 796, heroTag, {
                 fontFamily: font,
-                fontSize: '18px',
+                fontSize: '15px',
                 fontStyle: 'bold',
                 color: p.textLight
             })
@@ -156,35 +249,26 @@ export class TitleScene extends Scene {
             .setDepth(6);
 
         // 5. Primary CTA Button
-        const ctaY = config.ui.layout.title.showMicroGuide ? 920 : 980;
+        const ctaY = titleLayout.showMicroGuide ? 938 : 988;
         const startBtn = createNineSliceButton({
             scene: this,
             x: w / 2,
             y: ctaY,
-            width: 560,
-            height: 102,
+            width: 548,
+            height: 98,
             component: config.ui.components.primaryButton,
             label: config.ui.copy.startButton,
             fontFamily: font,
             fontSize: 28,
-            onClick: () => {
-                AudioManager.unlock();
-                AudioManager.playSfx(this, 'sfx_ui_tap');
-                if (config.ui.layout.orderBoard.enableOrderBoard) {
-                    this.scene.start('OrderBoardScene');
-                } else {
-                    const firstTask = config.tasks[0];
-                    this.scene.start('BattleScene', { taskId: firstTask.id });
-                }
-            }
+            onClick: enterAdventure
         });
         startBtn.container.setDepth(6);
 
         // 6. Micro Guide (3 Steps) cleanly integrated over wooden floor
-        if (config.ui.layout.title.showMicroGuide && config.ui.copy.microGuide.length > 0) {
-            const guideY = 1136;
+        if (titleLayout.showMicroGuide && config.ui.copy.microGuide.length > 0) {
+            const guideY = 1142;
             this.add
-                .rectangle(w / 2, guideY, 648, 138, hexToNumber(p.ink), 0.88)
+                .rectangle(w / 2, guideY, 648, 128, hexToNumber(p.ink), 0.88)
                 .setStrokeStyle(4, hexToNumber(p.primaryDark))
                 .setDepth(4);
 
@@ -193,11 +277,11 @@ export class TitleScene extends Scene {
             steps.forEach((step, idx) => {
                 const cx = w / 2 - 304 + colWidth * (idx + 0.5);
                 this.add
-                    .rectangle(cx, guideY - 26, 46, 36, hexToNumber(p.accent))
+                    .rectangle(cx, guideY - 24, 44, 34, hexToNumber(p.accent))
                     .setStrokeStyle(3, hexToNumber(p.ink))
                     .setDepth(5);
                 this.add
-                    .text(cx, guideY - 26, step.step, {
+                    .text(cx, guideY - 24, step.step, {
                         fontFamily: font,
                         fontSize: '18px',
                         fontStyle: 'bold',
@@ -206,9 +290,9 @@ export class TitleScene extends Scene {
                     .setOrigin(0.5)
                     .setDepth(6);
                 this.add
-                    .text(cx, guideY + 28, step.label, {
+                    .text(cx, guideY + 26, step.label, {
                         fontFamily: font,
-                        fontSize: '18px',
+                        fontSize: '17px',
                         fontStyle: 'bold',
                         color: p.textLight,
                         align: 'center',

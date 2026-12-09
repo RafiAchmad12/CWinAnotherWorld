@@ -196,26 +196,42 @@ export class PreloadScene extends Scene {
 
         // Slice master card texture board into discrete portrait card frames if loaded
         const cardSheet = config.ui.components.cardSheet;
-        if (cardSheet.enabled && this.loadedImageKeys.has(cardSheet.textureKey) && this.textures.exists(cardSheet.textureKey)) {
-            const cardTex = this.textures.get(cardSheet.textureKey);
-            const srcImg = cardTex.getSourceImage();
-            const srcW = srcImg ? srcImg.width : 0;
-            const srcH = srcImg ? srcImg.height : 0;
-            if (config.render.pixelArt) {
-                cardTex.setFilter(Textures.FilterMode.NEAREST);
-            }
-            const total = cardSheet.cols * cardSheet.rows;
-            for (let idx = 0; idx < total; idx++) {
-                const col = idx % cardSheet.cols;
-                const row = Math.floor(idx / cardSheet.cols);
-                const fx = col * cardSheet.cellWidth;
-                const fy = row * cardSheet.cellHeight;
-                if (fx + cardSheet.cellWidth <= srcW && fy + cardSheet.cellHeight <= srcH) {
-                    const frameName = String(idx);
-                    if (!cardTex.has(frameName)) {
-                        cardTex.add(frameName, 0, fx, fy, cardSheet.cellWidth, cardSheet.cellHeight);
-                    }
+        if (cardSheet.enabled) {
+            this.sliceGridFrames(
+                cardSheet.textureKey,
+                cardSheet.cellWidth,
+                cardSheet.cellHeight,
+                cardSheet.cols,
+                cardSheet.rows,
+                config.render.pixelArt
+            );
+        }
+
+        // Slice & register animated blue Isekai portal frames if loaded
+        const titleCfg = config.ui.layout.title;
+        if (titleCfg.portalSheetKey) {
+            const portalFrames = this.sliceGridFrames(
+                titleCfg.portalSheetKey,
+                titleCfg.portalFrameWidth,
+                titleCfg.portalFrameHeight,
+                titleCfg.portalFrameCount,
+                1,
+                config.render.pixelArt
+            );
+            if (portalFrames > 1) {
+                const spinKey = `${titleCfg.portalSheetKey}:spin`;
+                if (this.anims.exists(spinKey)) {
+                    this.anims.remove(spinKey);
                 }
+                this.anims.create({
+                    key: spinKey,
+                    frames: Array.from({ length: portalFrames }, (_, i) => ({
+                        key: titleCfg.portalSheetKey,
+                        frame: String(i)
+                    })),
+                    frameRate: 10,
+                    repeat: -1
+                });
             }
         }
 
@@ -253,5 +269,42 @@ export class PreloadScene extends Scene {
         });
 
         this.scene.start(this.returnScene || 'TitleScene', this.returnData);
+    }
+
+    private sliceGridFrames(
+        textureKey: string,
+        cellW: number,
+        cellH: number,
+        cols: number,
+        rows: number,
+        pixelArt: boolean
+    ): number {
+        if (!this.loadedImageKeys.has(textureKey) || !this.textures.exists(textureKey)) {
+            return 0;
+        }
+        const tex = this.textures.get(textureKey);
+        const srcImg = tex.getSourceImage();
+        const srcW = srcImg ? srcImg.width : 0;
+        const srcH = srcImg ? srcImg.height : 0;
+        if (pixelArt) {
+            tex.setFilter(Textures.FilterMode.NEAREST);
+        }
+
+        let sliced = 0;
+        const total = cols * rows;
+        for (let idx = 0; idx < total; idx++) {
+            const col = idx % cols;
+            const row = Math.floor(idx / cols);
+            const fx = col * cellW;
+            const fy = row * cellH;
+            if (fx + cellW <= srcW && fy + cellH <= srcH) {
+                const frameName = String(idx);
+                if (!tex.has(frameName)) {
+                    tex.add(frameName, 0, fx, fy, cellW, cellH);
+                }
+                sliced++;
+            }
+        }
+        return sliced;
     }
 }

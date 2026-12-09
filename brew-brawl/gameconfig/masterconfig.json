@@ -73,7 +73,9 @@
       "ui_card_frame": "./assets/ui/card_frame_9slice.png",
       "ui_card_sheet": "./assets/ui/card_textures_sheet.png",
       "ui_receipt_paper": "./assets/ui/receipt_9slice.png",
+      "portal_isekai": "./assets/ui/portal_isekai_sheet.png",
       "hero_barista": "./assets/characters/hero/hero_barista.png",
+      "hero_barista_portrait": "./assets/characters/hero/hero_barista_portrait.png",
       "enemy_bean_grizzly": "./assets/characters/enemies/enemy_bean_grizzly.png",
       "enemy_leaf_slime": "./assets/characters/enemies/enemy_leaf_slime.png",
       "enemy_butter_golem": "./assets/characters/enemies/enemy_butter_golem.png",
@@ -307,7 +309,12 @@
       "title": {
         "showPortalRing": true,
         "showMicroGuide": true,
-        "sparkleCount": 8
+        "sparkleCount": 10,
+        "portalSheetKey": "portal_isekai",
+        "portalFrameWidth": 96,
+        "portalFrameHeight": 96,
+        "portalFrameCount": 6,
+        "portalGlowColor": "#4FA8F5"
       },
       "orderBoard": {
         "enableOrderBoard": true,
@@ -371,6 +378,7 @@
       "helperCardInspect": "Tap kartu lagi atau geser ke atas untuk eksekusi!",
       "deckPileLabel": "Dek {count}",
       "discardPileLabel": "Buang {count}",
+      "portalInviteQuote": "Portal bahan terbuka! Ayo masuk!",
       "floatCritFormat": "CRIT -{value}!",
       "floatDamageFormat": "-{value}",
       "floatBlockFormat": "+{value} BLK",
@@ -434,6 +442,7 @@
     "role": "Head Server",
     "maxHp": 32,
     "spriteKey": "hero_barista",
+    "portraitKey": "hero_barista_portrait",
     "weaponName": "Portafilter Hammer",
     "startingDeck": [
       "card_portafilter_bash",

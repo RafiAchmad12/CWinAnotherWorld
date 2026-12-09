@@ -723,6 +723,20 @@ html, body {
     gap: 6px;
 }
 
+.number-stepper .field-input {
+    min-width: 48px;
+    padding: 6px 6px;
+    text-align: center;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.number-stepper input[type='number']::-webkit-inner-spin-button,
+.number-stepper input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
 .stepper-btn {
     width: 32px;
     height: 32px;
@@ -896,7 +910,7 @@ html, body {
 }
 
 .subitem-row.two-col {
-    grid-template-columns: 1.4fr 0.9fr auto;
+    grid-template-columns: minmax(140px, 1.3fr) minmax(136px, auto) auto;
 }
 
 .icon-action-btn {

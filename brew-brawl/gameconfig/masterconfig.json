@@ -1,0 +1,889 @@
+{
+  "schemaVersion": "1.1.0",
+  "defaultPreset": "cafe",
+  "showDemoBar": true,
+  "shared": {
+    "render": {
+      "style": "pixel",
+      "pixelArt": true,
+      "smoothPixelArt": false,
+      "roundPixels": true,
+      "logicalWidth": 720,
+      "logicalHeight": 1280,
+      "backgroundColor": "#231917"
+    },
+    "theme": {
+      "typography": {
+        "fontFamily": "Silkscreen",
+        "fontUrl": "./assets/fonts/Silkscreen-Regular.ttf",
+        "bodyFontFamily": "monospace",
+        "bodyFontUrl": "",
+        "fallbackFont": "monospace"
+      }
+    },
+    "audioSettings": {
+      "enabledByDefault": true,
+      "bgmEnabled": true,
+      "bgmVolume": 0.35,
+      "sfxVolume": 0.75,
+      "synthFallbackPreset": "lofi_cafe"
+    },
+    "ui": {
+      "layout": {
+        "title": {
+          "showPortalRing": true,
+          "showMicroGuide": true,
+          "sparkleCount": 8
+        },
+        "orderBoard": {
+          "enableOrderBoard": true,
+          "showDifficultyStars": true,
+          "showEnemyPreview": true,
+          "showRewardPoints": true
+        },
+        "battle": {
+          "hudHeightRatio": 0.11,
+          "stageHeightRatio": 0.43,
+          "stripHeightRatio": 0.1,
+          "handHeightRatio": 0.36,
+          "handColumns": 2,
+          "showHelperStrip": true,
+          "heroScale": 1.0,
+          "enemyScale": 1.0
+        }
+      }
+    },
+    "rules": {
+      "maxEnergyPerTurn": 3,
+      "handSize": 4,
+      "maxHandSize": 4,
+      "resetBlockEachTurn": true,
+      "resetEnemyBlockEachTurn": false,
+      "discardRemainingHandOnEndTurn": true,
+      "scoring": {
+        "useTaskRewardAsBase": true,
+        "fallbackBaseScore": 200,
+        "hpBonusPerPoint": 10,
+        "turnPenaltyPerTurn": 25,
+        "blockBonusPerPoint": 3,
+        "minScore": 100
+      },
+      "juice": {
+        "hitStopMs": 60,
+        "cameraShakeIntensity": 0.008,
+        "cameraShakeDurationMs": 120,
+        "knockbackPx": 18,
+        "cardPlayAnimMs": 150,
+        "enemyTurnDelayMs": 360
+      }
+    }
+  },
+  "presets": {
+    "cafe": {
+      "label": "Cafe",
+      "meta": {
+        "configId": "cafe-brew-brawl-v1",
+        "version": "1.1.0",
+        "locale": "id-ID",
+        "brandName": "Kopi Dimensi",
+        "brandTag": "MINIGAME KAFE",
+        "gameTitle": "BREW BRAWL",
+        "subtitle": "Shift Isekai",
+        "showDemoBar": true
+      },
+      "render": {
+        "backgroundColor": "#231917"
+      },
+      "theme": {
+        "palette": {
+          "primary": "#D97736",
+          "primaryDark": "#A4471E",
+          "secondary": "#F4E4C8",
+          "accent": "#F2B705",
+          "bgDark": "#231917",
+          "bgStage": "#3B2823",
+          "bgStageTop": "#3B2640",
+          "bgStageBottom": "#6D4330",
+          "bgFloor": "#2C1B14",
+          "panelBg": "#FFF8EC",
+          "panelBorder": "#3E2723",
+          "ink": "#1E1410",
+          "textPrimary": "#2B1B17",
+          "textMuted": "#6E5549",
+          "textLight": "#FFF8EC",
+          "cardAttack": "#E05246",
+          "cardDefend": "#3B82C4",
+          "cardUtility": "#49A078",
+          "cardBuff": "#E09619",
+          "hpBar": "#E05246",
+          "hpBarHero": "#4EA862",
+          "hpBarEnemy": "#E05246",
+          "shieldBar": "#3B82C4",
+          "energyOrb": "#F2B705",
+          "success": "#4EA862",
+          "danger": "#D94343",
+          "receiptBg": "#FFFDF7"
+        }
+      },
+      "assets": {
+        "images": {
+          "brand_logo": "./assets/cafe/logo_cafe.png",
+          "bg_title": "./assets/cafe/bg_portal_cafe.png",
+          "bg_board": "./assets/cafe/bg_board_cafe.png",
+          "bg_battle": "./assets/cafe/bg_arena_cafe.png",
+          "ui_btn_primary": "./assets/cafe/ui/btn_primary_9slice.png",
+          "ui_btn_secondary": "./assets/cafe/ui/btn_secondary_9slice.png",
+          "ui_btn_endturn": "./assets/cafe/ui/btn_endturn_9slice.png",
+          "ui_btn_hud": "./assets/cafe/ui/btn_hud_9slice.png",
+          "ui_panel": "./assets/cafe/ui/panel_9slice.png",
+          "ui_card_frame": "./assets/cafe/ui/card_frame_9slice.png",
+          "ui_receipt_paper": "./assets/cafe/ui/receipt_9slice.png",
+          "hero_barista": "./assets/cafe/sprites/hero_barista.png",
+          "enemy_bean_grizzly": "./assets/cafe/sprites/enemy_bean_grizzly.png",
+          "enemy_leaf_slime": "./assets/cafe/sprites/enemy_leaf_slime.png",
+          "enemy_butter_golem": "./assets/cafe/sprites/enemy_butter_golem.png",
+          "menu_americano": "./assets/cafe/items/menu_americano.png",
+          "menu_matcha": "./assets/cafe/items/menu_matcha.png",
+          "menu_croissant": "./assets/cafe/items/menu_croissant.png",
+          "icon_portafilter": "./assets/cafe/icons/card_portafilter.png",
+          "icon_steam": "./assets/cafe/icons/card_steam.png",
+          "icon_tray": "./assets/cafe/icons/card_tray.png",
+          "icon_apron": "./assets/cafe/icons/card_apron.png",
+          "icon_doubleshot": "./assets/cafe/icons/card_doubleshot.png",
+          "icon_quicksip": "./assets/cafe/icons/card_quicksip.png",
+          "intent_attack": "./assets/cafe/icons/intent_sword.png",
+          "intent_heavy": "./assets/cafe/icons/intent_heavy.png",
+          "intent_block": "./assets/cafe/icons/intent_shield.png",
+          "icon_energy": "./assets/cafe/icons/icon_energy.png",
+          "icon_shield": "./assets/cafe/icons/icon_shield.png",
+          "icon_buff": "./assets/cafe/icons/icon_buff.png",
+          "icon_sound_on": "./assets/cafe/icons/icon_sound_on.png",
+          "icon_sound_off": "./assets/cafe/icons/icon_sound_off.png",
+          "icon_back": "./assets/cafe/icons/icon_back.png",
+          "icon_star_filled": "./assets/cafe/icons/icon_star_filled.png",
+          "icon_star_empty": "./assets/cafe/icons/icon_star_empty.png",
+          "icon_check": "./assets/cafe/icons/icon_check.png"
+        },
+        "audio": {
+          "bgm_title": "./assets/cafe/audio/bgm_cafe_lofi_8bit.mp3",
+          "bgm_board": "./assets/cafe/audio/bgm_cafe_lofi_8bit.mp3",
+          "bgm_battle": "./assets/cafe/audio/bgm_battle_8bit.mp3",
+          "sfx_ui_tap": "./assets/cafe/audio/sfx_ui_tap.wav",
+          "sfx_card_play": "./assets/cafe/audio/sfx_card_tap.wav",
+          "sfx_hit": "./assets/cafe/audio/sfx_hit_punch.wav",
+          "sfx_enemy_hit": "./assets/cafe/audio/sfx_enemy_hit.wav",
+          "sfx_block": "./assets/cafe/audio/sfx_shield_clang.wav",
+          "sfx_buff": "./assets/cafe/audio/sfx_buff.wav",
+          "sfx_heal": "./assets/cafe/audio/sfx_heal_chime.wav",
+          "sfx_serve": "./assets/cafe/audio/sfx_serve.wav",
+          "sfx_victory": "./assets/cafe/audio/sfx_victory_fanfare.wav",
+          "sfx_defeat": "./assets/cafe/audio/sfx_defeat.wav"
+        }
+      },
+      "audioSettings": {
+        "synthFallbackPreset": "lofi_cafe"
+      },
+      "ui": {
+        "components": {
+          "primaryButton": {
+            "textureKey": "ui_btn_primary",
+            "nineSlice": { "left": 16, "right": 16, "top": 16, "bottom": 16 },
+            "textColor": "#FFF8EC",
+            "fontSize": 22,
+            "states": {
+              "idleTint": "#FFFFFF",
+              "hoverTint": "#FFE8D1",
+              "pressedTint": "#D9C3B0",
+              "pressedScale": 0.94,
+              "disabledAlpha": 0.45
+            }
+          },
+          "secondaryButton": {
+            "textureKey": "ui_btn_secondary",
+            "nineSlice": { "left": 16, "right": 16, "top": 16, "bottom": 16 },
+            "textColor": "#2B1B17",
+            "fontSize": 18,
+            "states": {
+              "idleTint": "#FFFFFF",
+              "hoverTint": "#F4E4C8",
+              "pressedTint": "#D9C3B0",
+              "pressedScale": 0.94,
+              "disabledAlpha": 0.45
+            }
+          },
+          "endTurnButton": {
+            "textureKey": "ui_btn_endturn",
+            "nineSlice": { "left": 14, "right": 14, "top": 14, "bottom": 14 },
+            "textColor": "#FFF8EC",
+            "readyBgTint": "#4EA862",
+            "fontSize": 16,
+            "states": {
+              "idleTint": "#FFFFFF",
+              "pressedTint": "#D9D9D9",
+              "pressedScale": 0.94,
+              "disabledAlpha": 0.5
+            }
+          },
+          "hudButton": {
+            "textureKey": "ui_btn_hud",
+            "nineSlice": { "left": 10, "right": 10, "top": 10, "bottom": 10 },
+            "textColor": "#2B1B17",
+            "fontSize": 18,
+            "states": {
+              "idleTint": "#FFFFFF",
+              "pressedTint": "#D9D9D9",
+              "pressedScale": 0.92,
+              "disabledAlpha": 0.5
+            }
+          },
+          "panel": {
+            "textureKey": "ui_panel",
+            "nineSlice": { "left": 20, "right": 20, "top": 20, "bottom": 20 }
+          },
+          "cardFrame": {
+            "textureKey": "ui_card_frame",
+            "nineSlice": { "left": 12, "right": 12, "top": 12, "bottom": 12 },
+            "states": {
+              "idleScale": 1.0,
+              "hoverScale": 1.04,
+              "pressedScale": 0.96,
+              "disabledAlpha": 0.45
+            }
+          },
+          "receiptPaper": {
+            "textureKey": "ui_receipt_paper",
+            "nineSlice": { "left": 18, "right": 18, "top": 18, "bottom": 18 }
+          }
+        },
+        "copy": {
+          "tagline": "Pramusaji Terjebak di Dimensi Kafe!",
+          "startButton": "MULAI SHIFT",
+          "microGuide": [
+            { "step": "1", "label": "Pilih Order" },
+            { "step": "2", "label": "Tap Kartu" },
+            { "step": "3", "label": "Sajikan!" }
+          ],
+          "taskBoardTitle": "PAPAN PESANAN HARIAN",
+          "taskBoardHint": "Pilih pesanan & buru monster bahannya!",
+          "taskProgressFormat": "Task: {done}/{total}",
+          "taskEnemyFormat": "vs {enemyName}",
+          "taskHpFormat": "HP {maxHp}",
+          "taskWaveFormat": "{waves} Wave",
+          "taskCtaPlay": "BURU!",
+          "taskCtaDone": "SELESAI",
+          "taskCtaLocked": "TERKUNCI",
+          "backToTitleButton": "< PORTAL",
+          "soundOnLabel": "SFX ON",
+          "soundOffLabel": "SFX OFF",
+          "battleTargetFormat": "Target: {menuName}",
+          "turnFormat": "TURN {turn}",
+          "waveFormat": "WAVE {wave}/{totalWaves}",
+          "energyLabel": "ENERGI",
+          "energyValueFormat": "{energy}/{maxEnergy}",
+          "buffActiveBadge": "{multiplier}x ATK",
+          "endTurnButton": "AKHIRI GILIRAN",
+          "turnBannerPlayer": "GILIRANMU!",
+          "turnBannerEnemy": "MONSTER MENYERANG!",
+          "waveClearBanner": "WAVE SELESAI! LANJUT!",
+          "helperDefault": "Tap kartu di bawah untuk menyerang atau bertahan!",
+          "helperNoEnergy": "Energi habis! Tekan AKHIRI GILIRAN di kanan bawah.",
+          "helperEnemyAttack": "{enemyName} mau serang {value} DMG! Pakai kartu Biru untuk tahan.",
+          "helperEnemyDefend": "{enemyName} sedang bertahan. Saatnya serang dengan kartu Merah!",
+          "helperEnemyAct": "{enemyName} menggunakan {intentLabel}!",
+          "floatCritFormat": "CRIT -{value}!",
+          "floatDamageFormat": "-{value}",
+          "floatBlockFormat": "+{value} BLK",
+          "floatHealFormat": "+{value} HP",
+          "floatBlockedText": "BLOCKED!",
+          "payoffDropFormat": "{dropItemName} -> {menuName}!",
+          "victoryTitle": "PESANAN SIAP SAJI!",
+          "defeatTitle": "SHIFT GAGAL!",
+          "receiptHeader": "STRUK PENYELESAIAN SHIFT",
+          "receiptFooter": "Terima kasih telah bertahan hidup hari ini!",
+          "receiptLabels": {
+            "menu": "Menu",
+            "monster": "Monster",
+            "waves": "Wave",
+            "turns": "Total Turn",
+            "turnUnit": "Turn",
+            "hpLeft": "Sisa HP",
+            "score": "Skor Shift",
+            "scoreUnit": "PTS",
+            "note": "Catatan"
+          },
+          "nextTaskButton": "AMBIL TASK LAIN",
+          "retryButton": "COBA LAGI",
+          "backToBoardButton": "KEMBALI KE PAPAN",
+          "intentTooltips": {
+            "ATTACK": "Monster akan menyerang sebesar {value} DMG.",
+            "HEAVY_ATTACK": "Serangan berat! Siapkan perisai ({value} DMG).",
+            "BLOCK": "Monster memperkuat pertahanan (+{value} Shield)."
+          }
+        }
+      },
+      "hero": {
+        "id": "hero_pramusaji",
+        "name": "Pramusaji",
+        "role": "Head Server",
+        "maxHp": 32,
+        "spriteKey": "hero_barista",
+        "weaponName": "Portafilter Hammer",
+        "startingDeck": [
+          "card_portafilter_bash",
+          "card_portafilter_bash",
+          "card_portafilter_bash",
+          "card_tray_parry",
+          "card_tray_parry",
+          "card_boiling_steam",
+          "card_double_shot",
+          "card_quick_sip"
+        ]
+      },
+      "cards": [
+        {
+          "id": "card_portafilter_bash",
+          "name": "Portafilter Bash",
+          "category": "ATTACK",
+          "cost": 1,
+          "iconKey": "icon_portafilter",
+          "shortLabel": "DMG 6",
+          "description": "Pukul monster dengan portafilter besi.",
+          "effects": [{ "type": "DAMAGE", "value": 6 }]
+        },
+        {
+          "id": "card_boiling_steam",
+          "name": "Boiling Steam",
+          "category": "ATTACK",
+          "cost": 2,
+          "iconKey": "icon_steam",
+          "shortLabel": "DMG 11",
+          "description": "Semburan uap mesin espresso bertekanan tinggi.",
+          "effects": [{ "type": "DAMAGE", "value": 11 }]
+        },
+        {
+          "id": "card_tray_parry",
+          "name": "Tray Parry",
+          "category": "DEFEND",
+          "cost": 1,
+          "iconKey": "icon_tray",
+          "shortLabel": "BLK +6",
+          "description": "Tangkis cakaran monster dengan nampan baja.",
+          "effects": [{ "type": "BLOCK", "value": 6 }]
+        },
+        {
+          "id": "card_apron_dodge",
+          "name": "Apron Step",
+          "category": "DEFEND",
+          "cost": 1,
+          "iconKey": "icon_apron",
+          "shortLabel": "BLK +4 | +1",
+          "description": "Tangkis +4 dan ambil 1 kartu tambahan.",
+          "effects": [
+            { "type": "BLOCK", "value": 4 },
+            { "type": "DRAW", "value": 1 }
+          ]
+        },
+        {
+          "id": "card_double_shot",
+          "name": "Double Shot",
+          "category": "UTILITY",
+          "cost": 1,
+          "iconKey": "icon_doubleshot",
+          "shortLabel": "NEXT 2X",
+          "description": "Serangan berikutnya menghasilkan 2x damage.",
+          "effects": [{ "type": "BUFF_NEXT_ATTACK_MULTIPLIER", "value": 2 }]
+        },
+        {
+          "id": "card_quick_sip",
+          "name": "Quick Sip",
+          "category": "UTILITY",
+          "cost": 1,
+          "iconKey": "icon_quicksip",
+          "shortLabel": "HEAL +6",
+          "description": "Seruput cepat untuk memulihkan 6 HP.",
+          "effects": [{ "type": "HEAL", "value": 6 }]
+        }
+      ],
+      "enemies": [
+        {
+          "id": "enemy_bean_grizzly",
+          "name": "Bean Grizzly",
+          "title": "Beruang Biji Sangrai",
+          "maxHp": 28,
+          "spriteKey": "enemy_bean_grizzly",
+          "dropItemId": "drop_dark_roast",
+          "dropItemName": "Biji Espresso Murni",
+          "intentPattern": "SEQUENTIAL",
+          "intentLoop": [
+            { "type": "ATTACK", "value": 6, "iconKey": "intent_attack", "label": "Cakar Sangrai" },
+            { "type": "BLOCK", "value": 5, "iconKey": "intent_block", "label": "Kulit Gosong" },
+            { "type": "HEAVY_ATTACK", "value": 10, "iconKey": "intent_heavy", "label": "Tindihan Kafein" }
+          ]
+        },
+        {
+          "id": "enemy_leaf_slime",
+          "name": "Matcha Slime",
+          "title": "Lendir Teh Hijau",
+          "maxHp": 24,
+          "spriteKey": "enemy_leaf_slime",
+          "dropItemId": "drop_matcha_powder",
+          "dropItemName": "Bubuk Ceremonial Matcha",
+          "intentPattern": "SEQUENTIAL",
+          "intentLoop": [
+            { "type": "ATTACK", "value": 5, "iconKey": "intent_attack", "label": "Cipratan Pekat" },
+            { "type": "ATTACK", "value": 7, "iconKey": "intent_attack", "label": "Lompatan Lengket" },
+            { "type": "BLOCK", "value": 6, "iconKey": "intent_block", "label": "Gelembung Busa" }
+          ]
+        },
+        {
+          "id": "enemy_butter_golem",
+          "name": "Butter Golem",
+          "title": "Raksasa Adonan Renyah",
+          "maxHp": 36,
+          "spriteKey": "enemy_butter_golem",
+          "dropItemId": "drop_golden_dough",
+          "dropItemName": "Adonan Mentega Emas",
+          "intentPattern": "SEQUENTIAL",
+          "intentLoop": [
+            { "type": "BLOCK", "value": 7, "iconKey": "intent_block", "label": "Lapisan Pastry" },
+            { "type": "HEAVY_ATTACK", "value": 11, "iconKey": "intent_heavy", "label": "Hantaman Oven" },
+            { "type": "ATTACK", "value": 6, "iconKey": "intent_attack", "label": "Remah Tajam" }
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "id": "task_americano",
+          "levelNumber": 1,
+          "menuName": "Iced Americano",
+          "menuIconKey": "menu_americano",
+          "enemyId": "enemy_bean_grizzly",
+          "difficulty": 1,
+          "flavorText": "Pelanggan butuh kafein darurat. Kalahkan Bean Grizzly!",
+          "rewardPoints": 150,
+          "receiptNote": "Ekstraksi sempurna tanpa ampas.",
+          "unlockRule": { "type": "NONE" }
+        },
+        {
+          "id": "task_matcha_latte",
+          "levelNumber": 2,
+          "menuName": "Matcha Latte",
+          "menuIconKey": "menu_matcha",
+          "enemyId": "enemy_leaf_slime",
+          "difficulty": 2,
+          "flavorText": "Kumpulkan bubuk teh murni dari Matcha Slime.",
+          "rewardPoints": 200,
+          "receiptNote": "Aroma teh hijau yang menenangkan.",
+          "unlockRule": { "type": "NONE" }
+        },
+        {
+          "id": "task_croissant",
+          "levelNumber": 3,
+          "menuName": "Butter Croissant",
+          "menuIconKey": "menu_croissant",
+          "enemyId": "enemy_butter_golem",
+          "difficulty": 3,
+          "flavorText": "Tumbangkan Butter Golem demi pastry paling renyah!",
+          "rewardPoints": 300,
+          "receiptNote": "Renyah di luar, lembut di dalam.",
+          "unlockRule": { "type": "NONE" }
+        }
+      ],
+      "receiptRanks": [
+        { "maxTurns": 4, "title": "BARISTA LEGENDA", "comment": "Cepat, presisi, tanpa tumpah setetes pun!" },
+        { "maxTurns": 7, "title": "PRAMUSAJI ANDAL", "comment": "Shift aman terkendali meski monster mengamuk." },
+        { "maxTurns": 99, "title": "SURVIVOR LEMBUR", "comment": "Pesanan selesai tepat sebelum pelanggan pulang!" }
+      ],
+      "defeatRank": {
+        "title": "BUTUH ESPRESSO",
+        "comment": "Istirahat sebentar, racik ulang strategimu!"
+      }
+    },
+    "ramen": {
+      "label": "Ramen",
+      "meta": {
+        "configId": "ramen-broth-brawl-v1",
+        "version": "1.1.0",
+        "locale": "id-ID",
+        "brandName": "Kedai Ramen Isekai",
+        "brandTag": "MINIGAME RAMEN",
+        "gameTitle": "BROTH BRAWL",
+        "subtitle": "Dapur Dimensi Lain",
+        "showDemoBar": true
+      },
+      "render": {
+        "backgroundColor": "#1F1215"
+      },
+      "theme": {
+        "palette": {
+          "primary": "#C92A2A",
+          "primaryDark": "#8E1A1A",
+          "secondary": "#FFF3D6",
+          "accent": "#F59F00",
+          "bgDark": "#1F1215",
+          "bgStage": "#3B181E",
+          "bgStageTop": "#42141A",
+          "bgStageBottom": "#7A2323",
+          "bgFloor": "#2C1414",
+          "panelBg": "#FFF9EB",
+          "panelBorder": "#4A151B",
+          "ink": "#1C0E0E",
+          "textPrimary": "#2B1114",
+          "textMuted": "#6B3F42",
+          "textLight": "#FFF9EB",
+          "cardAttack": "#D93829",
+          "cardDefend": "#2B6CB0",
+          "cardUtility": "#2F855A",
+          "cardBuff": "#E67700",
+          "hpBar": "#D93829",
+          "hpBarHero": "#3F9C58",
+          "hpBarEnemy": "#D93829",
+          "shieldBar": "#2B6CB0",
+          "energyOrb": "#F59F00",
+          "success": "#3F9C58",
+          "danger": "#D63031",
+          "receiptBg": "#FFFDF7"
+        }
+      },
+      "assets": {
+        "images": {
+          "brand_logo": "./assets/ramen/logo_ramen.png",
+          "bg_title": "./assets/ramen/bg_portal_ramen.png",
+          "bg_board": "./assets/ramen/bg_board_ramen.png",
+          "bg_battle": "./assets/ramen/bg_arena_ramen.png",
+          "ui_btn_primary": "./assets/ramen/ui/btn_primary_9slice.png",
+          "ui_btn_secondary": "./assets/ramen/ui/btn_secondary_9slice.png",
+          "ui_btn_endturn": "./assets/ramen/ui/btn_endturn_9slice.png",
+          "ui_btn_hud": "./assets/ramen/ui/btn_hud_9slice.png",
+          "ui_panel": "./assets/ramen/ui/panel_9slice.png",
+          "ui_card_frame": "./assets/ramen/ui/card_frame_9slice.png",
+          "ui_receipt_paper": "./assets/ramen/ui/receipt_9slice.png",
+          "hero_chef": "./assets/ramen/sprites/hero_chef.png",
+          "enemy_chashu_boar": "./assets/ramen/sprites/enemy_chashu_boar.png",
+          "enemy_nori_kraken": "./assets/ramen/sprites/enemy_nori_kraken.png",
+          "menu_tonkotsu": "./assets/ramen/items/menu_tonkotsu.png",
+          "menu_shoyu": "./assets/ramen/items/menu_shoyu.png",
+          "icon_ladle": "./assets/ramen/icons/card_ladle.png",
+          "icon_chili": "./assets/ramen/icons/card_chili.png",
+          "icon_wok": "./assets/ramen/icons/card_wok.png",
+          "icon_broth_boost": "./assets/ramen/icons/card_broth.png",
+          "icon_tamago": "./assets/ramen/icons/card_tamago.png",
+          "intent_attack": "./assets/ramen/icons/intent_sword.png",
+          "intent_heavy": "./assets/ramen/icons/intent_heavy.png",
+          "intent_block": "./assets/ramen/icons/intent_shield.png",
+          "icon_energy": "./assets/ramen/icons/icon_energy.png",
+          "icon_shield": "./assets/ramen/icons/icon_shield.png",
+          "icon_buff": "./assets/ramen/icons/icon_buff.png",
+          "icon_sound_on": "./assets/ramen/icons/icon_sound_on.png",
+          "icon_sound_off": "./assets/ramen/icons/icon_sound_off.png",
+          "icon_back": "./assets/ramen/icons/icon_back.png",
+          "icon_star_filled": "./assets/ramen/icons/icon_star_filled.png",
+          "icon_star_empty": "./assets/ramen/icons/icon_star_empty.png",
+          "icon_check": "./assets/ramen/icons/icon_check.png"
+        },
+        "audio": {
+          "bgm_title": "./assets/ramen/audio/bgm_izakaya_8bit.mp3",
+          "bgm_board": "./assets/ramen/audio/bgm_izakaya_8bit.mp3",
+          "bgm_battle": "./assets/ramen/audio/bgm_taiko_battle.mp3",
+          "sfx_ui_tap": "./assets/ramen/audio/sfx_ui_tap.wav",
+          "sfx_card_play": "./assets/ramen/audio/sfx_chopstick_tap.wav",
+          "sfx_hit": "./assets/ramen/audio/sfx_wok_hit.wav",
+          "sfx_enemy_hit": "./assets/ramen/audio/sfx_enemy_hit.wav",
+          "sfx_block": "./assets/ramen/audio/sfx_lid_block.wav",
+          "sfx_buff": "./assets/ramen/audio/sfx_buff.wav",
+          "sfx_heal": "./assets/ramen/audio/sfx_slurp_heal.wav",
+          "sfx_serve": "./assets/ramen/audio/sfx_serve.wav",
+          "sfx_victory": "./assets/ramen/audio/sfx_victory_gong.wav",
+          "sfx_defeat": "./assets/ramen/audio/sfx_defeat.wav"
+        }
+      },
+      "audioSettings": {
+        "bgmVolume": 0.38,
+        "sfxVolume": 0.78,
+        "synthFallbackPreset": "taiko_dojo"
+      },
+      "ui": {
+        "components": {
+          "primaryButton": {
+            "textureKey": "ui_btn_primary",
+            "nineSlice": { "left": 16, "right": 16, "top": 16, "bottom": 16 },
+            "textColor": "#FFF9EB",
+            "fontSize": 22,
+            "states": {
+              "idleTint": "#FFFFFF",
+              "hoverTint": "#FFD8D8",
+              "pressedTint": "#E5B5B5",
+              "pressedScale": 0.94,
+              "disabledAlpha": 0.45
+            }
+          },
+          "secondaryButton": {
+            "textureKey": "ui_btn_secondary",
+            "nineSlice": { "left": 16, "right": 16, "top": 16, "bottom": 16 },
+            "textColor": "#2B1114",
+            "fontSize": 18,
+            "states": {
+              "idleTint": "#FFFFFF",
+              "hoverTint": "#FFF3D6",
+              "pressedTint": "#E5B5B5",
+              "pressedScale": 0.94,
+              "disabledAlpha": 0.45
+            }
+          },
+          "endTurnButton": {
+            "textureKey": "ui_btn_endturn",
+            "nineSlice": { "left": 14, "right": 14, "top": 14, "bottom": 14 },
+            "textColor": "#FFF9EB",
+            "readyBgTint": "#3F9C58",
+            "fontSize": 16,
+            "states": {
+              "idleTint": "#FFFFFF",
+              "pressedTint": "#D9D9D9",
+              "pressedScale": 0.94,
+              "disabledAlpha": 0.5
+            }
+          },
+          "hudButton": {
+            "textureKey": "ui_btn_hud",
+            "nineSlice": { "left": 10, "right": 10, "top": 10, "bottom": 10 },
+            "textColor": "#2B1114",
+            "fontSize": 18,
+            "states": {
+              "idleTint": "#FFFFFF",
+              "pressedTint": "#D9D9D9",
+              "pressedScale": 0.92,
+              "disabledAlpha": 0.5
+            }
+          },
+          "panel": {
+            "textureKey": "ui_panel",
+            "nineSlice": { "left": 20, "right": 20, "top": 20, "bottom": 20 }
+          },
+          "cardFrame": {
+            "textureKey": "ui_card_frame",
+            "nineSlice": { "left": 12, "right": 12, "top": 12, "bottom": 12 },
+            "states": {
+              "idleScale": 1.0,
+              "hoverScale": 1.04,
+              "pressedScale": 0.96,
+              "disabledAlpha": 0.45
+            }
+          },
+          "receiptPaper": {
+            "textureKey": "ui_receipt_paper",
+            "nineSlice": { "left": 18, "right": 18, "top": 18, "bottom": 18 }
+          }
+        },
+        "copy": {
+          "tagline": "Koki Ramen Bertahan Hidup di Dapur Isekai!",
+          "startButton": "BUKA KEDAI",
+          "microGuide": [
+            { "step": "1", "label": "Pilih Tiket" },
+            { "step": "2", "label": "Tap Kartu" },
+            { "step": "3", "label": "Sajikan!" }
+          ],
+          "taskBoardTitle": "TIKET PESANAN MEJA",
+          "taskBoardHint": "Buru monster bahan demi semangkuk ramen panas!",
+          "taskProgressFormat": "Tiket: {done}/{total}",
+          "taskEnemyFormat": "vs {enemyName}",
+          "taskHpFormat": "HP {maxHp}",
+          "taskWaveFormat": "{waves} Wave",
+          "taskCtaPlay": "MASAK!",
+          "taskCtaDone": "SAJI",
+          "taskCtaLocked": "TERKUNCI",
+          "backToTitleButton": "< KEDAI",
+          "soundOnLabel": "SFX ON",
+          "soundOffLabel": "SFX OFF",
+          "battleTargetFormat": "Pesanan: {menuName}",
+          "turnFormat": "TURN {turn}",
+          "waveFormat": "WAVE {wave}/{totalWaves}",
+          "energyLabel": "STAMINA",
+          "energyValueFormat": "{energy}/{maxEnergy}",
+          "buffActiveBadge": "{multiplier}x UMAMI",
+          "endTurnButton": "SELESAI GILIRAN",
+          "turnBannerPlayer": "GILIRAN KOKI!",
+          "turnBannerEnemy": "MONSTER MENGAMUK!",
+          "waveClearBanner": "BAHAN TERKUMPUL! WAVE BERIKUT!",
+          "helperDefault": "Tap kartu di bawah untuk memasak serangan atau bertahan!",
+          "helperNoEnergy": "Stamina habis! Tekan SELESAI GILIRAN di kanan bawah.",
+          "helperEnemyAttack": "{enemyName} bersiap menyerang {value} DMG! Pakai Wok Guard.",
+          "helperEnemyDefend": "{enemyName} bertahan. Hantam dengan kartu Merah!",
+          "helperEnemyAct": "{enemyName} melancarkan {intentLabel}!",
+          "floatCritFormat": "UMAMI -{value}!",
+          "floatDamageFormat": "-{value}",
+          "floatBlockFormat": "+{value} BLK",
+          "floatHealFormat": "+{value} HP",
+          "floatBlockedText": "TERTAHAN!",
+          "payoffDropFormat": "{dropItemName} -> {menuName}!",
+          "victoryTitle": "RAMEN SIAP DISANTAP!",
+          "defeatTitle": "KUAH TUMPAH!",
+          "receiptHeader": "NOTA DAPUR KEDAI RAMEN",
+          "receiptFooter": "Irasshaimase! Terima kasih atas kerja kerasnya!",
+          "receiptLabels": {
+            "menu": "Pesanan",
+            "monster": "Monster",
+            "waves": "Wave",
+            "turns": "Total Turn",
+            "turnUnit": "Turn",
+            "hpLeft": "Sisa HP",
+            "score": "Skor Dapur",
+            "scoreUnit": "PTS",
+            "note": "Catatan"
+          },
+          "nextTaskButton": "PESANAN BERIKUTNYA",
+          "retryButton": "MASAK ULANG",
+          "backToBoardButton": "KEMBALI KE TIKET",
+          "intentTooltips": {
+            "ATTACK": "Monster menyeruduk sebesar {value} DMG.",
+            "HEAVY_ATTACK": "Serangan ganas! Siapkan tutup wajan ({value} DMG).",
+            "BLOCK": "Monster bertahan (+{value} Shield)."
+          }
+        }
+      },
+      "rules": {
+        "juice": {
+          "cameraShakeIntensity": 0.009,
+          "cameraShakeDurationMs": 130,
+          "knockbackPx": 20
+        }
+      },
+      "hero": {
+        "id": "hero_ramen_chef",
+        "name": "Koki Ramen",
+        "role": "Master Kuah",
+        "maxHp": 32,
+        "spriteKey": "hero_chef",
+        "weaponName": "Sendok Kuah Besi",
+        "startingDeck": [
+          "card_ladle_smash",
+          "card_ladle_smash",
+          "card_ladle_smash",
+          "card_wok_guard",
+          "card_wok_guard",
+          "card_chili_burst",
+          "card_rich_broth",
+          "card_tamago_bite"
+        ]
+      },
+      "cards": [
+        {
+          "id": "card_ladle_smash",
+          "name": "Ladle Smash",
+          "category": "ATTACK",
+          "cost": 1,
+          "iconKey": "icon_ladle",
+          "shortLabel": "DMG 6",
+          "description": "Hantam monster dengan sendok kuah berat.",
+          "effects": [{ "type": "DAMAGE", "value": 6 }]
+        },
+        {
+          "id": "card_chili_burst",
+          "name": "Chili Oil Burst",
+          "category": "ATTACK",
+          "cost": 2,
+          "iconKey": "icon_chili",
+          "shortLabel": "DMG 12",
+          "description": "Guyuran minyak cabai super pedas.",
+          "effects": [{ "type": "DAMAGE", "value": 12 }]
+        },
+        {
+          "id": "card_wok_guard",
+          "name": "Wok Lid Guard",
+          "category": "DEFEND",
+          "cost": 1,
+          "iconKey": "icon_wok",
+          "shortLabel": "BLK +6",
+          "description": "Tahan serangan memakai tutup wajan baja.",
+          "effects": [{ "type": "BLOCK", "value": 6 }]
+        },
+        {
+          "id": "card_rich_broth",
+          "name": "Umami Boost",
+          "category": "UTILITY",
+          "cost": 1,
+          "iconKey": "icon_broth_boost",
+          "shortLabel": "NEXT 2X",
+          "description": "Serangan berikutnya menghasilkan 2x damage.",
+          "effects": [{ "type": "BUFF_NEXT_ATTACK_MULTIPLIER", "value": 2 }]
+        },
+        {
+          "id": "card_tamago_bite",
+          "name": "Ajitama Bite",
+          "category": "UTILITY",
+          "cost": 1,
+          "iconKey": "icon_tamago",
+          "shortLabel": "HEAL +6",
+          "description": "Makan telur rebus berbumbu untuk pulih 6 HP.",
+          "effects": [{ "type": "HEAL", "value": 6 }]
+        }
+      ],
+      "enemies": [
+        {
+          "id": "enemy_chashu_boar",
+          "name": "Chashu Boar",
+          "title": "Babi Hutan Panggang",
+          "maxHp": 30,
+          "spriteKey": "enemy_chashu_boar",
+          "dropItemId": "drop_chashu_slice",
+          "dropItemName": "Irisan Chashu Empuk",
+          "intentPattern": "SEQUENTIAL",
+          "intentLoop": [
+            { "type": "ATTACK", "value": 6, "iconKey": "intent_attack", "label": "Serudukan Panas" },
+            { "type": "BLOCK", "value": 5, "iconKey": "intent_block", "label": "Kulit Karamel" },
+            { "type": "HEAVY_ATTACK", "value": 11, "iconKey": "intent_heavy", "label": "Amukan Wajan" }
+          ]
+        },
+        {
+          "id": "enemy_nori_kraken",
+          "name": "Nori Kraken",
+          "title": "Gurita Rumput Laut",
+          "maxHp": 26,
+          "spriteKey": "enemy_nori_kraken",
+          "dropItemId": "drop_shoyu_kelp",
+          "dropItemName": "Kaldu Shoyu Laut Dalam",
+          "intentPattern": "SEQUENTIAL",
+          "intentLoop": [
+            { "type": "ATTACK", "value": 5, "iconKey": "intent_attack", "label": "Cambuk Nori" },
+            { "type": "ATTACK", "value": 8, "iconKey": "intent_attack", "label": "Tinta Shoyu" },
+            { "type": "BLOCK", "value": 6, "iconKey": "intent_block", "label": "Balutan Rumput Laut" }
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "id": "task_tonkotsu",
+          "levelNumber": 1,
+          "menuName": "Tonkotsu Ramen",
+          "menuIconKey": "menu_tonkotsu",
+          "enemyId": "enemy_chashu_boar",
+          "difficulty": 1,
+          "flavorText": "Kalahkan Chashu Boar untuk kuah gurih legendaris!",
+          "rewardPoints": 180,
+          "receiptNote": "Kuah kental dimasak 12 jam penuh.",
+          "unlockRule": { "type": "NONE" }
+        },
+        {
+          "id": "task_shoyu",
+          "levelNumber": 2,
+          "menuName": "Shoyu Ramen",
+          "menuIconKey": "menu_shoyu",
+          "enemyId": "enemy_nori_kraken",
+          "difficulty": 2,
+          "flavorText": "Rebut kaldu laut dalam dari Nori Kraken!",
+          "rewardPoints": 240,
+          "receiptNote": "Gurih ringan dengan nori super renyah.",
+          "unlockRule": { "type": "NONE" }
+        }
+      ],
+      "receiptRanks": [
+        { "maxTurns": 4, "title": "SHOGUN RAMEN", "comment": "Semangkuk mahakarya dalam sekejap mata!" },
+        { "maxTurns": 7, "title": "KOKI HANDAL", "comment": "Pelanggan puas dan kedai tetap utuh." },
+        { "maxTurns": 99, "title": "PEJUANG DAPUR", "comment": "Berhasil tersaji sebelum kuah dingin!" }
+      ],
+      "defeatRank": {
+        "title": "KUAH DINGIN",
+        "comment": "Panaskan wajanmu dan coba racik ulang!"
+      }
+    }
+  }
+}

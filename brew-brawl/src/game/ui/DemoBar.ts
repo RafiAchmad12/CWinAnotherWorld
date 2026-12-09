@@ -121,11 +121,18 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         btnSimLose?.classList.toggle('active', !simVictory);
     };
 
-    const jumpPreviewScene = (targetScene: StudioSceneTarget, victoryOverride?: boolean) => {
-        if (victoryOverride !== undefined) {
-            simVictory = victoryOverride;
+    const jumpPreviewScene = (
+        targetScene: StudioSceneTarget,
+        opts?: { taskId?: string; enemyId?: string; victory?: boolean }
+    ) => {
+        if (opts?.victory !== undefined) {
+            simVictory = opts.victory;
         }
-        api.jumpToScene?.(targetScene, { victory: simVictory });
+        api.jumpToScene?.(targetScene, {
+            taskId: opts?.taskId,
+            enemyId: opts?.enemyId,
+            victory: simVictory
+        });
         syncSceneJumpUi(targetScene);
     };
 
@@ -179,9 +186,9 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
                         api.previewAudioKey?.(audioKey);
                         showToast(`Memutar pratinjau ${audioKey}`);
                     },
-                    onSectionChanged: (_section, targetScene) => {
+                    onSectionChanged: (_section, targetScene, sceneOpts) => {
                         if (targetScene) {
-                            jumpPreviewScene(targetScene);
+                            jumpPreviewScene(targetScene, sceneOpts);
                         } else {
                             syncSceneJumpUi();
                         }
@@ -353,8 +360,8 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         });
     });
 
-    btnSimWin?.addEventListener('click', () => jumpPreviewScene('ResultScene', true));
-    btnSimLose?.addEventListener('click', () => jumpPreviewScene('ResultScene', false));
+    btnSimWin?.addEventListener('click', () => jumpPreviewScene('ResultScene', { victory: true }));
+    btnSimLose?.addEventListener('click', () => jumpPreviewScene('ResultScene', { victory: false }));
 
     btnOpenJson?.addEventListener('click', openModal);
     btnClose?.addEventListener('click', closeModal);

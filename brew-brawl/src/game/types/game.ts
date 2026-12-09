@@ -114,7 +114,10 @@ export interface BrewBrawlApi {
     switchPreset(presetKey: string): Promise<void>;
     loadConfig(rawConfig: unknown, label?: string): Promise<void>;
     getTexturePreviewSource?(key: string): HTMLImageElement | HTMLCanvasElement | null;
-    jumpToScene?(sceneKey: StudioSceneTarget, opts?: { taskId?: string; victory?: boolean }): void;
+    jumpToScene?(
+        sceneKey: StudioSceneTarget,
+        opts?: { taskId?: string; enemyId?: string; victory?: boolean }
+    ): void;
     getActiveSceneKey?(): StudioSceneTarget | null;
     previewAudioKey?(audioKey: string): void;
     onOutput(listener: GameOutputListener): () => void;

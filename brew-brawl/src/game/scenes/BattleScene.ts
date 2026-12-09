@@ -17,6 +17,7 @@ import type { CardInstance } from '../types/game';
 
 interface BattleSceneInitData {
     taskId?: string;
+    enemyId?: string;
     preservedEngine?: BattleEngine;
 }
 
@@ -95,7 +96,7 @@ export class BattleScene extends Scene {
             this.engine = data.preservedEngine;
             this.engine.syncConfig(config);
         } else {
-            const task = this.resolveTask(data?.taskId);
+            const task = this.resolveTask(data?.taskId, data?.enemyId);
             this.engine = new BattleEngine(config, task);
         }
         const task = this.engine.getState().task;
@@ -143,8 +144,24 @@ export class BattleScene extends Scene {
         }
     }
 
-    private resolveTask(taskId?: string): TaskDef {
+    private resolveTask(taskId?: string, enemyId?: string): TaskDef {
         const config = GameStore.getConfig();
+        if (enemyId) {
+            const matchingTask = config.tasks.find((t) => t.waves[0]?.enemyId === enemyId);
+            if (matchingTask) return matchingTask;
+
+            const enemy = config.enemies.find((e) => e.id === enemyId);
+            if (enemy) {
+                const base = config.tasks[0];
+                return {
+                    ...base,
+                    id: `__studio_preview__${enemy.id}`,
+                    menuName: enemy.name,
+                    enemyId: enemy.id,
+                    waves: [{ enemyId: enemy.id, hpMultiplier: 1, damageBonus: 0, healHeroPercent: 0 }]
+                };
+            }
+        }
         if (taskId) {
             const match = GameStore.getTaskById(taskId);
             if (match) return match;

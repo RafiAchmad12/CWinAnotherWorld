@@ -87,7 +87,12 @@ export class BattleEngine {
             this.enemyMap.set(e.id, e);
         }
 
-        const task = newConfig.tasks.find((t) => t.id === this.state.task.id) ?? newConfig.tasks[0];
+        const isStudioEnemyPreview =
+            this.state.task.id.startsWith('__studio_preview__') &&
+            newConfig.enemies.some((e) => e.id === this.state.wave.enemyDef.id);
+        const task = isStudioEnemyPreview
+            ? this.state.task
+            : (newConfig.tasks.find((t) => t.id === this.state.task.id) ?? newConfig.tasks[0]);
         this.state.task = task;
 
         const prevHeroMaxHp = this.state.heroMaxHp;

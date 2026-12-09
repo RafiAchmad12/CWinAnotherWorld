@@ -7,6 +7,7 @@ import { PreloadScene } from './scenes/PreloadScene';
 import { ResultScene } from './scenes/ResultScene';
 import { TitleScene } from './scenes/TitleScene';
 import { AudioManager } from './systems/AudioManager';
+import { subscribeGameOutput } from './systems/EventBus';
 import { GameStore } from './systems/GameStore';
 import type { GameConfig } from './types/config';
 import type { ShiftCompletedPayload, StudioSceneTarget } from './types/game';
@@ -14,6 +15,10 @@ import type { ShiftCompletedPayload, StudioSceneTarget } from './types/game';
 export class BrewBrawlGameController {
     private game: Game;
     private pendingLiveSyncTimer: number | null = null;
+    private pendingJump: {
+        sceneKey: StudioSceneTarget;
+        opts?: { taskId?: string; enemyId?: string; victory?: boolean };
+    } | null = null;
 
     constructor(parent: string) {
         const config = GameStore.getConfig();
@@ -34,6 +39,13 @@ export class BrewBrawlGameController {
         };
 
         this.game = new Game(phaserConfig);
+        subscribeGameOutput((ev) => {
+            if (ev.type === 'game:ready' && this.pendingJump) {
+                const next = this.pendingJump;
+                this.pendingJump = null;
+                window.requestAnimationFrame(() => this.jumpToScene(next.sceneKey, next.opts));
+            }
+        });
     }
 
     public restartWithActiveConfig(): void {
@@ -139,12 +151,14 @@ export class BrewBrawlGameController {
 
     public jumpToScene(
         sceneKey: StudioSceneTarget,
-        opts?: { taskId?: string; victory?: boolean }
+        opts?: { taskId?: string; enemyId?: string; victory?: boolean }
     ): void {
         const active = this.game.scene.getScenes(true);
         if (active.some((s) => s.scene.key === 'BootScene' || s.scene.key === 'PreloadScene')) {
+            this.pendingJump = { sceneKey, opts };
             return;
         }
+        this.pendingJump = null;
 
         const cfg = GameStore.getConfig();
         const task =
@@ -184,7 +198,12 @@ export class BrewBrawlGameController {
         }
 
         const currentPlayable = this.getActiveSceneKey();
-        if (currentPlayable === sceneKey && sceneKey !== 'ResultScene' && !opts?.taskId) {
+        if (
+            currentPlayable === sceneKey &&
+            sceneKey !== 'ResultScene' &&
+            !opts?.taskId &&
+            !opts?.enemyId
+        ) {
             return;
         }
 
@@ -192,7 +211,10 @@ export class BrewBrawlGameController {
             this.game.scene.stop(scene.scene.key);
         }
         if (sceneKey === 'BattleScene') {
-            this.game.scene.start('BattleScene', { taskId: task.id });
+            this.game.scene.start('BattleScene', {
+                taskId: task.id,
+                enemyId: opts?.enemyId
+            });
         } else {
             this.game.scene.start(sceneKey);
         }

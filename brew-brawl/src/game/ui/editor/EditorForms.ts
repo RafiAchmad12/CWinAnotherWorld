@@ -4,11 +4,9 @@ import {
     Palette,
     Play,
     Plus,
-    Minus,
     ReceiptText,
     Swords,
     Tag,
-    Trash2,
     Upload,
     UserRound,
     Volume2,
@@ -27,6 +25,20 @@ import type {
 } from '../../types/config';
 import type { StudioSceneTarget } from '../../types/game';
 import { makeLucideIcon } from './lucideIcons';
+import {
+    createAddRowButton,
+    createCollapsibleAdvanced,
+    createColorCardField,
+    createDangerButton,
+    createGroupCard,
+    createNumberStepperField,
+    createSectionHeader,
+    createSelectField,
+    createTextField,
+    createTextureCanvas,
+    createToggleSwitchField,
+    el
+} from './uiPrimitives';
 
 export type EditorSectionId =
     | 'identity'
@@ -44,11 +56,11 @@ export interface NavSectionMeta {
 }
 
 export const STUDIO_NAV_SECTIONS: NavSectionMeta[] = [
-    { id: 'identity', label: 'Identitas & Teks', icon: Tag, defaultScene: 'TitleScene' },
+    { id: 'identity', label: 'Brand & Teks', icon: Tag, defaultScene: 'TitleScene' },
     { id: 'theme', label: 'Tema & Warna', icon: Palette },
     { id: 'cards', label: 'Hero & Kartu', icon: Swords, defaultScene: 'BattleScene' },
     { id: 'orders', label: 'Menu & Monster', icon: ClipboardList, defaultScene: 'OrderBoardScene' },
-    { id: 'assets', label: 'Aset & Audio', icon: ImageIcon },
+    { id: 'assets', label: 'Gambar & Audio', icon: ImageIcon },
     { id: 'rules', label: 'Aturan & Struk', icon: ReceiptText, defaultScene: 'ResultScene' }
 ];
 
@@ -72,21 +84,6 @@ function isObj(v: unknown): v is Record<string, unknown> {
     return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-export function cloneJson<T>(obj: T): T {
-    return JSON.parse(JSON.stringify(obj)) as T;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-    tag: K,
-    className?: string,
-    text?: string
-): HTMLElementTagNameMap[K] {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-}
-
 function slugifyId(prefix: string, name: string): string {
     const clean = name
         .toLowerCase()
@@ -102,7 +99,11 @@ export interface EditorWorkbenchCallbacks {
     drawTexture: (canvas: HTMLCanvasElement, key: string) => void;
     requestImageUpload: (textureKey: string) => void;
     previewAudio: (audioKey: string) => void;
-    onSectionChanged: (section: EditorSectionId, targetScene?: StudioSceneTarget) => void;
+    onSectionChanged: (
+        section: EditorSectionId,
+        targetScene?: StudioSceneTarget,
+        sceneOpts?: { taskId?: string; enemyId?: string }
+    ) => void;
 }
 
 export class NonItEditorController {
@@ -125,25 +126,27 @@ export class NonItEditorController {
         private readonly cb: EditorWorkbenchCallbacks
     ) {}
 
-    public getActiveSection(): EditorSectionId {
-        return this.state.section;
-    }
-
     public setSection(section: EditorSectionId, jumpScene = true): void {
         this.state.section = section;
         this.render(false);
-        if (jumpScene) {
-            const meta = STUDIO_NAV_SECTIONS.find((s) => s.id === section);
-            const scene =
-                section === 'orders'
-                    ? this.state.orderTab === 'monsters'
-                        ? 'BattleScene'
-                        : 'OrderBoardScene'
-                    : meta?.defaultScene;
-            this.cb.onSectionChanged(section, scene);
-        } else {
+        if (!jumpScene) {
             this.cb.onSectionChanged(section, undefined);
+            return;
         }
+
+        const cfg = this.cb.getNormalized();
+        if (section === 'orders') {
+            if (this.state.orderTab === 'monsters') {
+                const enemy = cfg.enemies[this.clampIdx(this.state.enemyIndex, cfg.enemies.length)];
+                this.cb.onSectionChanged(section, 'BattleScene', enemy ? { enemyId: enemy.id } : undefined);
+            } else {
+                this.cb.onSectionChanged(section, 'OrderBoardScene');
+            }
+            return;
+        }
+
+        const meta = STUDIO_NAV_SECTIONS.find((s) => s.id === section);
+        this.cb.onSectionChanged(section, meta?.defaultScene);
     }
 
     public getJsonScope(): JsonScopeBridge {
@@ -206,7 +209,7 @@ export class NonItEditorController {
             }
             case 'identity':
                 return {
-                    label: 'Identitas & Teks',
+                    label: 'Brand & Teks',
                     extract: (root) => ({
                         meta: root.meta ?? cfg.meta,
                         ui: {
@@ -218,11 +221,7 @@ export class NonItEditorController {
                         if (!isObj(updated)) return root;
                         const prevUi = isObj(root.ui) ? root.ui : {};
                         const nextUi = isObj(updated.ui) ? updated.ui : {};
-                        return {
-                            ...root,
-                            meta: updated.meta ?? root.meta,
-                            ui: { ...prevUi, ...nextUi }
-                        };
+                        return { ...root, meta: updated.meta ?? root.meta, ui: { ...prevUi, ...nextUi } };
                     }
                 };
             case 'theme':
@@ -233,7 +232,7 @@ export class NonItEditorController {
                 };
             case 'assets':
                 return {
-                    label: 'Aset & Audio',
+                    label: 'Gambar & Audio',
                     extract: (root) => ({
                         assets: root.assets ?? cfg.assets,
                         audioSettings: root.audioSettings ?? cfg.audioSettings
@@ -303,15 +302,12 @@ export class NonItEditorController {
         }
     }
 
-    /**
-     * Updates live WYSIWYG previews and canvas thumbnails without destroying active input focus.
-     */
     public refreshLivePreviewsOnly(): void {
         const cfg = this.cb.getNormalized();
         if (this.livePreviewHost) {
             if (this.state.section === 'cards') {
                 if (this.state.heroSelected) {
-                    this.populateSpriteStage(this.livePreviewHost, cfg.hero.spriteKey, '1:1 Sprite Hero');
+                    this.populateSpriteStage(this.livePreviewHost, cfg.hero.spriteKey, 'Karakter Hero');
                 } else {
                     const card = cfg.cards[this.clampIdx(this.state.cardIndex, cfg.cards.length)];
                     if (card) this.populateWysiwygCard(this.livePreviewHost, card, cfg);
@@ -319,10 +315,10 @@ export class NonItEditorController {
             } else if (this.state.section === 'orders') {
                 if (this.state.orderTab === 'monsters') {
                     const enemy = cfg.enemies[this.clampIdx(this.state.enemyIndex, cfg.enemies.length)];
-                    if (enemy) this.populateSpriteStage(this.livePreviewHost, enemy.spriteKey, '1:1 Sprite Monster');
+                    if (enemy) this.populateSpriteStage(this.livePreviewHost, enemy.spriteKey, `Sprite: ${enemy.name}`);
                 } else {
                     const task = cfg.tasks[this.clampIdx(this.state.taskIndex, cfg.tasks.length)];
-                    if (task) this.populateSpriteStage(this.livePreviewHost, task.menuIconKey, '1:1 Ikon Menu');
+                    if (task) this.populateSpriteStage(this.livePreviewHost, task.menuIconKey, `Ikon: ${task.menuName}`);
                 }
             }
         }
@@ -335,9 +331,7 @@ export class NonItEditorController {
     public refreshAllCanvases(): void {
         this.centerPane.querySelectorAll<HTMLCanvasElement>('canvas[data-tex-key]').forEach((cv) => {
             const key = cv.dataset.texKey;
-            if (key) {
-                this.cb.drawTexture(cv, key);
-            }
+            if (key) this.cb.drawTexture(cv, key);
         });
     }
 
@@ -351,10 +345,7 @@ export class NonItEditorController {
         this.navRail.appendChild(el('div', 'nav-rail-heading', 'Area Studio'));
 
         for (const item of STUDIO_NAV_SECTIONS) {
-            const btn = el(
-                'button',
-                `nav-item${this.state.section === item.id ? ' active' : ''}`
-            );
+            const btn = el('button', `nav-item${this.state.section === item.id ? ' active' : ''}`);
             btn.type = 'button';
             btn.dataset.nav = item.id;
             btn.append(makeLucideIcon(item.icon, 15), el('span', undefined, item.label));
@@ -363,31 +354,33 @@ export class NonItEditorController {
         }
     }
 
-    private appendSectionHeader(kicker: string, title: string, hintText: string): void {
-        const row = el('div', 'wb-header-row');
-        const left = el('div');
-        left.append(el('div', 'wb-kicker', kicker), el('h1', 'wb-title', title));
-        row.append(left, el('span', 'wb-hint-pill', hintText));
-        this.centerPane.appendChild(row);
-    }
-
-    // --- 1. IDENTITAS & TEKS ---
+    // --- 1. BRAND & TEKS ---
 
     private renderIdentitySection(cfg: GameConfig): void {
-        this.appendSectionHeader(
-            'Identitas & Teks Layar',
-            'Brand, Fitur Visual & Copywriting',
-            'Preview otomatis berpindah ke layar terkait'
+        this.centerPane.appendChild(
+            createSectionHeader(
+                'Identitas & Bahasa',
+                'Judul Game, Fitur Visual & Teks Layar',
+                'Preview otomatis mengikuti area yang dipilih'
+            )
         );
 
         const subBar = el('div', 'sub-switch-bar');
-        const tabBrand = el('button', `sub-switch-btn${this.state.identityTab === 'brand' ? ' active' : ''}`, 'Brand & Fitur Layar');
+        const tabBrand = el(
+            'button',
+            `sub-switch-btn${this.state.identityTab === 'brand' ? ' active' : ''}`,
+            'Brand & Tampilan'
+        );
         tabBrand.type = 'button';
         tabBrand.addEventListener('click', () => {
             this.state.identityTab = 'brand';
             this.render(false);
         });
-        const tabCopy = el('button', `sub-switch-btn${this.state.identityTab === 'copy' ? ' active' : ''}`, 'Semua Teks UI');
+        const tabCopy = el(
+            'button',
+            `sub-switch-btn${this.state.identityTab === 'copy' ? ' active' : ''}`,
+            'Semua Teks & Tombol'
+        );
         tabCopy.type = 'button';
         tabCopy.addEventListener('click', () => {
             this.state.identityTab = 'copy';
@@ -397,25 +390,25 @@ export class NonItEditorController {
         this.centerPane.appendChild(subBar);
 
         if (this.state.identityTab === 'brand') {
-            const brandGroup = this.createGroup('Identitas Game & Kafe');
+            const brandGroup = createGroupCard('Identitas Brand / Kampanye');
             const grid = el('div', 'form-grid');
             grid.append(
-                this.textField('Nama Brand / Kafe', cfg.meta.brandName, (val) =>
+                createTextField('Nama Brand / Kafe', cfg.meta.brandName, (val) =>
                     this.cb.commitMutation((d) => {
                         this.ensureObj(d, 'meta').brandName = val;
                     })
                 ),
-                this.textField('Tag Atas (Badge)', cfg.meta.brandTag, (val) =>
+                createTextField('Label Badge Atas', cfg.meta.brandTag, (val) =>
                     this.cb.commitMutation((d) => {
                         this.ensureObj(d, 'meta').brandTag = val;
                     })
                 ),
-                this.textField('Judul Utama Game', cfg.meta.gameTitle, (val) =>
+                createTextField('Judul Utama Game', cfg.meta.gameTitle, (val) =>
                     this.cb.commitMutation((d) => {
                         this.ensureObj(d, 'meta').gameTitle = val;
                     })
                 ),
-                this.textField('Subjudul', cfg.meta.subtitle, (val) =>
+                createTextField('Subjudul', cfg.meta.subtitle, (val) =>
                     this.cb.commitMutation((d) => {
                         this.ensureObj(d, 'meta').subtitle = val;
                     })
@@ -423,65 +416,85 @@ export class NonItEditorController {
             );
             brandGroup.appendChild(grid);
 
-            const layoutGroup = this.createGroup('Tampil / Sembunyikan Komponen Layar');
+            const layoutGroup = createGroupCard('Fitur Layar (Aktif / Nonaktifkan)');
             layoutGroup.append(
-                this.toggleField('Tampilkan Lingkaran Portal (Layar Awal)', cfg.ui.layout.title.showPortalRing, (val) =>
-                    this.cb.commitMutation((d) => {
-                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                        this.ensureObj(lay, 'title').showPortalRing = val;
-                    })
+                createToggleSwitchField(
+                    'Lingkaran Portal di Layar Awal',
+                    cfg.ui.layout.title.showPortalRing,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'title').showPortalRing = val;
+                        })
                 ),
-                this.toggleField('Tampilkan Panduan 3 Langkah', cfg.ui.layout.title.showMicroGuide, (val) =>
-                    this.cb.commitMutation((d) => {
-                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                        this.ensureObj(lay, 'title').showMicroGuide = val;
-                    })
+                createToggleSwitchField(
+                    'Panduan 3 Langkah di Layar Awal',
+                    cfg.ui.layout.title.showMicroGuide,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'title').showMicroGuide = val;
+                        })
                 ),
-                this.toggleField('Aktifkan Papan Pesanan (Order Board)', cfg.ui.layout.orderBoard.enableOrderBoard, (val) =>
-                    this.cb.commitMutation((d) => {
-                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                        this.ensureObj(lay, 'orderBoard').enableOrderBoard = val;
-                    })
+                createToggleSwitchField(
+                    'Papan Daftar Pesanan (Order Board)',
+                    cfg.ui.layout.orderBoard.enableOrderBoard,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'orderBoard').enableOrderBoard = val;
+                        }),
+                    'Jika dimatikan, pemain langsung masuk ke pertarungan pertama'
                 ),
-                this.toggleField('Tampilkan Bintang Kesulitan & Preview Monster', cfg.ui.layout.orderBoard.showEnemyPreview, (val) =>
-                    this.cb.commitMutation((d) => {
-                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                        const ob = this.ensureObj(lay, 'orderBoard');
-                        ob.showEnemyPreview = val;
-                        ob.showDifficultyStars = val;
-                    })
+                createToggleSwitchField(
+                    'Bintang Kesulitan & Preview Monster di Tiket',
+                    cfg.ui.layout.orderBoard.showEnemyPreview,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            const ob = this.ensureObj(lay, 'orderBoard');
+                            ob.showEnemyPreview = val;
+                            ob.showDifficultyStars = val;
+                        })
                 ),
-                this.toggleField('Tampilkan Strip Petunjuk Battle', cfg.ui.layout.battle.showHelperStrip, (val) =>
-                    this.cb.commitMutation((d) => {
-                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                        this.ensureObj(lay, 'battle').showHelperStrip = val;
-                    })
+                createToggleSwitchField(
+                    'Teks Petunjuk Bantuan di Battle',
+                    cfg.ui.layout.battle.showHelperStrip,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'battle').showHelperStrip = val;
+                        })
                 )
             );
 
-            const scaleGrid = el('div', 'form-grid');
-            scaleGrid.append(
-                this.numberField('Skala Karakter Hero', cfg.ui.layout.battle.heroScale, 0.5, 2, 0.1, (val) =>
+            const advGrid = el('div', 'form-grid');
+            advGrid.append(
+                createNumberStepperField('Skala Karakter Hero', cfg.ui.layout.battle.heroScale, 0.5, 2, 0.1, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').heroScale = Number(val.toFixed(2));
                     })
                 ),
-                this.numberField('Skala Monster', cfg.ui.layout.battle.enemyScale, 0.5, 2, 0.1, (val) =>
+                createNumberStepperField('Skala Monster', cfg.ui.layout.battle.enemyScale, 0.5, 2, 0.1, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').enemyScale = Number(val.toFixed(2));
                     })
                 ),
-                this.numberField('Kolom Kartu di Tangan (1-3)', cfg.ui.layout.battle.handColumns, 1, 3, 1, (val) =>
+                createNumberStepperField('Jumlah Kolom Kartu (1-3)', cfg.ui.layout.battle.handColumns, 1, 3, 1, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').handColumns = Math.max(1, Math.min(3, Math.round(val)));
                     })
                 )
             );
-            layoutGroup.appendChild(scaleGrid);
-            this.centerPane.append(brandGroup, layoutGroup);
+
+            this.centerPane.append(
+                brandGroup,
+                layoutGroup,
+                createCollapsibleAdvanced('Pengaturan Skala & Tata Letak Lanjutan', [advGrid])
+            );
             return;
         }
 
@@ -499,7 +512,7 @@ export class NonItEditorController {
                 title: 'Papan Pesanan (Order Board)',
                 fields: [
                     { key: 'taskBoardTitle', label: 'Judul Papan' },
-                    { key: 'taskBoardHint', label: 'Keterangan Atas' },
+                    { key: 'taskBoardHint', label: 'Subjudul Petunjuk' },
                     { key: 'taskCtaPlay', label: 'Tombol Main' },
                     { key: 'taskCtaDone', label: 'Label Selesai' },
                     { key: 'taskCtaLocked', label: 'Label Terkunci' },
@@ -513,7 +526,7 @@ export class NonItEditorController {
                     { key: 'endTurnButton', label: 'Tombol Akhiri Giliran' },
                     { key: 'turnBannerPlayer', label: 'Banner Giliranmu' },
                     { key: 'turnBannerEnemy', label: 'Banner Monster Menyerang' },
-                    { key: 'helperDefault', label: 'Pesan Petunjuk Default' },
+                    { key: 'helperDefault', label: 'Pesan Bantuan Default' },
                     { key: 'helperNoEnergy', label: 'Pesan Energi Habis' }
                 ]
             },
@@ -524,20 +537,20 @@ export class NonItEditorController {
                     { key: 'defeatTitle', label: 'Judul Kalah' },
                     { key: 'receiptHeader', label: 'Header Struk' },
                     { key: 'receiptFooter', label: 'Ucapan Penutup Struk' },
-                    { key: 'nextTaskButton', label: 'Tombol Ambil Task Lain' },
+                    { key: 'nextTaskButton', label: 'Tombol Ambil Order Lain' },
                     { key: 'retryButton', label: 'Tombol Coba Lagi' }
                 ]
             }
         ];
 
         for (const grp of groups) {
-            const box = this.createGroup(grp.title);
+            const box = createGroupCard(grp.title);
             const grid = el('div', 'form-grid');
             for (const f of grp.fields) {
                 const val = c[f.key];
                 if (typeof val !== 'string') continue;
                 grid.appendChild(
-                    this.textField(f.label, val, (next) =>
+                    createTextField(f.label, val, (next) =>
                         this.cb.commitMutation((d) => {
                             const ui = this.ensureObj(d, 'ui');
                             this.ensureObj(ui, 'copy')[f.key] = next;
@@ -553,34 +566,31 @@ export class NonItEditorController {
     // --- 2. TEMA & WARNA ---
 
     private renderThemeSection(cfg: GameConfig): void {
-        this.appendSectionHeader(
-            'Tema Visual & Tipografi',
-            'Palet Warna dengan Contoh Komponen Langsung',
-            'Ubah warna langsung dari color picker'
+        this.centerPane.appendChild(
+            createSectionHeader(
+                'Tema Visual Game',
+                'Palet Warna Brand & Contoh Komponen',
+                'Warna Studio tetap netral agar warna game terlihat akurat'
+            )
         );
 
         const split = el('div', 'theme-split');
         const leftCol = el('div', 'subitem-list');
 
         const p = cfg.theme.palette;
-        const swatches: Array<{ key: keyof typeof p; label: string }> = [
+        const mainColors: Array<{ key: keyof typeof p; label: string }> = [
             { key: 'primary', label: 'Warna Aksi Utama (Tombol & Judul)' },
-            { key: 'primaryDark', label: 'Warna Utama Gelap' },
-            { key: 'accent', label: 'Warna Sorotan (Energi & Badge)' },
-            { key: 'secondary', label: 'Warna Sekunder (Area Kartu)' },
+            { key: 'accent', label: 'Warna Sorotan (Energi & Badge PTS)' },
             { key: 'panelBg', label: 'Latar Kartu, Panel & Struk' },
-            { key: 'bgStageTop', label: 'Atmosfer Latar Atas Arena' },
-            { key: 'bgStageBottom', label: 'Gradasi Bawah Arena' },
-            { key: 'cardAttack', label: 'Strip Kartu Serang' },
-            { key: 'cardDefend', label: 'Strip Kartu Bertahan' },
-            { key: 'cardUtility', label: 'Strip Kartu Utilitas / Pulih' },
-            { key: 'hpBarHero', label: 'Bar HP Hero' },
-            { key: 'hpBarEnemy', label: 'Bar HP Monster' }
+            { key: 'bgStageTop', label: 'Latar Atas Arena' },
+            { key: 'cardAttack', label: 'Kartu Serang (Merah)' },
+            { key: 'cardDefend', label: 'Kartu Bertahan (Biru)' },
+            { key: 'cardUtility', label: 'Kartu Pulih / Bantu' }
         ];
 
-        for (const item of swatches) {
+        for (const item of mainColors) {
             leftCol.appendChild(
-                this.colorCardField(item.label, p[item.key], (hex) => {
+                createColorCardField(item.label, p[item.key], (hex) => {
                     this.cb.commitMutation((d) => {
                         const theme = this.ensureObj(d, 'theme');
                         this.ensureObj(theme, 'palette')[item.key] = hex;
@@ -589,30 +599,51 @@ export class NonItEditorController {
             );
         }
 
+        const advColorsGrid = el('div', 'form-grid');
+        const extraColors: Array<{ key: keyof typeof p; label: string }> = [
+            { key: 'primaryDark', label: 'Warna Utama Gelap' },
+            { key: 'secondary', label: 'Warna Sekunder (Area Kartu)' },
+            { key: 'bgStageBottom', label: 'Gradasi Bawah Arena' },
+            { key: 'hpBarHero', label: 'Bar HP Hero' },
+            { key: 'hpBarEnemy', label: 'Bar HP Monster' }
+        ];
+        for (const item of extraColors) {
+            advColorsGrid.appendChild(
+                createColorCardField(item.label, p[item.key], (hex) => {
+                    this.cb.commitMutation((d) => {
+                        const theme = this.ensureObj(d, 'theme');
+                        this.ensureObj(theme, 'palette')[item.key] = hex;
+                    });
+                })
+            );
+        }
+        leftCol.appendChild(createCollapsibleAdvanced('Warna Lanjutan (HP Bar & Gradasi)', [advColorsGrid]));
+
         const rightCol = el('div', 'wysiwyg-controls-col');
         const swatchWrap = el('div');
         this.liveThemeSwatchHost = swatchWrap;
         this.populateThemeSwatch(swatchWrap, cfg);
 
-        const fontGroup = this.createGroup('Font Utama Game');
         const fontGrid = el('div', 'form-grid');
         fontGrid.append(
-            this.textField('Nama Font', cfg.theme.typography.fontFamily, (val) =>
+            createTextField('Nama Font Game', cfg.theme.typography.fontFamily, (val) =>
                 this.cb.commitMutation((d) => {
                     const theme = this.ensureObj(d, 'theme');
                     this.ensureObj(theme, 'typography').fontFamily = val;
                 })
             ),
-            this.textField('Path File Font (.ttf/.woff2)', cfg.theme.typography.fontUrl, (val) =>
+            createTextField('Path File Font (.ttf/.woff2)', cfg.theme.typography.fontUrl, (val) =>
                 this.cb.commitMutation((d) => {
                     const theme = this.ensureObj(d, 'theme');
                     this.ensureObj(theme, 'typography').fontUrl = val;
-                })
+                }), { mono: true }
             )
         );
-        fontGroup.appendChild(fontGrid);
+        rightCol.append(
+            swatchWrap,
+            createCollapsibleAdvanced('Tipografi Custom Dalam Canvas Game', [fontGrid])
+        );
 
-        rightCol.append(swatchWrap, fontGroup);
         split.append(leftCol, rightCol);
         this.centerPane.appendChild(split);
     }
@@ -649,29 +680,25 @@ export class NonItEditorController {
         container.appendChild(box);
     }
 
-    // --- 3. HERO & KARTU (Visual Deck Strip + WYSIWYG Preview) ---
+    // --- 3. HERO & KARTU ---
 
     private renderCardsSection(cfg: GameConfig): void {
-        this.appendSectionHeader(
-            'Workbench Hero & Skill',
-            'Susunan Deck & Efek Kartu',
-            'Klik kartu atau hero untuk edit visual langsung'
+        this.centerPane.appendChild(
+            createSectionHeader(
+                'Karakter & Skill Pemain',
+                'Susunan Deck & Efek Kartu',
+                'Klik kartu atau hero untuk edit & uji langsung'
+            )
         );
 
         this.state.cardIndex = this.clampIdx(this.state.cardIndex, cfg.cards.length);
 
         const strip = el('div', 'visual-strip-block');
-        strip.appendChild(
-            el('div', 'strip-section-label', `Hero & Deck Aktif (${cfg.cards.length} Kartu Visual)`)
-        );
+        strip.appendChild(el('div', 'strip-section-label', `Pilih Item (${cfg.cards.length} Kartu + 1 Hero)`));
 
         const grid = el('div', 'visual-card-grid');
 
-        // Hero Tile
-        const heroTile = el(
-            'button',
-            `visual-tile${this.state.heroSelected ? ' active' : ''}`
-        );
+        const heroTile = el('button', `visual-tile${this.state.heroSelected ? ' active' : ''}`);
         heroTile.type = 'button';
         const heroTop = el('div', 'visual-tile-top');
         const heroStripe = el('span', 'tile-stripe');
@@ -681,36 +708,26 @@ export class NonItEditorController {
         heroTop.append(heroStripe, heroBadge);
 
         const heroWrap = el('div', 'tile-canvas-wrap');
-        heroWrap.appendChild(this.makeTextureCanvas(cfg.hero.spriteKey, 46));
-        heroTile.append(
-            heroTop,
-            heroWrap,
-            el('div', 'tile-name', cfg.hero.name),
-            el('div', 'tile-meta', `HP ${cfg.hero.maxHp} • Hero`)
-        );
+        heroWrap.appendChild(createTextureCanvas(cfg.hero.spriteKey, 46));
+        heroTile.append(heroTop, heroWrap, el('div', 'tile-name', cfg.hero.name), el('div', 'tile-meta', `HP ${cfg.hero.maxHp} • Hero`));
         heroTile.addEventListener('click', () => {
             this.state.heroSelected = true;
             this.render(false);
         });
         grid.appendChild(heroTile);
 
-        // Card Tiles
         cfg.cards.forEach((card, idx) => {
-            const tile = el(
-                'button',
-                `visual-tile${!this.state.heroSelected && this.state.cardIndex === idx ? ' active' : ''}`
-            );
+            const tile = el('button', `visual-tile${!this.state.heroSelected && this.state.cardIndex === idx ? ' active' : ''}`);
             tile.type = 'button';
             const cardColor = this.getCardColor(cfg, card);
 
             const top = el('div', 'visual-tile-top');
             const stripe = el('span', 'tile-stripe');
             stripe.style.backgroundColor = cardColor;
-            const costBadge = el('span', 'tile-cost-badge', String(card.cost));
-            top.append(stripe, costBadge);
+            top.append(stripe, el('span', 'tile-cost-badge', String(card.cost)));
 
             const iconWrap = el('div', 'tile-canvas-wrap');
-            iconWrap.appendChild(this.makeTextureCanvas(card.iconKey, 44));
+            iconWrap.appendChild(createTextureCanvas(card.iconKey, 44));
 
             const statEl = el('div', 'tile-meta', card.shortLabel || card.category);
             statEl.style.color = cardColor;
@@ -724,7 +741,6 @@ export class NonItEditorController {
             grid.appendChild(tile);
         });
 
-        // Add Card Tile
         const addTile = el('button', 'visual-add-tile');
         addTile.type = 'button';
         addTile.append(makeLucideIcon(Plus, 20), el('span', undefined, 'Tambah Kartu'));
@@ -734,22 +750,19 @@ export class NonItEditorController {
         strip.appendChild(grid);
         this.centerPane.appendChild(strip);
 
-        // Detail Split: WYSIWYG Preview Left + Controls Right
         const split = el('div', 'wysiwyg-split');
         const previewCol = el('div', 'wysiwyg-preview-col');
         const previewSlot = el('div');
         this.livePreviewHost = previewSlot;
-
         const controlsCol = el('div', 'wysiwyg-controls-col');
 
         if (this.state.heroSelected) {
-            this.populateSpriteStage(previewSlot, cfg.hero.spriteKey, '1:1 Sprite Hero');
+            this.populateSpriteStage(previewSlot, cfg.hero.spriteKey, 'Karakter Hero');
             const uploadBtn = el('button', 'icon-action-btn');
             uploadBtn.type = 'button';
             uploadBtn.append(makeLucideIcon(Upload, 14), el('span', undefined, 'Ganti Gambar Hero'));
             uploadBtn.addEventListener('click', () => this.cb.requestImageUpload(cfg.hero.spriteKey));
             previewCol.append(previewSlot, uploadBtn);
-
             this.buildHeroControls(controlsCol, cfg);
         } else {
             const card = cfg.cards[this.state.cardIndex];
@@ -760,7 +773,6 @@ export class NonItEditorController {
                 uploadBtn.append(makeLucideIcon(Upload, 14), el('span', undefined, 'Ganti Ikon Kartu'));
                 uploadBtn.addEventListener('click', () => this.cb.requestImageUpload(card.iconKey));
                 previewCol.append(previewSlot, uploadBtn);
-
                 this.buildCardControls(controlsCol, cfg, this.state.cardIndex, card);
             }
         }
@@ -782,21 +794,17 @@ export class NonItEditorController {
         stripe.style.backgroundColor = color;
 
         const head = el('div', 'wysiwyg-card-head');
-        head.append(
-            el('span', 'wysiwyg-card-title', card.name),
-            el('span', 'wysiwyg-card-cost', String(card.cost))
-        );
+        head.append(el('span', 'wysiwyg-card-title', card.name), el('span', 'wysiwyg-card-cost', String(card.cost)));
 
         const mid = el('div', 'wysiwyg-card-mid');
         const iconBox = el('div', 'wysiwyg-icon-box');
         iconBox.style.backgroundColor = cfg.theme.palette.secondary;
-        iconBox.appendChild(this.makeTextureCanvas(card.iconKey, 36));
+        iconBox.appendChild(createTextureCanvas(card.iconKey, 36));
         const statPill = el('div', 'wysiwyg-stat-pill', card.shortLabel || '-');
         statPill.style.backgroundColor = color;
         mid.append(iconBox, statPill);
 
-        const desc = el('p', 'wysiwyg-card-desc', card.description || '-');
-        box.append(stripe, head, mid, desc);
+        box.append(stripe, head, mid, el('p', 'wysiwyg-card-desc', card.description || '-'));
         container.appendChild(box);
     }
 
@@ -804,8 +812,8 @@ export class NonItEditorController {
         container.innerHTML = '';
         container.appendChild(el('div', 'wysiwyg-col-label', label));
         const stage = el('div', 'wysiwyg-sprite-stage');
-        stage.appendChild(this.makeTextureCanvas(textureKey, 132));
-        container.append(stage, el('div', 'wysiwyg-sprite-caption', textureKey));
+        stage.appendChild(createTextureCanvas(textureKey, 132));
+        container.appendChild(stage);
     }
 
     private buildHeroControls(col: HTMLElement, cfg: GameConfig): void {
@@ -813,39 +821,33 @@ export class NonItEditorController {
         const imgs = isObj(root.assets) && isObj(root.assets.images) ? root.assets.images : {};
         const heroUrl = typeof imgs[cfg.hero.spriteKey] === 'string' ? (imgs[cfg.hero.spriteKey] as string) : '';
 
-        const grp = this.createGroup('Profil & Nyawa Hero');
+        const grp = createGroupCard('Profil Karakter Pemain');
         const grid = el('div', 'form-grid');
         grid.append(
-            this.textField('Nama Karakter', cfg.hero.name, (val) =>
+            createTextField('Nama Karakter', cfg.hero.name, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'hero').name = val;
                 })
             ),
-            this.textField('Peran / Jabatan', cfg.hero.role, (val) =>
+            createTextField('Peran / Jabatan', cfg.hero.role, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'hero').role = val;
                 })
             ),
-            this.numberField('Nyawa Maksimal (HP)', cfg.hero.maxHp, 1, 999, 1, (val) =>
+            createNumberStepperField('Nyawa Maksimal (HP)', cfg.hero.maxHp, 1, 999, 1, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'hero').maxHp = Math.max(1, Math.round(val));
                 })
             ),
-            this.textField('Nama Senjata', cfg.hero.weaponName, (val) =>
+            createTextField('Nama Senjata', cfg.hero.weaponName, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'hero').weaponName = val;
                 })
-            ),
-            this.textField('Path File PNG Hero', heroUrl, (val) =>
-                this.cb.commitMutation((d) => {
-                    const assets = this.ensureObj(d, 'assets');
-                    this.ensureObj(assets, 'images')[cfg.hero.spriteKey] = val;
-                }), true
             )
         );
         grp.appendChild(grid);
 
-        const deckGrp = this.createGroup('Susunan Kartu Awal (Starting Deck)');
+        const deckGrp = createGroupCard('Susunan Kartu Awal (Starting Deck)');
         const chipWrap = el('div', 'deck-chip-list');
         cfg.hero.startingDeck.forEach((cid, i) => {
             const cDef = cfg.cards.find((c) => c.id === cid);
@@ -872,7 +874,7 @@ export class NonItEditorController {
         let pickedId = cfg.cards[0]?.id ?? '';
         const addRow = el('div', 'subitem-row two-col');
         addRow.appendChild(
-            this.selectField(
+            createSelectField(
                 'Tambahkan Kartu ke Deck',
                 pickedId,
                 cfg.cards.map((c) => ({ value: c.id, label: `${c.name} (${c.shortLabel})` })),
@@ -881,23 +883,36 @@ export class NonItEditorController {
                 }
             )
         );
-        const addBtn = el('button', 'icon-action-btn add');
-        addBtn.type = 'button';
-        addBtn.append(makeLucideIcon(Plus, 14), el('span', undefined, 'Masukkan ke Deck'));
-        addBtn.addEventListener('click', () => {
-            if (!pickedId) return;
-            this.cb.commitMutation((d) => {
-                const hObj = this.ensureObj(d, 'hero');
-                const deck = Array.isArray(hObj.startingDeck) ? [...hObj.startingDeck] : [];
-                deck.push(pickedId);
-                hObj.startingDeck = deck;
-            });
-            this.render();
-        });
-        addRow.appendChild(addBtn);
+        addRow.appendChild(
+            createAddRowButton('Masukkan ke Deck', () => {
+                if (!pickedId) return;
+                this.cb.commitMutation((d) => {
+                    const hObj = this.ensureObj(d, 'hero');
+                    const deck = Array.isArray(hObj.startingDeck) ? [...hObj.startingDeck] : [];
+                    deck.push(pickedId);
+                    hObj.startingDeck = deck;
+                });
+                this.render();
+            })
+        );
         deckGrp.append(chipWrap, addRow);
 
-        col.append(grp, deckGrp);
+        const advGrid = el('div', 'form-grid');
+        advGrid.append(
+            createTextField('Sprite Key Hero', cfg.hero.spriteKey, (val) =>
+                this.cb.commitMutation((d) => {
+                    this.ensureObj(d, 'hero').spriteKey = val;
+                }), { mono: true }
+            ),
+            createTextField('Path File PNG Hero', heroUrl, (val) =>
+                this.cb.commitMutation((d) => {
+                    const assets = this.ensureObj(d, 'assets');
+                    this.ensureObj(assets, 'images')[cfg.hero.spriteKey] = val;
+                }), { mono: true }
+            )
+        );
+
+        col.append(grp, deckGrp, createCollapsibleAdvanced('Pengaturan Teknis Aset Hero', [advGrid]));
     }
 
     private buildCardControls(col: HTMLElement, cfg: GameConfig, idx: number, card: CardDef): void {
@@ -907,7 +922,7 @@ export class NonItEditorController {
 
         const delBtn =
             cfg.cards.length > 1
-                ? this.makeDangerButton('Hapus Kartu', () => {
+                ? createDangerButton('Hapus Kartu', () => {
                       this.cb.commitMutation((draft) => {
                           const list = this.ensureArray(draft, 'cards') as CardDef[];
                           list.splice(idx, 1);
@@ -921,15 +936,15 @@ export class NonItEditorController {
                   })
                 : undefined;
 
-        const grp = this.createGroup('Data Kartu & Biaya', delBtn);
+        const grp = createGroupCard('Info Utama Kartu', delBtn);
         const grid = el('div', 'form-grid');
         grid.append(
-            this.textField('Nama Kartu / Skill', card.name, (val) =>
+            createTextField('Nama Kartu / Skill', card.name, (val) =>
                 this.mutateCard(idx, (c) => {
                     c.name = val;
                 })
             ),
-            this.selectField(
+            createSelectField(
                 'Kategori Warna',
                 card.category,
                 [
@@ -942,51 +957,37 @@ export class NonItEditorController {
                         c.category = val as CardCategory;
                     })
             ),
-            this.numberField('Biaya Energi', card.cost, 0, 10, 1, (val) =>
+            createNumberStepperField('Biaya Energi', card.cost, 0, 10, 1, (val) =>
                 this.mutateCard(idx, (c) => {
                     c.cost = Math.max(0, Math.round(val));
                 })
             ),
-            this.textField('Label Stat (di Kartu)', card.shortLabel, (val) =>
+            createTextField('Teks Badge Kekuatan', card.shortLabel, (val) =>
                 this.mutateCard(idx, (c) => {
                     c.shortLabel = val;
-                })
+                }), { hint: 'Contoh: DMG 6, BLK +6, HEAL +6' }
             ),
-            this.textField(
-                'Deskripsi Singkat (Maks 2 Baris di HP)',
-                card.description,
-                (val) =>
-                    this.mutateCard(idx, (c) => {
-                        c.description = val;
-                    }),
-                true
-            ),
-            this.textField(
-                'Path File Ikon Kartu',
-                iconUrl,
-                (val) =>
-                    this.cb.commitMutation((d) => {
-                        const assets = this.ensureObj(d, 'assets');
-                        this.ensureObj(assets, 'images')[card.iconKey] = val;
-                    }),
-                true
+            createTextField('Deskripsi Singkat', card.description, (val) =>
+                this.mutateCard(idx, (c) => {
+                    c.description = val;
+                }), { fullSpan: true, hint: 'Maks 2 baris agar rapi di layar HP' }
             )
         );
         grp.appendChild(grid);
 
-        const effGrp = this.createGroup('Efek Kartu Saat Dimainkan');
+        const effGrp = createGroupCard('Efek Skill Saat Kartu Dipakai');
         const list = el('div', 'subitem-list');
         card.effects.forEach((eff, eIdx) => {
             const row = el('div', 'subitem-row two-col');
             row.append(
-                this.selectField(
+                createSelectField(
                     'Jenis Efek',
                     eff.type,
                     [
                         { value: 'DAMAGE', label: 'Serang Monster (Damage)' },
                         { value: 'BLOCK', label: 'Tambah Perisai (Block)' },
                         { value: 'HEAL', label: 'Pulihkan Nyawa (Heal)' },
-                        { value: 'BUFF_NEXT_ATTACK_MULTIPLIER', label: 'Lipat Gandakan Serangan Berikutnya' },
+                        { value: 'BUFF_NEXT_ATTACK_MULTIPLIER', label: 'Gandakan Serangan Berikutnya' },
                         { value: 'DRAW', label: 'Ambil Kartu Tambahan (Draw)' }
                     ],
                     (val) =>
@@ -994,13 +995,13 @@ export class NonItEditorController {
                             c.effects[eIdx].type = val as CardEffectType;
                         })
                 ),
-                this.numberField('Nilai Kekuatan', eff.value, 0, 99, 1, (val) =>
+                createNumberStepperField('Nilai Kekuatan', eff.value, 0, 99, 1, (val) =>
                     this.mutateCard(idx, (c) => {
                         c.effects[eIdx].value = Math.max(0, Math.round(val));
                     })
                 )
             );
-            const rm = this.makeDangerButton('Hapus', () => {
+            const rm = createDangerButton('Hapus', () => {
                 if (card.effects.length <= 1) return;
                 this.mutateCard(idx, (c) => {
                     c.effects.splice(eIdx, 1);
@@ -1011,28 +1012,43 @@ export class NonItEditorController {
             row.appendChild(rm);
             list.appendChild(row);
         });
+        effGrp.append(
+            list,
+            createAddRowButton('Tambah Efek Skill', () => {
+                this.mutateCard(idx, (c) => {
+                    c.effects.push({ type: 'DAMAGE', value: 4 });
+                });
+                this.render();
+            })
+        );
 
-        const addEff = el('button', 'icon-action-btn add');
-        addEff.type = 'button';
-        addEff.append(makeLucideIcon(Plus, 14), el('span', undefined, 'Tambah Efek Skill'));
-        addEff.addEventListener('click', () => {
-            this.mutateCard(idx, (c) => {
-                c.effects.push({ type: 'DAMAGE', value: 4 });
-            });
-            this.render();
-        });
-        effGrp.append(list, addEff);
+        const advGrid = el('div', 'form-grid');
+        advGrid.append(
+            createTextField('Icon Key', card.iconKey, (val) =>
+                this.mutateCard(idx, (c) => {
+                    c.iconKey = val;
+                }), { mono: true }
+            ),
+            createTextField('Path File PNG Ikon', iconUrl, (val) =>
+                this.cb.commitMutation((d) => {
+                    const assets = this.ensureObj(d, 'assets');
+                    this.ensureObj(assets, 'images')[card.iconKey] = val;
+                }), { mono: true }
+            )
+        );
 
-        col.append(grp, effGrp);
+        col.append(grp, effGrp, createCollapsibleAdvanced('Pengaturan Teknis Ikon Kartu', [advGrid]));
     }
 
     // --- 4. MENU & MONSTER ---
 
     private renderOrdersMonstersSection(cfg: GameConfig): void {
-        this.appendSectionHeader(
-            'Papan Pesanan & Katalog Lawan',
-            'Menu Level & Monster Dimensi',
-            'Pilih tab Monster atau Level di bawah'
+        this.centerPane.appendChild(
+            createSectionHeader(
+                'Katalog Lawan & Level',
+                'Monster & Papan Pesanan',
+                'Pilih Monster untuk langsung meninjau stage pertarungannya'
+            )
         );
 
         const subBar = el('div', 'sub-switch-bar');
@@ -1045,7 +1061,8 @@ export class NonItEditorController {
         tabMonsters.addEventListener('click', () => {
             this.state.orderTab = 'monsters';
             this.render(false);
-            this.cb.onSectionChanged('orders', 'BattleScene');
+            const enemy = cfg.enemies[this.clampIdx(this.state.enemyIndex, cfg.enemies.length)];
+            this.cb.onSectionChanged('orders', 'BattleScene', enemy ? { enemyId: enemy.id } : undefined);
         });
 
         const tabOrders = el(
@@ -1077,28 +1094,21 @@ export class NonItEditorController {
         const grid = el('div', 'visual-card-grid');
 
         cfg.enemies.forEach((enemy, i) => {
-            const tile = el(
-                'button',
-                `visual-tile${this.state.enemyIndex === i ? ' active' : ''}`
-            );
+            const tile = el('button', `visual-tile${this.state.enemyIndex === i ? ' active' : ''}`);
             tile.type = 'button';
             const top = el('div', 'visual-tile-top');
             const stripe = el('span', 'tile-stripe');
             stripe.style.backgroundColor = cfg.theme.palette.hpBarEnemy;
-            const hpBadge = el('span', 'tile-cost-badge', String(enemy.maxHp));
-            top.append(stripe, hpBadge);
+            top.append(stripe, el('span', 'tile-cost-badge', String(enemy.maxHp)));
 
             const wrap = el('div', 'tile-canvas-wrap');
-            wrap.appendChild(this.makeTextureCanvas(enemy.spriteKey, 48));
-            tile.append(
-                top,
-                wrap,
-                el('div', 'tile-name', enemy.name),
-                el('div', 'tile-meta', `HP ${enemy.maxHp} • ${enemy.intentLoop.length} Aksi`)
-            );
+            wrap.appendChild(createTextureCanvas(enemy.spriteKey, 48));
+            tile.append(top, wrap, el('div', 'tile-name', enemy.name), el('div', 'tile-meta', `HP ${enemy.maxHp} • ${enemy.intentLoop.length} Aksi`));
             tile.addEventListener('click', () => {
                 this.state.enemyIndex = i;
                 this.render(false);
+                // Live-sync right device preview directly to this monster's battle stage
+                this.cb.onSectionChanged('orders', 'BattleScene', { enemyId: enemy.id });
             });
             grid.appendChild(tile);
         });
@@ -1120,7 +1130,7 @@ export class NonItEditorController {
         const previewCol = el('div', 'wysiwyg-preview-col');
         const previewSlot = el('div');
         this.livePreviewHost = previewSlot;
-        this.populateSpriteStage(previewSlot, enemy.spriteKey, '1:1 Sprite Monster');
+        this.populateSpriteStage(previewSlot, enemy.spriteKey, `Sprite: ${enemy.name}`);
 
         const uploadBtn = el('button', 'icon-action-btn');
         uploadBtn.type = 'button';
@@ -1135,40 +1145,45 @@ export class NonItEditorController {
 
         const delBtn =
             cfg.enemies.length > 1
-                ? this.makeDangerButton('Hapus Monster', () => {
+                ? createDangerButton('Hapus Monster', () => {
                       this.cb.commitMutation((d) => {
                           const list = this.ensureArray(d, 'enemies') as EnemyDef[];
                           list.splice(idx, 1);
                       });
-                      this.state.enemyIndex = Math.max(0, idx - 1);
+                      const nextIdx = Math.max(0, idx - 1);
+                      this.state.enemyIndex = nextIdx;
                       this.render(false);
+                      const nextEnemy = this.cb.getNormalized().enemies[nextIdx];
+                      if (nextEnemy) {
+                          this.cb.onSectionChanged('orders', 'BattleScene', { enemyId: nextEnemy.id });
+                      }
                   })
                 : undefined;
 
-        const infoGrp = this.createGroup(`Data Monster: ${enemy.name}`, delBtn);
+        const infoGrp = createGroupCard(`Profil Monster: ${enemy.name}`, delBtn);
         const gridForm = el('div', 'form-grid');
         gridForm.append(
-            this.textField('Nama Monster', enemy.name, (val) =>
+            createTextField('Nama Monster', enemy.name, (val) =>
                 this.mutateEnemy(idx, (e) => {
                     e.name = val;
                 })
             ),
-            this.textField('Julukan / Subjudul', enemy.title, (val) =>
+            createTextField('Julukan / Deskripsi Pendek', enemy.title, (val) =>
                 this.mutateEnemy(idx, (e) => {
                     e.title = val;
                 })
             ),
-            this.numberField('Nyawa Maksimal (HP)', enemy.maxHp, 1, 999, 1, (val) =>
+            createNumberStepperField('Nyawa Maksimal (HP)', enemy.maxHp, 1, 999, 1, (val) =>
                 this.mutateEnemy(idx, (e) => {
                     e.maxHp = Math.max(1, Math.round(val));
                 })
             ),
-            this.textField('Bahan Drop Saat Kalah', enemy.dropItemName, (val) =>
+            createTextField('Hadiah Drop Bahan', enemy.dropItemName, (val) =>
                 this.mutateEnemy(idx, (e) => {
                     e.dropItemName = val;
-                })
+                }), { hint: 'Ditampilkan saat monster berhasil dikalahkan' }
             ),
-            this.selectField(
+            createSelectField(
                 'Pola Serangan',
                 enemy.intentPattern,
                 [
@@ -1179,31 +1194,16 @@ export class NonItEditorController {
                     this.mutateEnemy(idx, (e) => {
                         e.intentPattern = val === 'RANDOM' ? 'RANDOM' : 'SEQUENTIAL';
                     })
-            ),
-            this.textField('Sprite Key', enemy.spriteKey, (val) =>
-                this.mutateEnemy(idx, (e) => {
-                    e.spriteKey = val;
-                })
-            ),
-            this.textField(
-                'Path File PNG Monster',
-                spriteUrl,
-                (val) =>
-                    this.cb.commitMutation((d) => {
-                        const assets = this.ensureObj(d, 'assets');
-                        this.ensureObj(assets, 'images')[enemy.spriteKey] = val;
-                    }),
-                true
             )
         );
         infoGrp.appendChild(gridForm);
 
-        const intentGrp = this.createGroup('Daftar Aksi / Skill Monster');
+        const intentGrp = createGroupCard('Daftar Aksi / Skill Monster');
         const list = el('div', 'subitem-list');
         enemy.intentLoop.forEach((intent, iIdx) => {
             const row = el('div', 'subitem-row');
             row.append(
-                this.selectField(
+                createSelectField(
                     'Jenis Aksi',
                     intent.type,
                     [
@@ -1223,18 +1223,18 @@ export class NonItEditorController {
                                       : cfg.ui.icons.intentAttack;
                         })
                 ),
-                this.numberField('Nilai DMG/BLK', intent.value, 0, 99, 1, (val) =>
+                createNumberStepperField('Nilai DMG/BLK', intent.value, 0, 99, 1, (val) =>
                     this.mutateEnemy(idx, (e) => {
                         e.intentLoop[iIdx].value = Math.max(0, Math.round(val));
                     })
                 ),
-                this.textField('Nama Jurus', intent.label, (val) =>
+                createTextField('Nama Jurus', intent.label, (val) =>
                     this.mutateEnemy(idx, (e) => {
                         e.intentLoop[iIdx].label = val;
                     })
                 )
             );
-            const rm = this.makeDangerButton('Hapus', () => {
+            const rm = createDangerButton('Hapus', () => {
                 if (enemy.intentLoop.length <= 1) return;
                 this.mutateEnemy(idx, (e) => {
                     e.intentLoop.splice(iIdx, 1);
@@ -1245,24 +1245,41 @@ export class NonItEditorController {
             row.appendChild(rm);
             list.appendChild(row);
         });
-
-        const addIntent = el('button', 'icon-action-btn add');
-        addIntent.type = 'button';
-        addIntent.append(makeLucideIcon(Plus, 14), el('span', undefined, 'Tambah Aksi Monster'));
-        addIntent.addEventListener('click', () => {
-            this.mutateEnemy(idx, (e) => {
-                e.intentLoop.push({
-                    type: 'ATTACK',
-                    value: 6,
-                    iconKey: cfg.ui.icons.intentAttack,
-                    label: 'Serangan Baru'
+        intentGrp.append(
+            list,
+            createAddRowButton('Tambah Aksi Monster', () => {
+                this.mutateEnemy(idx, (e) => {
+                    e.intentLoop.push({
+                        type: 'ATTACK',
+                        value: 6,
+                        iconKey: cfg.ui.icons.intentAttack,
+                        label: 'Serangan Baru'
+                    });
                 });
-            });
-            this.render();
-        });
-        intentGrp.append(list, addIntent);
+                this.render();
+            })
+        );
 
-        controlsCol.append(infoGrp, intentGrp);
+        const advGrid = el('div', 'form-grid');
+        advGrid.append(
+            createTextField('Sprite Key', enemy.spriteKey, (val) =>
+                this.mutateEnemy(idx, (e) => {
+                    e.spriteKey = val;
+                }), { mono: true }
+            ),
+            createTextField('Path File PNG Monster', spriteUrl, (val) =>
+                this.cb.commitMutation((d) => {
+                    const assets = this.ensureObj(d, 'assets');
+                    this.ensureObj(assets, 'images')[enemy.spriteKey] = val;
+                }), { mono: true }
+            )
+        );
+
+        controlsCol.append(
+            infoGrp,
+            intentGrp,
+            createCollapsibleAdvanced('Pengaturan Teknis Aset Monster', [advGrid])
+        );
         split.append(previewCol, controlsCol);
         this.centerPane.appendChild(split);
     }
@@ -1274,25 +1291,16 @@ export class NonItEditorController {
         const grid = el('div', 'visual-card-grid');
 
         cfg.tasks.forEach((task, i) => {
-            const tile = el(
-                'button',
-                `visual-tile${this.state.taskIndex === i ? ' active' : ''}`
-            );
+            const tile = el('button', `visual-tile${this.state.taskIndex === i ? ' active' : ''}`);
             tile.type = 'button';
             const top = el('div', 'visual-tile-top');
             const stripe = el('span', 'tile-stripe');
             stripe.style.backgroundColor = cfg.theme.palette.accent;
-            const lvBadge = el('span', 'tile-cost-badge', `#${task.levelNumber}`);
-            top.append(stripe, lvBadge);
+            top.append(stripe, el('span', 'tile-cost-badge', `#${task.levelNumber}`));
 
             const wrap = el('div', 'tile-canvas-wrap');
-            wrap.appendChild(this.makeTextureCanvas(task.menuIconKey, 46));
-            tile.append(
-                top,
-                wrap,
-                el('div', 'tile-name', task.menuName),
-                el('div', 'tile-meta', `${task.rewardPoints} PTS • ${task.waves.length} Wave`)
-            );
+            wrap.appendChild(createTextureCanvas(task.menuIconKey, 46));
+            tile.append(top, wrap, el('div', 'tile-name', task.menuName), el('div', 'tile-meta', `${task.rewardPoints} PTS • ${task.waves.length} Wave`));
             tile.addEventListener('click', () => {
                 this.state.taskIndex = i;
                 this.render(false);
@@ -1317,7 +1325,7 @@ export class NonItEditorController {
         const previewCol = el('div', 'wysiwyg-preview-col');
         const previewSlot = el('div');
         this.livePreviewHost = previewSlot;
-        this.populateSpriteStage(previewSlot, task.menuIconKey, '1:1 Ikon Menu');
+        this.populateSpriteStage(previewSlot, task.menuIconKey, `Ikon: ${task.menuName}`);
 
         const uploadBtn = el('button', 'icon-action-btn');
         uploadBtn.type = 'button';
@@ -1332,7 +1340,7 @@ export class NonItEditorController {
 
         const delBtn =
             cfg.tasks.length > 1
-                ? this.makeDangerButton('Hapus Level', () => {
+                ? createDangerButton('Hapus Level', () => {
                       this.cb.commitMutation((d) => {
                           const list = this.ensureArray(d, 'tasks') as TaskDef[];
                           list.splice(idx, 1);
@@ -1342,80 +1350,57 @@ export class NonItEditorController {
                   })
                 : undefined;
 
-        const infoGrp = this.createGroup(`Detail Level #${task.levelNumber}: ${task.menuName}`, delBtn);
+        const testStageBtn = el('button', 'demo-btn primary-btn', 'Uji Battle Level Ini');
+        testStageBtn.type = 'button';
+        testStageBtn.addEventListener('click', () => {
+            this.cb.onSectionChanged('orders', 'BattleScene', { taskId: task.id });
+        });
+
+        const infoGrp = createGroupCard(`Detail Level #${task.levelNumber}: ${task.menuName}`, delBtn);
+        infoGrp.querySelector('.controls-group-head')?.appendChild(testStageBtn);
+
         const gridForm = el('div', 'form-grid');
         gridForm.append(
-            this.textField('Nama Menu / Produk', task.menuName, (val) =>
+            createTextField('Nama Menu / Produk', task.menuName, (val) =>
                 this.mutateTask(idx, (t) => {
                     t.menuName = val;
                 })
             ),
-            this.numberField('Nomor Level', task.levelNumber, 1, 99, 1, (val) =>
+            createNumberStepperField('Nomor Level', task.levelNumber, 1, 99, 1, (val) =>
                 this.mutateTask(idx, (t) => {
                     t.levelNumber = Math.max(1, Math.round(val));
                 })
             ),
-            this.numberField('Bintang Kesulitan (1-3)', task.difficulty, 1, 3, 1, (val) =>
+            createNumberStepperField('Bintang Kesulitan (1-3)', task.difficulty, 1, 3, 1, (val) =>
                 this.mutateTask(idx, (t) => {
                     t.difficulty = Math.max(1, Math.min(3, Math.round(val)));
                 })
             ),
-            this.numberField('Poin Hadiah (PTS)', task.rewardPoints, 0, 9999, 10, (val) =>
+            createNumberStepperField('Poin Hadiah (PTS)', task.rewardPoints, 0, 9999, 10, (val) =>
                 this.mutateTask(idx, (t) => {
                     t.rewardPoints = Math.max(0, Math.round(val));
                 })
             ),
-            this.selectField(
-                'Aturan Terbuka',
-                task.unlockRule.type,
-                [
-                    { value: 'NONE', label: 'Langsung Terbuka' },
-                    { value: 'PREVIOUS_TASK', label: 'Selesaikan Level Sebelumnya' },
-                    { value: 'TASKS_COMPLETED', label: 'Jumlah Level Selesai' }
-                ],
-                (val) =>
-                    this.mutateTask(idx, (t) => {
-                        t.unlockRule = { ...(t.unlockRule ?? {}), type: val as UnlockRuleType };
-                    })
+            createTextField('Teks Cerita di Tiket Order', task.flavorText, (val) =>
+                this.mutateTask(idx, (t) => {
+                    t.flavorText = val;
+                }), { fullSpan: true }
             ),
-            this.textField(
-                'Teks Cerita di Tiket Order',
-                task.flavorText,
-                (val) =>
-                    this.mutateTask(idx, (t) => {
-                        t.flavorText = val;
-                    }),
-                true
-            ),
-            this.textField(
-                'Catatan Struk Kemenangan',
-                task.receiptNote,
-                (val) =>
-                    this.mutateTask(idx, (t) => {
-                        t.receiptNote = val;
-                    }),
-                true
-            ),
-            this.textField(
-                'Path File Ikon Menu',
-                menuUrl,
-                (val) =>
-                    this.cb.commitMutation((d) => {
-                        const assets = this.ensureObj(d, 'assets');
-                        this.ensureObj(assets, 'images')[task.menuIconKey] = val;
-                    }),
-                true
+            createTextField('Catatan di Struk Kemenangan', task.receiptNote, (val) =>
+                this.mutateTask(idx, (t) => {
+                    t.receiptNote = val;
+                }), { fullSpan: true }
             )
         );
         infoGrp.appendChild(gridForm);
 
-        const waveGrp = this.createGroup('Gelombang Monster (Waves)');
+        const waveGrp = createGroupCard('Monster yang Dilawan (Waves)');
         const wList = el('div', 'subitem-list');
         task.waves.forEach((wave, wIdx) => {
             const row = el('div', 'subitem-row');
             row.append(
-                this.selectField(
-                    `Wave ${wIdx + 1}: Lawan`,
+                createSelectField(
+                    `Wave ${wIdx + 1}: Monster`,
                     wave.enemyId,
                     cfg.enemies.map((e) => ({ value: e.id, label: `${e.name} (${e.maxHp} HP)` })),
                     (val) =>
@@ -1426,14 +1411,14 @@ export class NonItEditorController {
                             if (wIdx === 0) t.enemyId = val;
                         })
                 ),
-                this.numberField('Pengali HP', wave.hpMultiplier, 0.2, 5, 0.1, (val) =>
+                createNumberStepperField('Pengali HP', wave.hpMultiplier, 0.2, 5, 0.1, (val) =>
                     this.mutateTask(idx, (t) => {
                         const waves = t.waves && t.waves.length > 0 ? [...t.waves] : [wave];
                         waves[wIdx] = { ...waves[wIdx], hpMultiplier: Math.max(0.1, Number(val.toFixed(2))) };
                         t.waves = waves;
                     })
                 ),
-                this.numberField('Bonus DMG Musuh', wave.damageBonus, -10, 50, 1, (val) =>
+                createNumberStepperField('Bonus DMG Musuh', wave.damageBonus, -10, 50, 1, (val) =>
                     this.mutateTask(idx, (t) => {
                         const waves = t.waves && t.waves.length > 0 ? [...t.waves] : [wave];
                         waves[wIdx] = { ...waves[wIdx], damageBonus: Math.round(val) };
@@ -1441,7 +1426,7 @@ export class NonItEditorController {
                     })
                 )
             );
-            const rm = this.makeDangerButton('Hapus', () => {
+            const rm = createDangerButton('Hapus', () => {
                 if (task.waves.length <= 1) return;
                 this.mutateTask(idx, (t) => {
                     const waves = [...(t.waves ?? task.waves)];
@@ -1455,40 +1440,67 @@ export class NonItEditorController {
             row.appendChild(rm);
             wList.appendChild(row);
         });
-
-        const addWave = el('button', 'icon-action-btn add');
-        addWave.type = 'button';
-        addWave.append(makeLucideIcon(Plus, 14), el('span', undefined, 'Tambah Wave Lanjutan'));
-        addWave.addEventListener('click', () => {
-            this.mutateTask(idx, (t) => {
-                const waves = t.waves && t.waves.length > 0 ? [...t.waves] : [...task.waves];
-                waves.push({
-                    enemyId: cfg.enemies[0]?.id ?? task.enemyId,
-                    hpMultiplier: 1.2,
-                    damageBonus: 1,
-                    healHeroPercent: 25
+        waveGrp.append(
+            wList,
+            createAddRowButton('Tambah Wave Lanjutan', () => {
+                this.mutateTask(idx, (t) => {
+                    const waves = t.waves && t.waves.length > 0 ? [...t.waves] : [...task.waves];
+                    waves.push({
+                        enemyId: cfg.enemies[0]?.id ?? task.enemyId,
+                        hpMultiplier: 1.2,
+                        damageBonus: 1,
+                        healHeroPercent: 25
+                    });
+                    t.waves = waves;
                 });
-                t.waves = waves;
-            });
-            this.render();
-        });
-        waveGrp.append(wList, addWave);
+                this.render();
+            })
+        );
 
-        controlsCol.append(infoGrp, waveGrp);
+        const advGrid = el('div', 'form-grid');
+        advGrid.append(
+            createSelectField(
+                'Aturan Terbuka (Unlock)',
+                task.unlockRule.type,
+                [
+                    { value: 'NONE', label: 'Langsung Terbuka' },
+                    { value: 'PREVIOUS_TASK', label: 'Selesaikan Level Sebelumnya' },
+                    { value: 'TASKS_COMPLETED', label: 'Jumlah Level Selesai' }
+                ],
+                (val) =>
+                    this.mutateTask(idx, (t) => {
+                        t.unlockRule = { ...(t.unlockRule ?? {}), type: val as UnlockRuleType };
+                    })
+            ),
+            createTextField('Path File PNG Menu', menuUrl, (val) =>
+                this.cb.commitMutation((d) => {
+                    const assets = this.ensureObj(d, 'assets');
+                    this.ensureObj(assets, 'images')[task.menuIconKey] = val;
+                }), { mono: true }
+            )
+        );
+
+        controlsCol.append(
+            infoGrp,
+            waveGrp,
+            createCollapsibleAdvanced('Pengaturan Teknis & Syarat Level', [advGrid])
+        );
         split.append(previewCol, controlsCol);
         this.centerPane.appendChild(split);
     }
 
-    // --- 5. ASET & AUDIO (Visual Gallery Grid, No Path Clutter) ---
+    // --- 5. GAMBAR & AUDIO ---
 
     private renderAssetsSection(cfg: GameConfig): void {
-        this.appendSectionHeader(
-            'Galeri Aset & Audio',
-            'Kelola Sprite, Latar & Suara Secara Visual',
-            'Ganti gambar 1 klik tanpa edit path manual'
+        this.centerPane.appendChild(
+            createSectionHeader(
+                'Galeri Gambar & Suara',
+                'Ganti Aset Visual & Audio Secara Langsung',
+                'Klik Ganti Gambar untuk menguji file PNG langsung dari komputer'
+            )
         );
 
-        const galleryGrp = this.createGroup('Galeri Aset Gambar Aktif');
+        const galleryGrp = createGroupCard('Semua Aset Gambar Aktif');
         const galleryGrid = el('div', 'asset-gallery-grid');
 
         const root = this.cb.getEditableRoot();
@@ -1497,7 +1509,7 @@ export class NonItEditorController {
         for (const [key] of Object.entries(imgs)) {
             const card = el('div', 'asset-card');
             const thumb = el('div', 'asset-card-thumb');
-            thumb.appendChild(this.makeTextureCanvas(key, 84));
+            thumb.appendChild(createTextureCanvas(key, 84));
 
             const uploadBtn = el('button', 'icon-action-btn');
             uploadBtn.type = 'button';
@@ -1511,32 +1523,34 @@ export class NonItEditorController {
         }
         galleryGrp.appendChild(galleryGrid);
 
-        // Audio Settings & Preview Cards
-        const audioGrp = this.createGroup('Pengaturan & Pratinjau Audio');
-        const setGrid = el('div', 'form-grid');
-        setGrid.append(
-            this.toggleField('Suara Aktif Default', cfg.audioSettings.enabledByDefault, (val) =>
+        const audioGrp = createGroupCard('Pengaturan & Pratinjau Audio');
+        audioGrp.append(
+            createToggleSwitchField('Aktifkan Suara Saat Mulai', cfg.audioSettings.enabledByDefault, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'audioSettings').enabledByDefault = val;
                 })
             ),
-            this.toggleField('Musik Latar (BGM) Aktif', cfg.audioSettings.bgmEnabled, (val) =>
+            createToggleSwitchField('Aktifkan Musik Latar (BGM)', cfg.audioSettings.bgmEnabled, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'audioSettings').bgmEnabled = val;
                 })
-            ),
-            this.numberField('Volume BGM (0 - 1)', cfg.audioSettings.bgmVolume, 0, 1, 0.05, (val) =>
+            )
+        );
+
+        const setGrid = el('div', 'form-grid');
+        setGrid.append(
+            createNumberStepperField('Volume Musik (0 - 1)', cfg.audioSettings.bgmVolume, 0, 1, 0.05, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'audioSettings').bgmVolume = Math.max(0, Math.min(1, Number(val.toFixed(2))));
                 })
             ),
-            this.numberField('Volume SFX (0 - 1)', cfg.audioSettings.sfxVolume, 0, 1, 0.05, (val) =>
+            createNumberStepperField('Volume Efek Suara (0 - 1)', cfg.audioSettings.sfxVolume, 0, 1, 0.05, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'audioSettings').sfxVolume = Math.max(0, Math.min(1, Number(val.toFixed(2))));
                 })
             ),
-            this.selectField(
-                'Nada Synth Fallback',
+            createSelectField(
+                'Nada Synth Bawaan',
                 cfg.audioSettings.synthFallbackPreset,
                 [
                     { value: 'lofi_cafe', label: 'Lofi Cafe (Hangat)' },
@@ -1565,7 +1579,7 @@ export class NonItEditorController {
             playBtn.addEventListener('click', () => this.cb.previewAudio(aKey));
 
             top.append(left, playBtn);
-            item.append(top, el('div', 'field-hint', aUrl));
+            item.append(top, el('div', 'field-hint mono-input', aUrl));
             audioCards.appendChild(item);
         }
         audioGrp.appendChild(audioCards);
@@ -1576,13 +1590,15 @@ export class NonItEditorController {
     // --- 6. ATURAN & STRUK ---
 
     private renderRulesSection(cfg: GameConfig): void {
-        this.appendSectionHeader(
-            'Aturan Main & Predikat Struk',
-            'Balance Pertarungan, Skor & Rank Akhir',
-            'Preview Struk otomatis menyesuaikan hasil edit'
+        this.centerPane.appendChild(
+            createSectionHeader(
+                'Aturan Main & Hasil Akhir',
+                'Predikat Struk & Balance Pertarungan',
+                'Preview Struk di kanan mengikuti perubahan langsung'
+            )
         );
 
-        const ranksGrp = this.createGroup('Predikat Kemenangan (Berdasarkan Total Turn)');
+        const ranksGrp = createGroupCard('Predikat Kemenangan (Berdasarkan Total Turn)');
         const rList = el('div', 'subitem-list');
 
         cfg.receiptRanks.forEach((rank, rIdx) => {
@@ -1603,14 +1619,14 @@ export class NonItEditorController {
             );
             titleWrap.appendChild(titleInput);
 
-            const turnStepper = this.numberField('Maks Turn', rank.maxTurns, 1, 999, 1, (val) =>
+            const turnStepper = createNumberStepperField('Maks Turn', rank.maxTurns, 1, 999, 1, (val) =>
                 this.cb.commitMutation((d) => {
                     const arr = this.ensureArray(d, 'receiptRanks') as Array<Record<string, unknown>>;
                     arr[rIdx].maxTurns = Math.max(1, Math.round(val));
                 })
             );
 
-            const rm = this.makeDangerButton('Hapus', () => {
+            const rm = createDangerButton('Hapus', () => {
                 if (cfg.receiptRanks.length <= 1) return;
                 this.cb.commitMutation((d) => {
                     this.ensureArray(d, 'receiptRanks').splice(rIdx, 1);
@@ -1640,12 +1656,12 @@ export class NonItEditorController {
         defCard.appendChild(el('div', 'wb-kicker', 'Predikat Saat Kalah'));
         const defGrid = el('div', 'form-grid');
         defGrid.append(
-            this.textField('Judul Rank Kalah', cfg.defeatRank.title, (val) =>
+            createTextField('Judul Rank Kalah', cfg.defeatRank.title, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'defeatRank').title = val;
                 })
             ),
-            this.textField('Pesan Penyemangat', cfg.defeatRank.comment, (val) =>
+            createTextField('Pesan Penyemangat', cfg.defeatRank.comment, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'defeatRank').comment = val;
                 })
@@ -1654,58 +1670,66 @@ export class NonItEditorController {
         defCard.appendChild(defGrid);
         ranksGrp.append(rList, defCard);
 
-        const rulesGrp = this.createGroup('Aturan Giliran, Skor & Efek Pukulan (Juice)');
+        const rulesGrp = createGroupCard('Aturan Energi & Kartu');
         const rGrid = el('div', 'form-grid');
         rGrid.append(
-            this.numberField('Energi per Giliran', cfg.rules.maxEnergyPerTurn, 1, 10, 1, (val) =>
+            createNumberStepperField('Energi per Giliran', cfg.rules.maxEnergyPerTurn, 1, 10, 1, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'rules').maxEnergyPerTurn = Math.max(1, Math.round(val));
                 })
             ),
-            this.numberField('Jumlah Kartu Diambil', cfg.rules.handSize, 1, 6, 1, (val) =>
+            createNumberStepperField('Kartu Diambil Awal Giliran', cfg.rules.handSize, 1, 6, 1, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'rules').handSize = Math.max(1, Math.round(val));
                 })
             ),
-            this.numberField('Maksimal Kartu di Tangan', cfg.rules.maxHandSize, 1, 6, 1, (val) =>
+            createNumberStepperField('Maksimal Kartu di Tangan', cfg.rules.maxHandSize, 1, 6, 1, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'rules').maxHandSize = Math.max(1, Math.round(val));
                 })
-            ),
-            this.numberField('Bonus Skor per Sisa HP', cfg.rules.scoring.hpBonusPerPoint, 0, 100, 1, (val) =>
-                this.cb.commitMutation((d) => {
-                    this.ensureObj(this.ensureObj(d, 'rules'), 'scoring').hpBonusPerPoint = Math.round(val);
-                })
-            ),
-            this.numberField('Penalti Skor per Turn', cfg.rules.scoring.turnPenaltyPerTurn, 0, 100, 5, (val) =>
-                this.cb.commitMutation((d) => {
-                    this.ensureObj(this.ensureObj(d, 'rules'), 'scoring').turnPenaltyPerTurn = Math.round(val);
-                })
-            ),
-            this.numberField('Jeda Hit-Stop (ms)', cfg.rules.juice.hitStopMs, 0, 300, 10, (val) =>
-                this.cb.commitMutation((d) => {
-                    this.ensureObj(this.ensureObj(d, 'rules'), 'juice').hitStopMs = Math.max(0, Math.round(val));
-                })
             )
         );
-        rulesGrp.appendChild(rGrid);
         rulesGrp.append(
-            this.toggleField('Reset Shield Pemain Tiap Giliran', cfg.rules.resetBlockEachTurn, (val) =>
+            rGrid,
+            createToggleSwitchField('Reset Perisai Pemain Tiap Giliran', cfg.rules.resetBlockEachTurn, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'rules').resetBlockEachTurn = val;
                 })
             ),
-            this.toggleField('Buang Sisa Kartu Saat End Turn', cfg.rules.discardRemainingHandOnEndTurn, (val) =>
+            createToggleSwitchField('Buang Sisa Kartu Saat Akhiri Giliran', cfg.rules.discardRemainingHandOnEndTurn, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'rules').discardRemainingHandOnEndTurn = val;
                 })
             )
         );
 
-        this.centerPane.append(ranksGrp, rulesGrp);
+        const advGrid = el('div', 'form-grid');
+        advGrid.append(
+            createNumberStepperField('Bonus Skor per Sisa HP', cfg.rules.scoring.hpBonusPerPoint, 0, 100, 1, (val) =>
+                this.cb.commitMutation((d) => {
+                    this.ensureObj(this.ensureObj(d, 'rules'), 'scoring').hpBonusPerPoint = Math.round(val);
+                })
+            ),
+            createNumberStepperField('Penalti Skor per Turn', cfg.rules.scoring.turnPenaltyPerTurn, 0, 100, 5, (val) =>
+                this.cb.commitMutation((d) => {
+                    this.ensureObj(this.ensureObj(d, 'rules'), 'scoring').turnPenaltyPerTurn = Math.round(val);
+                })
+            ),
+            createNumberStepperField('Jeda Hit-Stop Animasi (ms)', cfg.rules.juice.hitStopMs, 0, 300, 10, (val) =>
+                this.cb.commitMutation((d) => {
+                    this.ensureObj(this.ensureObj(d, 'rules'), 'juice').hitStopMs = Math.max(0, Math.round(val));
+                })
+            )
+        );
+
+        this.centerPane.append(
+            ranksGrp,
+            rulesGrp,
+            createCollapsibleAdvanced('Formula Skor & Efek Pukulan Lanjutan', [advGrid])
+        );
     }
 
-    // --- ADD & MUTATE HELPERS ---
+    // --- ADD & MUTATE ---
 
     private addNewMonster(): void {
         const cfg = this.cb.getNormalized();
@@ -1732,6 +1756,7 @@ export class NonItEditorController {
         });
         this.state.enemyIndex = cfg.enemies.length;
         this.render(false);
+        this.cb.onSectionChanged('orders', 'BattleScene', { enemyId: id });
     }
 
     private addNewCard(): void {
@@ -1824,17 +1849,6 @@ export class NonItEditorController {
         return hasBuff ? p.cardBuff : p.cardUtility;
     }
 
-    private makeTextureCanvas(key: string, pxSize: number): HTMLCanvasElement {
-        const cv = document.createElement('canvas');
-        cv.width = pxSize;
-        cv.height = pxSize;
-        cv.style.width = `${pxSize}px`;
-        cv.style.height = `${pxSize}px`;
-        cv.className = 'pixel-preview-canvas';
-        cv.dataset.texKey = key;
-        return cv;
-    }
-
     private ensureObj(parent: Record<string, unknown>, key: string): Record<string, unknown> {
         if (!isObj(parent[key])) parent[key] = {};
         return parent[key] as Record<string, unknown>;
@@ -1843,137 +1857,5 @@ export class NonItEditorController {
     private ensureArray(parent: Record<string, unknown>, key: string): unknown[] {
         if (!Array.isArray(parent[key])) parent[key] = [];
         return parent[key] as unknown[];
-    }
-
-    private createGroup(title: string, actionBtn?: HTMLButtonElement): HTMLElement {
-        const box = el('div', 'controls-group');
-        const head = el('div', 'controls-group-head');
-        head.appendChild(el('h3', 'controls-group-title', title));
-        if (actionBtn) head.appendChild(actionBtn);
-        box.appendChild(head);
-        return box;
-    }
-
-    private makeDangerButton(label: string, onClick: () => void): HTMLButtonElement {
-        const btn = el('button', 'icon-action-btn danger');
-        btn.type = 'button';
-        btn.append(makeLucideIcon(Trash2, 13), el('span', undefined, label));
-        btn.addEventListener('click', onClick);
-        return btn;
-    }
-
-    private textField(
-        label: string,
-        value: string,
-        onInput: (val: string) => void,
-        fullSpan = false
-    ): HTMLElement {
-        const row = el('div', `field-row${fullSpan ? ' full-span' : ''}`);
-        row.appendChild(el('label', 'field-label', label));
-        const input = el('input', 'field-input');
-        input.type = 'text';
-        input.value = value;
-        input.addEventListener('input', () => onInput(input.value));
-        row.appendChild(input);
-        return row;
-    }
-
-    private numberField(
-        label: string,
-        value: number,
-        min: number,
-        max: number,
-        step: number,
-        onInput: (val: number) => void
-    ): HTMLElement {
-        const row = el('div', 'field-row');
-        row.appendChild(el('label', 'field-label', label));
-        const wrap = el('div', 'number-stepper');
-
-        const btnMinus = el('button', 'stepper-btn');
-        btnMinus.type = 'button';
-        btnMinus.setAttribute('aria-label', `Kurangi ${label}`);
-        btnMinus.appendChild(makeLucideIcon(Minus, 14));
-
-        const input = el('input', 'field-input');
-        input.type = 'number';
-        input.min = String(min);
-        input.max = String(max);
-        input.step = String(step);
-        input.value = String(value);
-
-        const btnPlus = el('button', 'stepper-btn');
-        btnPlus.type = 'button';
-        btnPlus.setAttribute('aria-label', `Tambah ${label}`);
-        btnPlus.appendChild(makeLucideIcon(Plus, 14));
-
-        const apply = (next: number) => {
-            const clamped = Math.max(min, Math.min(max, next));
-            input.value = String(clamped);
-            onInput(clamped);
-        };
-
-        input.addEventListener('input', () => {
-            const parsed = Number(input.value);
-            if (Number.isFinite(parsed)) onInput(Math.max(min, Math.min(max, parsed)));
-        });
-        btnMinus.addEventListener('click', () => apply(Number(input.value || value) - step));
-        btnPlus.addEventListener('click', () => apply(Number(input.value || value) + step));
-
-        wrap.append(btnMinus, input, btnPlus);
-        row.appendChild(wrap);
-        return row;
-    }
-
-    private selectField(
-        label: string,
-        value: string,
-        options: Array<{ value: string; label: string }>,
-        onChange: (val: string) => void
-    ): HTMLElement {
-        const row = el('div', 'field-row');
-        row.appendChild(el('label', 'field-label', label));
-        const select = el('select', 'field-select');
-        for (const opt of options) {
-            const o = el('option', undefined, opt.label);
-            o.value = opt.value;
-            if (opt.value === value) o.selected = true;
-            select.appendChild(o);
-        }
-        select.addEventListener('change', () => onChange(select.value));
-        row.appendChild(select);
-        return row;
-    }
-
-    private colorCardField(label: string, hexValue: string, onInput: (hex: string) => void): HTMLElement {
-        const card = el('div', 'color-item-card');
-        const normalized = /^#[0-9a-fA-F]{6}$/.test(hexValue) ? hexValue.toUpperCase() : '#D97736';
-
-        const meta = el('div');
-        const hexText = el('div', 'color-item-hex', normalized);
-        meta.append(el('div', 'color-item-title', label), hexText);
-
-        const picker = el('input', 'color-input');
-        picker.type = 'color';
-        picker.value = normalized;
-        picker.addEventListener('input', () => {
-            const up = picker.value.toUpperCase();
-            hexText.textContent = up;
-            onInput(up);
-        });
-
-        card.append(meta, picker);
-        return card;
-    }
-
-    private toggleField(label: string, checked: boolean, onChange: (val: boolean) => void): HTMLElement {
-        const row = el('label', 'toggle-row');
-        row.appendChild(el('span', 'field-label', label));
-        const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.checked = checked;
-        input.addEventListener('change', () => onChange(input.checked));
-        row.appendChild(input);
-        return row;
     }
 }

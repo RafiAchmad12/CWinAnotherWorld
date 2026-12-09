@@ -111,7 +111,9 @@ Seluruh warna UI, gradient arena (saat background PNG belum tersedia), kartu, HP
     "energyOrb": "#F2B705",
     "success": "#4EA862",
     "danger": "#D94343",
-    "receiptBg": "#FFFDF7"
+    "receiptBg": "#FFFDF7",
+    "ticketDoneTint": "#E8F5E9",
+    "ticketLockedTint": "#D0CBC6"
   },
   "typography": {
     "fontFamily": "Silkscreen",
@@ -133,12 +135,15 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
 - `spritesheets` (opsional): `{ [key]: { url, frameWidth, frameHeight, animations } }`
 - `pixelFallbacks` (opsional): `{ customPalette?: Record<string, string>, sprites?: Record<string, string[]> }` agar klien bisa menaruh pixel matrix kustom langsung di JSON saat menambah monster/level baru tanpa file PNG.
 - Key audio standar: `bgm_title`, `bgm_board`, `bgm_battle`, `sfx_ui_tap`, `sfx_card_play`, `sfx_hit`, `sfx_enemy_hit`, `sfx_block`, `sfx_buff`, `sfx_heal`, `sfx_serve`, `sfx_victory`, `sfx_defeat`.
-- `audioSettings`: `{ enabledByDefault, bgmEnabled, bgmVolume, sfxVolume, synthFallbackPreset }`.
+- `audioSettings`: `{ enabledByDefault, bgmEnabled, bgmVolume, sfxVolume, synthFallbackPreset }` (`synthFallbackPreset`: `"lofi_cafe" | "taiko_dojo" | "arcade_bright"`).
 
-### 4.4 `ui` (`components`, `layout`, `copy`)
+### 4.4 `ui` (`components`, `icons`, `layout`, `copy`)
 - **`ui.components`**:
   - `primaryButton`, `secondaryButton`, `endTurnButton`, `hudButton`, `panel`, `cardFrame`, `receiptPaper`
-  - Masing-masing mendefinisikan `textureKey`, `nineSlice: { left, right, top, bottom }`, serta `textColor`, `fontSize`, `readyBgTint`, dan `states` (`idleTint`, `hoverTint`, `pressedTint`, `pressedScale`, `idleScale`, `hoverScale`, `disabledAlpha`).
+  - Masing-masing mendefinisikan `textureKey`, `nineSlice: { left, right, top, bottom }`, `textColor`, `strokeColor`, `strokeThickness`, `fontSize`, `readyBgTint`, dan `states` (`idleTint`, `hoverTint`, `pressedTint`, `pressedScale`, `idleScale`, `hoverScale`, `disabledAlpha`).
+- **`ui.icons`**:
+  - Mapping slot ikon UI agar nama key logis ikon sistem pun dapat diganti dari JSON:
+    `{ energy, shield, buff, soundOn, soundOff, back, starFilled, starEmpty, check, intentAttack, intentHeavy, intentBlock }`.
 - **`ui.layout`**:
   - `title`: `{ showPortalRing, showMicroGuide, sparkleCount }`
   - `orderBoard`: `{ enableOrderBoard, showDifficultyStars, showEnemyPreview, showRewardPoints }`
@@ -147,19 +152,19 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
   - 100% seluruh string dan format template UI:
     - Title: `tagline`, `startButton`, `microGuide` (`[{ step, label }]`)
     - Order Board: `taskBoardTitle`, `taskBoardHint`, `taskProgressFormat`, `taskEnemyFormat`, `taskHpFormat`, `taskWaveFormat`, `taskCtaPlay`, `taskCtaDone`, `taskCtaLocked`, `backToTitleButton`, `soundOnLabel`, `soundOffLabel`
-    - Battle: `battleTargetFormat`, `turnFormat`, `waveFormat`, `energyLabel`, `energyValueFormat`, `buffActiveBadge`, `endTurnButton`, `turnBannerPlayer`, `turnBannerEnemy`, `waveClearBanner`, `helperDefault`, `helperNoEnergy`, `helperEnemyAttack`, `helperEnemyDefend`, `helperEnemyAct`, `floatCritFormat`, `floatDamageFormat`, `floatBlockFormat`, `floatHealFormat`, `floatBlockedText`, `payoffDropFormat`, `intentTooltips` (`ATTACK`, `HEAVY_ATTACK`, `BLOCK`)
+    - Battle: `battleTargetFormat`, `turnFormat`, `waveFormat`, `energyLabel`, `energyValueFormat`, `buffActiveBadge`, `endTurnButton`, `turnBannerPlayer`, `turnBannerEnemy`, `waveClearBanner`, `helperDefault`, `helperNoEnergy`, `helperEnemyAttack`, `helperEnemyDefend`, `helperEnemyAct`, `floatCritFormat`, `floatDamageFormat`, `floatBlockFormat`, `floatHealFormat`, `floatBlockedText`, `cardBoostedDamageFormat`, `payoffDropFormat`, `intentTooltips` (`ATTACK`, `HEAVY_ATTACK`, `BLOCK`)
     - Result: `victoryTitle`, `defeatTitle`, `receiptHeader`, `receiptFooter`, `receiptLabels` (`menu`, `monster`, `waves`, `turns`, `turnUnit`, `hpLeft`, `score`, `scoreUnit`, `note`), `nextTaskButton`, `retryButton`, `backToBoardButton`
 
 ### 4.5 `rules`, `hero`, `cards`, `enemies`
 - **`rules`**:
   - `maxEnergyPerTurn`, `handSize`, `maxHandSize`, `resetBlockEachTurn`, `resetEnemyBlockEachTurn`, `discardRemainingHandOnEndTurn`
   - `scoring`: `{ useTaskRewardAsBase, fallbackBaseScore, hpBonusPerPoint, turnPenaltyPerTurn, blockBonusPerPoint, minScore }`
-  - `juice`: `{ hitStopMs, cameraShakeIntensity, cameraShakeDurationMs, knockbackPx, cardPlayAnimMs, enemyTurnDelayMs }`
+  - `juice`: `{ hitStopMs, cameraShakeIntensity, cameraShakeDurationMs, knockbackPx, cardPlayAnimMs, enemyTurnDelayMs, hitFlashColor }`
 - **`hero`**: `{ id, name, role, maxHp, spriteKey, weaponName, startingDeck: string[] }`
-- **`cards[]`**: `{ id, name, category: "ATTACK" | "DEFEND" | "UTILITY", cost, iconKey, shortLabel, description, effects: CardEffect[] }`
-  - `CardEffect.type` terbatas pada 5 tipe inti: `"DAMAGE" | "BLOCK" | "HEAL" | "BUFF_NEXT_ATTACK_MULTIPLIER" | "DRAW"`
-- **`enemies[]`**: `{ id, name, title, maxHp, spriteKey, dropItemId, dropItemName, intentPattern?: "SEQUENTIAL" | "RANDOM", intentLoop: EnemyIntent[] }`
-  - `EnemyIntent.type` terbatas pada 3 tipe inti: `"ATTACK" | "HEAVY_ATTACK" | "BLOCK"`
+- **`cards[]`**: `{ id, name, category: "ATTACK" | "DEFEND" | "UTILITY", cost, iconKey, shortLabel, description, sfxKey?, effects: CardEffect[] }`
+  - `CardEffect.type` dibatasi pada 5 tipe inti: `"DAMAGE" | "BLOCK" | "HEAL" | "BUFF_NEXT_ATTACK_MULTIPLIER" | "DRAW"`
+- **`enemies[]`**: `{ id, name, title, maxHp, spriteKey, dropItemId, dropItemName, attackSfxKey?, blockSfxKey?, intentPattern?: "SEQUENTIAL" | "RANDOM", intentLoop: EnemyIntent[] }`
+  - `EnemyIntent.type` dibatasi pada 3 tipe inti: `"ATTACK" | "HEAVY_ATTACK" | "BLOCK"` (masing-masing mendukung custom `iconKey` dan `label`).
 
 ### 4.6 `tasks[]` (Dynamic Level & Order Board)
 Setiap item di `tasks[]` mewakili 1 tiket pesanan / level pada Order Board (otomatis mendukung scroll jika jumlah level > 3):

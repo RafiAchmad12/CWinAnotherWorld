@@ -6,6 +6,7 @@ import {
     createPixelSceneBackdrop,
     resolveFontFamily
 } from '../graphics/ThemedUI';
+import { openTutorialModal, type TutorialModalHandle } from '../graphics/TutorialModal';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
 
@@ -248,14 +249,14 @@ export class TitleScene extends Scene {
             .setOrigin(0.5)
             .setDepth(6);
 
-        // 5. Primary CTA Button
-        const ctaY = titleLayout.showMicroGuide ? 938 : 988;
+        // 5. Primary CTA Button & Secondary Tutorial Button
+        const ctaY = titleLayout.showMicroGuide ? 908 : 964;
         const startBtn = createNineSliceButton({
             scene: this,
             x: w / 2,
             y: ctaY,
             width: 548,
-            height: 98,
+            height: titleLayout.showMicroGuide ? 88 : 94,
             component: config.ui.components.primaryButton,
             label: config.ui.copy.startButton,
             fontFamily: font,
@@ -263,6 +264,29 @@ export class TitleScene extends Scene {
             onClick: enterAdventure
         });
         startBtn.container.setDepth(6);
+
+        let activeTutorial: TutorialModalHandle | null = null;
+        const tutorialY = titleLayout.showMicroGuide ? 1002 : 1076;
+        const tutorialBtn = createNineSliceButton({
+            scene: this,
+            x: w / 2,
+            y: tutorialY,
+            width: titleLayout.showMicroGuide ? 300 : 340,
+            height: titleLayout.showMicroGuide ? 60 : 68,
+            component: config.ui.components.secondaryButton,
+            label: config.ui.copy.tutorialButton,
+            fontFamily: font,
+            fontSize: titleLayout.showMicroGuide ? 20 : 22,
+            onClick: () => {
+                if (activeTutorial) return;
+                AudioManager.unlock();
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                activeTutorial = openTutorialModal(this, config, () => {
+                    activeTutorial = null;
+                });
+            }
+        });
+        tutorialBtn.container.setDepth(6);
 
         // 6. Micro Guide (3 Steps) cleanly integrated over wooden floor
         if (titleLayout.showMicroGuide && config.ui.copy.microGuide.length > 0) {

@@ -535,7 +535,8 @@ export class NonItEditorController {
                 fields: [
                     { key: 'tagline', label: 'Tagline Utama' },
                     { key: 'portalInviteQuote', label: 'Ajakan Karakter di Portal' },
-                    { key: 'startButton', label: 'Teks Tombol Mulai' }
+                    { key: 'startButton', label: 'Teks Tombol Mulai' },
+                    { key: 'tutorialButton', label: 'Teks Tombol Tutorial' }
                 ]
             },
             {

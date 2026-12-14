@@ -502,6 +502,7 @@
     "copy": {
       "tagline": "Pramusaji Terjebak di Dimensi Kafe!",
       "startButton": "MULAI SHIFT",
+      "tutorialButton": "TUTORIAL",
       "microGuide": [
         {
           "step": "1",

@@ -238,6 +238,7 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
     return {
         tagline: asString(rawCopy.tagline, ''),
         startButton: asString(rawCopy.startButton, 'START'),
+        tutorialButton: asString(rawCopy.tutorialButton, 'TUTORIAL'),
         microGuide,
         taskBoardTitle: asString(rawCopy.taskBoardTitle, 'ORDERS'),
         taskBoardHint: asString(rawCopy.taskBoardHint, ''),

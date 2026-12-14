@@ -207,6 +207,7 @@ export interface ReceiptLabels {
 export interface UiCopy {
     tagline: string;
     startButton: string;
+    tutorialButton: string;
     microGuide: MicroGuideStep[];
     taskBoardTitle: string;
     taskBoardHint: string;

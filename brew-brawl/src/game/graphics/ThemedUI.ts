@@ -160,8 +160,9 @@ export function createPixelSceneBackdrop(
 ): GameObjects.GameObject {
     const w = config.render.logicalWidth;
     const h = config.render.logicalHeight;
+    const hasOverride = Boolean(overrideColors?.top || overrideColors?.bottom || overrideColors?.floor);
 
-    if (!overrideColors && scene.textures.exists(key)) {
+    if (!hasOverride && scene.textures.exists(key)) {
         return scene.add.image(w / 2, h / 2, key).setDisplaySize(w, h);
     }
 

@@ -466,7 +466,7 @@ export class BattleScene extends Scene {
             .setStrokeStyle(4, hexToNumber(p.ink));
         this.intentIcon = this.add.image(-26, 0, config.ui.icons.intentAttack).setDisplaySize(26, 26);
         this.intentValueText = this.add
-            .text(18, 0, '6', {
+            .text(18, 0, '', {
                 fontFamily: font,
                 fontSize: '18px',
                 fontStyle: 'bold',
@@ -1619,30 +1619,27 @@ export class BattleScene extends Scene {
         const hasHeal = outcome.healedAmount > 0 || outcome.card.def.effects.some((e) => e.type === 'HEAL');
         const hasBuff = outcome.multiplierApplied !== null;
         const enemyDef = this.engine.getState().wave.enemyDef;
-        const flashColor = hexToNumber(juice.hitFlashColor, 0xffffff);
 
         if (hasAttack) {
             AudioManager.playSfx(this, customCardSfx || 'sfx_hit');
-            playEntityAnim(this, this.heroSprite, config.hero.spriteKey, 'attack');
-
-            // Hero lunge toward enemy
-            this.tweens.add({
-                targets: this.heroContainer,
-                x: this.heroBaseX + 52,
-                scale: 1.06,
-                duration: 90,
-                ease: 'Quad.easeOut',
-                onComplete: () => {
-                    // Hit-stop + Phaser 4 TintModes.FILL flash + knockback + camera shake
-                    this.enemySprite.setTint(flashColor).setTintMode(TintModes.FILL);
-                    playEntityAnim(this, this.enemySprite, enemyDef.spriteKey, 'hit');
-                    this.enemyContainer.x = this.enemyBaseX + juice.knockbackPx;
-                    this.cameras.main.shake(juice.cameraShakeDurationMs, juice.cameraShakeIntensity);
+            const floatLabel = outcome.wasCrit
+                ? formatCopy(config.ui.copy.floatCritFormat, { value: outcome.damageDealt })
+                : formatCopy(config.ui.copy.floatDamageFormat, { value: outcome.damageDealt });
+            this.playAttackImpactSequence({
+                attackerContainer: this.heroContainer,
+                attackerSprite: this.heroSprite,
+                attackerKey: config.hero.spriteKey,
+                attackerBaseX: this.heroBaseX,
+                lungeDeltaX: 52,
+                lungeDurationMs: 90,
+                defenderContainer: this.enemyContainer,
+                defenderSprite: this.enemySprite,
+                defenderKey: enemyDef.spriteKey,
+                defenderBaseX: this.enemyBaseX,
+                knockbackDeltaX: juice.knockbackPx,
+                returnDurationMs: 140,
+                onImpact: () => {
                     this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.accent, 10);
-
-                    const floatLabel = outcome.wasCrit
-                        ? formatCopy(config.ui.copy.floatCritFormat, { value: outcome.damageDealt })
-                        : formatCopy(config.ui.copy.floatDamageFormat, { value: outcome.damageDealt });
                     this.spawnFloatingText(
                         this.enemyBaseX,
                         this.enemyBaseY - 76,
@@ -1650,25 +1647,8 @@ export class BattleScene extends Scene {
                         outcome.wasCrit ? p.accent : p.hpBarEnemy,
                         outcome.wasCrit ? 1.2 : 1
                     );
-
-                    this.time.delayedCall(juice.hitStopMs, () => {
-                        this.tweens.add({
-                            targets: this.heroContainer,
-                            x: this.heroBaseX,
-                            scale: 1,
-                            duration: 140
-                        });
-                        this.tweens.add({
-                            targets: this.enemyContainer,
-                            x: this.enemyBaseX,
-                            duration: 140,
-                            onComplete: () => {
-                                this.enemySprite.clearTint();
-                                this.resolvePostCardEffects(outcome);
-                            }
-                        });
-                    });
-                }
+                },
+                onDone: () => this.resolvePostCardEffects(outcome)
             });
             return;
         }
@@ -1792,7 +1772,6 @@ export class BattleScene extends Scene {
         this.time.delayedCall(juice.enemyTurnDelayMs, () => {
             const enemyOutcome = this.engine.resolveEnemyTurn();
             const currentEnemyDef = this.engine.getState().wave.enemyDef;
-            const flashColor = hexToNumber(juice.hitFlashColor, 0xffffff);
 
             if (enemyOutcome.enemyShieldGained > 0) {
                 AudioManager.playSfx(this, currentEnemyDef.blockSfxKey || 'sfx_block');
@@ -1810,19 +1789,20 @@ export class BattleScene extends Scene {
             }
 
             AudioManager.playSfx(this, currentEnemyDef.attackSfxKey || 'sfx_enemy_hit');
-            playEntityAnim(this, this.enemySprite, currentEnemyDef.spriteKey, 'attack');
-            this.tweens.add({
-                targets: this.enemyContainer,
-                x: this.enemyBaseX - 52,
-                scale: 1.06,
-                duration: 100,
-                ease: 'Quad.easeOut',
-                onComplete: () => {
-                    this.heroSprite.setTint(flashColor).setTintMode(TintModes.FILL);
-                    playEntityAnim(this, this.heroSprite, config.hero.spriteKey, 'hit');
-                    this.heroContainer.x = this.heroBaseX - juice.knockbackPx;
-                    this.cameras.main.shake(juice.cameraShakeDurationMs, juice.cameraShakeIntensity);
-
+            this.playAttackImpactSequence({
+                attackerContainer: this.enemyContainer,
+                attackerSprite: this.enemySprite,
+                attackerKey: currentEnemyDef.spriteKey,
+                attackerBaseX: this.enemyBaseX,
+                lungeDeltaX: -52,
+                lungeDurationMs: 100,
+                defenderContainer: this.heroContainer,
+                defenderSprite: this.heroSprite,
+                defenderKey: config.hero.spriteKey,
+                defenderBaseX: this.heroBaseX,
+                knockbackDeltaX: -juice.knockbackPx,
+                returnDurationMs: 150,
+                onImpact: () => {
                     if (enemyOutcome.hpDamageTaken === 0) {
                         this.spawnFloatingText(
                             this.heroBaseX,
@@ -1842,32 +1822,70 @@ export class BattleScene extends Scene {
                         );
                         this.spawnPixelParticles(this.heroBaseX, this.heroBaseY, p.danger, 9);
                     }
-
                     this.refreshAllUI();
-
-                    this.time.delayedCall(juice.hitStopMs, () => {
-                        this.tweens.add({
-                            targets: this.enemyContainer,
-                            x: this.enemyBaseX,
-                            scale: 1,
-                            duration: 150
-                        });
-                        this.tweens.add({
-                            targets: this.heroContainer,
-                            x: this.heroBaseX,
-                            duration: 150,
-                            onComplete: () => {
-                                this.heroSprite.clearTint();
-                                if (enemyOutcome.defeat) {
-                                    this.handleDefeat();
-                                } else {
-                                    this.finishEnemyTurnCycle();
-                                }
-                            }
-                        });
-                    });
+                },
+                onDone: () => {
+                    if (enemyOutcome.defeat) {
+                        this.handleDefeat();
+                    } else {
+                        this.finishEnemyTurnCycle();
+                    }
                 }
             });
+        });
+    }
+
+    private playAttackImpactSequence(opts: {
+        attackerContainer: GameObjects.Container;
+        attackerSprite: GameObjects.Sprite;
+        attackerKey: string;
+        attackerBaseX: number;
+        lungeDeltaX: number;
+        lungeDurationMs: number;
+        defenderContainer: GameObjects.Container;
+        defenderSprite: GameObjects.Sprite;
+        defenderKey: string;
+        defenderBaseX: number;
+        knockbackDeltaX: number;
+        returnDurationMs: number;
+        onImpact: () => void;
+        onDone: () => void;
+    }): void {
+        const juice = GameStore.getConfig().rules.juice;
+        const flashColor = hexToNumber(juice.hitFlashColor, 0xffffff);
+
+        playEntityAnim(this, opts.attackerSprite, opts.attackerKey, 'attack');
+        this.tweens.add({
+            targets: opts.attackerContainer,
+            x: opts.attackerBaseX + opts.lungeDeltaX,
+            scale: 1.06,
+            duration: opts.lungeDurationMs,
+            ease: 'Quad.easeOut',
+            onComplete: () => {
+                opts.defenderSprite.setTint(flashColor).setTintMode(TintModes.FILL);
+                playEntityAnim(this, opts.defenderSprite, opts.defenderKey, 'hit');
+                opts.defenderContainer.x = opts.defenderBaseX + opts.knockbackDeltaX;
+                this.cameras.main.shake(juice.cameraShakeDurationMs, juice.cameraShakeIntensity);
+                opts.onImpact();
+
+                this.time.delayedCall(juice.hitStopMs, () => {
+                    this.tweens.add({
+                        targets: opts.attackerContainer,
+                        x: opts.attackerBaseX,
+                        scale: 1,
+                        duration: opts.returnDurationMs
+                    });
+                    this.tweens.add({
+                        targets: opts.defenderContainer,
+                        x: opts.defenderBaseX,
+                        duration: opts.returnDurationMs,
+                        onComplete: () => {
+                            opts.defenderSprite.clearTint();
+                            opts.onDone();
+                        }
+                    });
+                });
+            }
         });
     }
 

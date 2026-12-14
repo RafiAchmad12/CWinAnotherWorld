@@ -99,15 +99,12 @@ export class PreloadScene extends Scene {
         const sheets = config.assets.spritesheets;
         const removeUnitAnims = (unitKey: string) => {
             for (const animKey of ['idle', 'attack', 'hit', 'dead', 'ko']) {
-                const fullKey = `${unitKey}:${animNameOr(animKey)}`;
+                const fullKey = `${unitKey}:${animKey}`;
                 if (this.anims.exists(fullKey)) {
                     this.anims.remove(fullKey);
                 }
             }
         };
-        function animNameOr(k: string): string {
-            return k;
-        }
 
         for (const [key, url] of Object.entries(config.assets.images)) {
             if (!url || sheets[key]) continue;

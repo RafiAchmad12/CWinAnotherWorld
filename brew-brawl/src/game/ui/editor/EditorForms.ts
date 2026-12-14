@@ -534,7 +534,7 @@ export class NonItEditorController {
                 title: 'Layar Awal (Portal)',
                 fields: [
                     { key: 'tagline', label: 'Tagline Utama' },
-                    { key: 'portalInviteQuote', label: 'Ajakan Barista di Portal' },
+                    { key: 'portalInviteQuote', label: 'Ajakan Karakter di Portal' },
                     { key: 'startButton', label: 'Teks Tombol Mulai' }
                 ]
             },
@@ -691,10 +691,11 @@ export class NonItEditorController {
         ticket.style.color = p.textPrimary;
 
         const top = el('div', 'swatch-ticket-top');
-        const pts = el('span', 'swatch-pts-badge', `+${cfg.tasks[0]?.rewardPoints ?? 150} PTS`);
+        const scoreUnit = cfg.ui.copy.receiptLabels.scoreUnit || 'PTS';
+        const pts = el('span', 'swatch-pts-badge', `+${cfg.tasks[0]?.rewardPoints ?? 150} ${scoreUnit}`);
         pts.style.backgroundColor = p.accent;
         pts.style.color = p.ink;
-        top.append(el('span', undefined, cfg.tasks[0]?.menuName ?? 'Iced Americano'), pts);
+        top.append(el('span', undefined, cfg.tasks[0]?.menuName ?? 'Pesanan 1'), pts);
 
         const hpTrack = el('div', 'swatch-hp-track');
         const hpFill = el('div', 'swatch-hp-fill');
@@ -702,7 +703,7 @@ export class NonItEditorController {
         hpTrack.appendChild(hpFill);
         ticket.append(top, hpTrack);
 
-        const btn = el('div', 'swatch-cta-preview', cfg.ui.copy.startButton || 'MULAI SHIFT');
+        const btn = el('div', 'swatch-cta-preview', cfg.ui.copy.startButton || 'MULAI');
         btn.style.backgroundColor = p.primary;
         btn.style.color = p.textLight;
 
@@ -2040,7 +2041,7 @@ export class NonItEditorController {
             list.push({
                 id,
                 name: `Monster Baru ${n}`,
-                title: 'Pendatang Dimensi',
+                title: 'Penantang Baru',
                 maxHp: 26,
                 spriteKey: id,
                 dropItemId: `drop_${n}`,

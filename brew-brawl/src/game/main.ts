@@ -119,9 +119,11 @@ export class BrewBrawlGameController {
 
         const requiredKeys = [
             nextConfig.hero.spriteKey,
+            ...(nextConfig.hero.portraitKey ? [nextConfig.hero.portraitKey] : []),
             ...nextConfig.enemies.map((e) => e.spriteKey),
             ...nextConfig.cards.map((c) => c.iconKey),
             ...nextConfig.tasks.map((t) => t.menuIconKey),
+            ...nextConfig.tasks.map((t) => t.stageOverride?.bgKey ?? ''),
             ...Object.values(nextConfig.ui.icons)
         ];
         const hasMissingTexture = requiredKeys.some((k) => k && !playable.textures.exists(k));

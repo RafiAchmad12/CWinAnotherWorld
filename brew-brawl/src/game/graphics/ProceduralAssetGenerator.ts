@@ -358,10 +358,38 @@ export function ensureProceduralFallbacks(scene: Scene, config: GameConfig, load
         drawBrandLogoFallback(scene, 'brand_logo', config);
     }
 
-    // 3. Collect all sprite & icon keys used across assets, hero, enemies, tasks, cards, and UI icons
+    // 3. Ensure battle biome backgrounds & collect sprite/icon keys
+    const battleStageH = Math.round(h * config.ui.layout.battle.stageHeightRatio);
+    const battleBgKeys = new Set<string>();
+    for (const k of Object.keys(config.assets.images)) {
+        if (k.startsWith('bg_battle_')) battleBgKeys.add(k);
+    }
+    for (const t of config.tasks) {
+        if (t.stageOverride?.bgKey) battleBgKeys.add(t.stageOverride.bgKey);
+    }
+    for (const bgKey of battleBgKeys) {
+        if (bgKey === 'bg_battle' || loadedKeys.has(bgKey)) continue;
+        const overrideTask = config.tasks.find((t) => t.stageOverride?.bgKey === bgKey);
+        const st = overrideTask?.stageOverride;
+        drawGradientBackground(
+            scene,
+            bgKey,
+            w,
+            battleStageH,
+            st?.bgStageTop ?? p.bgStageTop,
+            st?.bgStageBottom ?? p.bgStageBottom,
+            st?.bgFloor ?? p.bgFloor,
+            p.ink,
+            p.accent,
+            'battle',
+            pixelArt
+        );
+    }
+
     const spriteKeys = new Set<string>([
         ...Object.keys(config.assets.images),
         config.hero.spriteKey,
+        ...(config.hero.portraitKey ? [config.hero.portraitKey] : []),
         ...config.enemies.map((e) => e.spriteKey),
         ...config.tasks.map((t) => t.menuIconKey),
         ...config.cards.map((c) => c.iconKey),
@@ -374,6 +402,7 @@ export function ensureProceduralFallbacks(scene: Scene, config: GameConfig, load
         'bg_title',
         'bg_board',
         'bg_battle',
+        ...battleBgKeys,
         comps.primaryButton.textureKey,
         comps.secondaryButton.textureKey,
         comps.endTurnButton.textureKey,

@@ -52,6 +52,7 @@ export function createNineSliceButton(opts: NineSliceButtonOptions): ThemedButto
     const pressedTint = hexToNumber(states.pressedTint, 0xd9d9d9);
     let activeBaseTint: number | null = null;
     let enabled = true;
+    let isPressed = false;
 
     bg.setTint(idleTint);
 
@@ -80,21 +81,27 @@ export function createNineSliceButton(opts: NineSliceButtonOptions): ThemedButto
     container.setSize(width, height);
     container.setInteractive({ useHandCursor: true });
 
-    container.on('pointerover', () => {
-        if (!enabled) return;
+    const resetVisual = () => {
+        isPressed = false;
+        container.setScale(1);
+        container.setY(y);
+        bg.setTint(activeBaseTint ?? idleTint);
+    };
+
+    container.on('pointerover', (pointer: Phaser.Input.Pointer) => {
+        if (!enabled || pointer.wasTouch) return;
         container.setY(y - 2);
         bg.setTint(activeBaseTint ?? hoverTint);
     });
 
     container.on('pointerout', () => {
         if (!enabled) return;
-        container.setScale(1);
-        container.setY(y);
-        bg.setTint(activeBaseTint ?? idleTint);
+        resetVisual();
     });
 
     container.on('pointerdown', () => {
         if (!enabled) return;
+        isPressed = true;
         container.setScale(states.pressedScale);
         container.setY(y + 4);
         bg.setTint(pressedTint);
@@ -102,10 +109,11 @@ export function createNineSliceButton(opts: NineSliceButtonOptions): ThemedButto
 
     container.on('pointerup', () => {
         if (!enabled) return;
-        container.setScale(1);
-        container.setY(y);
-        bg.setTint(activeBaseTint ?? idleTint);
-        onClick();
+        const shouldFire = isPressed;
+        resetVisual();
+        if (shouldFire) {
+            onClick();
+        }
     });
 
     return {

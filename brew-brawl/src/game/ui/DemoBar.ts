@@ -46,7 +46,13 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
     const btnScopeItem = document.getElementById('btnJsonScopeItem');
     const btnScopeFull = document.getElementById('btnJsonScopeFull');
 
-    let prodPreviewHidden = false;
+    const isMobileTouchDevice =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(max-width: 768px) and (pointer: coarse)').matches;
+    const explicitDemoParam =
+        typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('demo') : null;
+    let prodPreviewHidden = isMobileTouchDevice && explicitDemoParam !== '1' && explicitDemoParam !== 'true';
     let editorController: NonItEditorController | null = null;
     let editorLoadPromise: Promise<void> | null = null;
     let isCommittingFromForm = false;
@@ -259,8 +265,9 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         const isDevMode = cfg.meta.showDemoBar && !prodPreviewHidden;
         const aspect = cfg.render.logicalWidth / cfg.render.logicalHeight;
 
-        let availW = window.innerWidth;
-        let availH = window.innerHeight;
+        const vv = window.visualViewport;
+        let availW = Math.floor(vv?.width ?? window.innerWidth);
+        let availH = Math.floor(vv?.height ?? window.innerHeight);
 
         if (isDevMode && previewPane) {
             const paneRect = previewPane.getBoundingClientRect();
@@ -269,13 +276,22 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
                 resultToggleBar && resultToggleBar.style.display !== 'none'
                     ? resultToggleBar.getBoundingClientRect().height + 12
                     : 0;
-            availW = Math.max(180, Math.floor(paneRect.width - 52));
-            availH = Math.max(220, Math.floor(paneRect.height - headerH - resH - 46));
+            availW = Math.max(160, Math.floor(paneRect.width - 32));
+            availH = Math.max(140, Math.floor(paneRect.height - headerH - resH - 28));
             if (phoneBezel) {
-                phoneBezel.style.maxHeight = `${availH + 22}px`;
+                phoneBezel.style.maxHeight = `${availH + 16}px`;
             }
-        } else if (phoneBezel) {
-            phoneBezel.style.maxHeight = '';
+        } else {
+            if (previewPane) {
+                const paneRect = previewPane.getBoundingClientRect();
+                if (paneRect.width > 0 && paneRect.height > 0) {
+                    availW = Math.floor(paneRect.width);
+                    availH = Math.floor(paneRect.height);
+                }
+            }
+            if (phoneBezel) {
+                phoneBezel.style.maxHeight = '';
+            }
         }
 
         let boxW = Math.floor(availH * aspect);
@@ -598,6 +614,10 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
     });
 
     window.addEventListener('resize', syncLayout);
+    window.addEventListener('orientationchange', () => {
+        window.setTimeout(syncLayout, 120);
+    });
+    window.visualViewport?.addEventListener('resize', syncLayout);
     syncUi();
     window.requestAnimationFrame(syncLayout);
     return syncUi;

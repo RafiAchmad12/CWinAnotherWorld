@@ -210,6 +210,7 @@ export class OrderBoardScene extends Scene {
         });
 
         this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+            if (pointer.y < this.listTopBound || pointer.y > this.listBottomBound) return;
             this.isDragging = true;
             this.dragDistance = 0;
             this.dragStartY = pointer.y;
@@ -223,9 +224,12 @@ export class OrderBoardScene extends Scene {
             this.applyScroll(this.dragStartScrollY - deltaY);
         });
 
-        this.input.on('pointerup', () => {
+        const stopDrag = () => {
             this.isDragging = false;
-        });
+        };
+        this.input.on('pointerup', stopDrag);
+        this.input.on('pointercancel', stopDrag);
+        this.input.on('gameout', stopDrag);
     }
 
     private applyScroll(nextScroll: number): void {
@@ -333,7 +337,8 @@ export class OrderBoardScene extends Scene {
                 fontFamily: font,
                 fontSize: '16px',
                 fontStyle: 'bold',
-                color: p.primaryDark
+                color: p.primaryDark,
+                wordWrap: { width: Math.max(120, 154 - metaX) }
             })
             .setOrigin(0, 0.5);
         container.add(metaTxt);

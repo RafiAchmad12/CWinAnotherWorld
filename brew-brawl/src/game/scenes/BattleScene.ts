@@ -476,7 +476,7 @@ export class BattleScene extends Scene {
             })
             .setOrigin(0.5);
         this.intentContainer.add([this.intentBg, this.intentIcon, this.intentValueText]);
-        this.intentContainer.setSize(118, 44);
+        this.intentContainer.setSize(136, 60);
         this.intentContainer.setInteractive({ useHandCursor: true });
         this.intentContainer.on('pointerup', () => {
             AudioManager.playSfx(this, 'sfx_ui_tap');
@@ -1159,12 +1159,22 @@ export class BattleScene extends Scene {
             }
         };
 
+        const cancelGesture = () => {
+            if (!this.activeCardGesture) return;
+            this.activeCardGesture = null;
+            this.setInspectedCard(null);
+        };
+
         this.input.on('pointermove', onPointerMove);
         this.input.on('pointerup', onPointerUp);
+        this.input.on('pointercancel', cancelGesture);
+        this.input.on('gameout', cancelGesture);
 
         this.events.once('shutdown', () => {
             this.input.off('pointermove', onPointerMove);
             this.input.off('pointerup', onPointerUp);
+            this.input.off('pointercancel', cancelGesture);
+            this.input.off('gameout', cancelGesture);
         });
     }
 

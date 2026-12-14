@@ -137,7 +137,7 @@ export class ResultScene extends Scene {
         this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, rowY + 6, receiptW - 72, p.ink);
 
         // Rank Badge & Comment
-        const rankY = rowY + 56;
+        const rankY = Math.min(rowY + 50, receiptH / 2 - 294);
         const rankTxt = this.add
             .text(0, rankY, result.rankTitle, {
                 fontFamily: font,
@@ -147,13 +147,13 @@ export class ResultScene extends Scene {
             })
             .setOrigin(0.5);
         const rankBox = this.add
-            .rectangle(0, rankY, Math.max(360, Math.min(540, rankTxt.width + 52)), 58, hexToNumber(p.accent))
+            .rectangle(0, rankY, Math.max(360, Math.min(540, rankTxt.width + 52)), 54, hexToNumber(p.accent))
             .setStrokeStyle(4, hexToNumber(p.ink));
         receiptContainer.add([rankBox, rankTxt]);
 
         const commentStr = result.victory && result.receiptNote ? `${result.rankComment}\n"${result.receiptNote}"` : result.rankComment;
         const commentTxt = this.add
-            .text(0, rankY + 64, commentStr, {
+            .text(0, rankY + 56, commentStr, {
                 fontFamily: font,
                 fontSize: '16px',
                 color: p.textMuted,

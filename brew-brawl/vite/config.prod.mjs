@@ -46,12 +46,17 @@ export default defineConfig({
                 }
             }
         },
+        sourcemap: false,
         minify: 'terser',
         terserOptions: {
             compress: {
-                passes: 2
+                passes: 2,
+                drop_console: true,
+                drop_debugger: true
             },
-            mangle: true,
+            mangle: {
+                toplevel: true
+            },
             format: {
                 comments: false
             }

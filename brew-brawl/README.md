@@ -33,9 +33,11 @@ npm run build-nolog  # Bangun bundle produksi ke dist/ (tanpa telemetri)
 | `src/game/ui/` | Dev Studio Non-IT Workbench (`DemoBar.ts`, `editor/EditorForms.ts`, `editor/uiPrimitives.ts`). |
 | `public/assets/` | Aset PNG 1× pixel-art, spritesheet 4-state, biome arena, kartu *Balatro*, portal, audio, dan font. |
 | [AGENTS.md](AGENTS.md) | Aturan pengembangan proyek, guardrail API Phaser 4, dan konvensi Git. |
-| [docs/GDD.md](docs/GDD.md) | Game Design Document ringkas & terfinalisasi (loop, kartu, monster, biome, skor, & dev tooling). |
-| [docs/MASTER_GAMECONFIG_CONTRACT.md](docs/MASTER_GAMECONFIG_CONTRACT.md) | Kontrak skema JSON `masterconfig.json` & event output engine (`game:ready`, `shift:completed`, dll). |
+| [docs/GDD.md](docs/GDD.md) | Game Design Document resmi (alur 4 layar, mekanik tempur proaktif, katalog preset bawaan, skor & Studio). |
+| [docs/MASTER_GAMECONFIG_CONTRACT.md](docs/MASTER_GAMECONFIG_CONTRACT.md) | Kontrak skema JSON `masterconfig.json`, maskot interaktif, tipografi ganda, komponen 9-slice, & event output. |
 | [docs/ASSET_CONTRACT.md](docs/ASSET_CONTRACT.md) | Spesifikasi ukuran piksel `1×`, format spritesheet, margin 9-slice, dan workflow QA aset. |
 | [docs/PROMPT_ASSET.md](docs/PROMPT_ASSET.md) | Panduan & template prompt siap pakai untuk Artist maupun AI image/audio generator. |
-| [docs/UI_UX_OVERHAUL_PLAN.md](docs/UI_UX_OVERHAUL_PLAN.md) | Status rombak UI/UX Mobile Fan Hand, Portal, Biome dinamis, & backlog sprint berikutnya. |
+| [docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md) | Laporan audit menyeluruh (game core, kebocoran lifecycle, lokalisasi ID, & build verification). |
+| [docs/UI_UX_RESEARCH_BENCHMARK_AND_IMPROVEMENT_LOG.md](docs/UI_UX_RESEARCH_BENCHMARK_AND_IMPROVEMENT_LOG.md) | Riset UI/UX mobile gim kartu, benchmark komponen, & log eksekusi improvement. |
+| [docs/ai_agent_ui_ux_context_turn_based_mobile_mini_game.md](docs/ai_agent_ui_ux_context_turn_based_mobile_mini_game.md) | Spesifikasi standar ergonomi mobile *turn-based* (`48dp` target, *thumb zone*, & reduksi beban kognitif). |
 | [public/assets/README.md](public/assets/README.md) | Direktori ringkas isi folder `public/assets/`. |

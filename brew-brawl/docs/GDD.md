@@ -1,114 +1,106 @@
-# Game Design Document (GDD) — Brew Brawl
+# Game Design Document (GDD) — Brew Brawl Engine
 
-> **Versi**: `1.2.0` (Finalisasi Sprint UI/UX & Biome) • **Engine**: Phaser `4.0.0` ("Caladan") + TypeScript + Vite  
+> **Versi**: `1.3.0` (`2026-12-17` — Finalisasi Core Tempur, Ergonomi Mobile & Lokalisasi ID) • **Engine**: Phaser `4.0.0` ("Caladan") + TypeScript + Vite  
 > **Target Layar**: Mobile Portrait `9:16` (`720 × 1280` logis, `Phaser.Scale.FIT`) • **Scope**: *Pure Playable Minigame* (Input JSON → Output Gameplay/Events; tanpa ekonomi/wallet/IAP)  
-> **Dokumen Terkait**: [MASTER_GAMECONFIG_CONTRACT.md](MASTER_GAMECONFIG_CONTRACT.md) • [ASSET_CONTRACT.md](ASSET_CONTRACT.md) • [UI_UX_OVERHAUL_PLAN.md](UI_UX_OVERHAUL_PLAN.md)
+> **Dokumen Terkait**: [MASTER_GAMECONFIG_CONTRACT.md](MASTER_GAMECONFIG_CONTRACT.md) • [ASSET_CONTRACT.md](ASSET_CONTRACT.md) • [AUDIT_REPORT.md](AUDIT_REPORT.md) • [ai_agent_ui_ux_context_turn_based_mobile_mini_game.md](ai_agent_ui_ux_context_turn_based_mobile_mini_game.md)
 
 ---
 
-## 1. High Concept & Arah Visual
-**Brew Brawl** adalah minigame *casual turn-based deckbuilder* tempat seorang barista/pramusaji memasuki portal dimensi biru di kafenya untuk memburu monster bahan baku demi menyelesaikan tiket pesanan pelanggan.
+## 1. High Concept & Arsitektur Agnostik
+**Brew Brawl** adalah *turn-based deckbuilder mini-game engine* berorientasi **satu tangan di ponsel (`1–3 menit/sesi`)**. Seluruh tema, nama brand, karakter, kartu, musuh, arena biome, palet, komponen UI 9-slice, tipografi ganda, dan copywriting (bawaan **100% Bahasa Indonesia**) dikendalikan penuh oleh [gameconfig/masterconfig.json](../gameconfig/masterconfig.json).
 
-- **Estetika**: 16-bit pixel art *cozy café-fantasy* berpalet hangat (`<= 32` warna, tanpa efek CRT/blur), memadukan tombol taktil & kartu *Balatro* (`71 × 95 px`) dengan tangan kartu kipas (*Fan Hand*) ala *Slay the Spire*.
-- **100% Agnostik & Fallback-First**: Seluruh teks, palet, statistik, kartu, monster, biome, dan aset dikendalikan oleh [gameconfig/masterconfig.json](../gameconfig/masterconfig.json), dengan fallback pixel prosedural & Web Audio 8-bit otomatis bila berkas aset eksternal tidak ada.
+- **Estetika**: 16-bit pixel art *pixel-crisp* dengan tombol taktil & frame kartu *Balatro* (`71 × 95 px`) serta kipas kartu melengkung (*Fan Hand*) *icon-over-text*.
+- **100% Agnostik & Fallback-First**: Tidak ada string domain, warna hex, atau path aset tertanam di `src/`. Jika berkas PNG/WAV/TTF belum ada, engine otomatis merender sprite piksel deterministik & audio 8-bit Web Audio tanpa crash.
 
 ---
 
-## 2. Alur Permainan (*Core Loop*)
+## 2. Alur Permainan (*4-Screen Flow*)
 
 ```mermaid
 flowchart LR
-    T["1. Layar Portal\n(TitleScene)\nHero + Portal Biru"] -->|"Tap Portal / MULAI SHIFT"| O["2. Papan Pesanan\n(OrderBoardScene)\nPilih Tiket Menu"]
-    O -->|"Tap BURU!"| B["3. Arena Tempur\n(BattleScene)\nFan Hand + Biome Dinamis"]
-    B -->|"HP Musuh = 0\n(Brew & Serve Payoff)"| R["4. Struk Shift\n(ResultScene)\nSkor, Rank & Progres"]
-    R -->|"AMBIL TASK LAIN"| O
-    B -->|"HP Hero = 0"| R
+    T["1. Beranda Portal\n(TitleScene)\nPortal + Maskot Interaktif"] -->|"Ketuk Portal / MULAI MAIN"| O["2. Daftar Pesanan\n(OrderBoardScene)\nTiket Menu Ringkas"]
+    O -->|"Ketuk BURU! / ULANGI"| B["3. Arena Tempur\n(BattleScene)\nFan Hand + Biome Dinamis"]
+    B -->|"Nyawa Musuh = 0\n(Animasi Saji)"| R["4. Struk Pesanan\n(ResultScene)\n3 Metrik Utama + Rank"]
+    R -->|"PESANAN BERIKUTNYA / LAIN"| O
+    B -->|"Nyawa Hero = 0"| R
 ```
 
-1. **Layar Portal (`TitleScene`)**: Judul tipografi murni `BREW BRAWL` melayang di atas kafe malam (`bg_title`), **Hero key-art portrait** bersandar di meja counter lengkung merah sebelah kanan sambil menggesturkan pemain masuk ke **portal dimensi biru** animasi 6-frame di sebelah kiri.
-2. **Papan Pesanan (`OrderBoardScene`)**: Daftar tiket menu harian (*scrollable*) menampilkan ikon menu, bintang kesulitan (`1–3`), pratinjau monster & HP, hadiah poin, serta status (`BURU!` / `SELESAI` / `TERKUNCI`).
-3. **Arena Tempur (`BattleScene`)**: Pertarungan giliran berbasis energi melawan monster bahan makanan di biome arena hidup (dengan efek ambien bergerak), diakhiri animasi *KO/Dead* dan bahan jatuh ke ikon menu (*Brew & Serve Payoff*).
-4. **Struk Penyelesaian (`ResultScene`)**: Kertas struk ringkasan hasil shift (menu, monster, total turn, sisa HP, skor, dan predikat rank).
+1. **Beranda Portal (`TitleScene`)**: Tipografi judul utama bersih, portal dimensi beranimasi, serta **Maskot Interaktif** (`...` → gelembung dialog saat diketuk), tombol utama **`MULAI MAIN`**, tombol **`PANDUAN`** (*modal 4 langkah opsional*), dan kontrol Suara.
+2. **Daftar Pesanan (`OrderBoardScene`)**: Daftar tiket (*scrollable* lewat kamera viewport terisolasi) menampilkan informasi ringkas tanpa teks berlebihan: ikon menu, nama pesanan, pratinjau lawan, bintang kesulitan, nyawa/skor terbaik, dan tombol 9-slice. *(Dapat dinonaktifkan lewat `orderBoard.enableOrderBoard: false` untuk langsung masuk ke pertarungan.)*
+3. **Arena Tempur (`BattleScene`)**: Pertarungan berbasis energi dengan kepemilikan giliran jelas (`GILIRANMU` vs `MUSUH`), ring panggung aktif, penguncian visual area kartu saat giliran musuh, hint cepat Turn 1 non-blocking, serta animasi payoff *Brew & Serve* saat menang.
+4. **Struk Pesanan (`ResultScene`)**: Kertas struk thermal bergerigi piksel tajam (*Peak-End Summary*) menampilkan **3 metrik inti** (`Pesanan`, `Giliran`, `Skor` / `Sisa Nyawa`), **Rank Badge** + komentar ringkas, serta tombol besar 1-tap di zona jempol bawah.
 
 ---
 
 ## 3. Mekanik Pertarungan & Aturan (*Rules*)
 
-| Parameter | Nilai Default (`masterconfig.json`) | Perilaku di Engine (`BattleEngine`) |
+| Parameter | Default (`masterconfig.json`) | Perilaku di Engine (`BattleEngine`) |
 |---|---|---|
-| **Energi per Giliran** | `3` (`maxEnergyPerTurn`) | Terisi penuh tiap awal giliran pemain. |
-| **Ukuran Tangan & Dek** | `4` kartu ditarik (`handSize`), maks `4` (`maxHandSize`), dari `8` kartu awal | Sisa kartu di akhir giliran masuk ke tumpukan buang (`discardRemainingHandOnEndTurn: true`); jika dek habis, tumpukan buang dikocok ulang. |
-| **Perisai (*Block*)** | Reset Hero: `true` / Reset Musuh: `false` | Block Hero habis di awal giliran Hero berikutnya; Block Monster bertahan hingga ditembus damage. |
-| **Efek Kartu Inti (5 Tipe)** | `DAMAGE`, `BLOCK`, `HEAL`, `BUFF_NEXT_ATTACK_MULTIPLIER`, `DRAW` | Buff pengganda (`2x ATK`) berlaku pada serangan pertama setelah buff aktif lalu kembali ke `1x`. |
-| **Intent Musuh (3 Tipe)** | `ATTACK`, `HEAVY_ATTACK`, `BLOCK` | Pola `SEQUENTIAL` (berurutan) atau `RANDOM`; intent berikutnya selalu ditampilkan di atas monster & dapat di-tap untuk tooltip. |
-| **Multi-Wave *(Opsional)*** | `waves[]` per task | Mendukung pertarungan beruntun dalam 1 shift dengan `hpMultiplier`, `damageBonus`, dan `healHeroPercent` antar wave. |
+| **Energi per Giliran** | `3` (`maxEnergyPerTurn`) | Terisi penuh di awal setiap giliran pemain. |
+| **Tangan & Dek** | `4` kartu ditarik (`handSize`), maks `4` (`maxHandSize`), dek awal `8` kartu | Sisa kartu di akhir giliran dibuang (`discardRemainingHandOnEndTurn: true`); jika tumpukan sisa habis, tumpukan buang dikocok ulang. |
+| **Perisai (*Block*) Proaktif** | Reset Hero: `true` / Reset Musuh: `false` | Perisai Hero bertahan selama giliran musuh lalu reset saat giliran Hero dimulai. **Perisai Musuh** aktif di awal giliran saat intent musuh bertipe `BLOCK`; serangan pemain memecah perisai terlebih dahulu dan menampilkan sisa damage HP bersih (`TERTAHAN!` atau `PERISAI -X • -Y`). Jika `resetEnemyBlockEachTurn: true`, sisa perisai musuh direset tepat sebelum intent giliran berikutnya dimulai. |
+| **Efek Kartu Inti (5 Tipe)** | `DAMAGE`, `BLOCK`, `HEAL`, `BUFF_NEXT_ATTACK_MULTIPLIER`, `DRAW` | Pengganda (`2x SERANG`) berlaku untuk serangan berikutnya lalu kembali ke `1x`. |
+| **Intent Musuh (3 Tipe)** | `ATTACK`, `HEAVY_ATTACK`, `BLOCK` | Pola `SEQUENTIAL` atau `RANDOM`; menampilkan ikon + nilai + tag kata tunggal (`SERANG` / `BERAT` / `PERISAI`), dapat diketuk untuk tooltip lengkap. |
+| **Pencegahan Salah Tekan** | Konfirmasi 2-tap `AKHIRI GILIRAN` | Bila masih ada kartu yang bisa dimainkan dengan sisa energi, tap ke-1 meminta konfirmasi singkat (`KETUK LAGI`, timeout `2.5s`). Bila energi habis, 1 tap langsung mengakhiri giliran. |
+| **Multi-Wave *(Opsional)*** | `waves[]` per task | Mendukung pertarungan beruntun dalam 1 pesanan dengan `hpMultiplier`, `damageBonus`, dan `healHeroPercent` antar ronde. |
 
 ---
 
-## 4. Konten Aktif: Hero, Kartu, Monster & Biome
+## 4. Konten Preset Bawaan (`masterconfig.json` — Tema Kafe)
+
+*(Seluruh entitas di bawah adalah isi preset bawaan yang dapat diubah penuh dari Studio Workbench maupun JSON eksternal.)*
 
 ### 4.1 Hero
-- **Pramusaji (*Head Server*)** — `32 HP` maks, senjata *Portafilter Hammer*.
-- **Dek Awal (`8` kartu)**: `3× Portafilter Bash`, `2× Tray Parry`, `1× Boiling Steam`, `1× Double Shot`, `1× Quick Sip`.
+- **Pramusaji (*Kepala Pelayan*)** — `32` Nyawa maks, senjata *Palu Espresso*.
+- **Dek Awal (`8` kartu)**: `3× Hantaman Besi`, `2× Tangkis Nampan`, `1× Uap Mendidih`, `1× Takaran Ganda`, `1× Seruput Cepat`.
 
 ### 4.2 Katalog Kartu (`6` Kartu)
 
-| Kartu | Kategori | Energi | Efek | Badge | Frame Kartu (`card_textures_sheet.png`) |
+| Kartu | Kategori | Energi | Efek | Badge | Frame Kartu |
 |---|---|---|---|---|---|
-| **Portafilter Bash** | `ATTACK` | `1` | `DAMAGE 6` | `DMG 6` | Crimson Ribbon (`#1`) |
-| **Boiling Steam** | `ATTACK` | `2` | `DAMAGE 11` | `DMG 11` | Crimson Ribbon (`#1`) |
-| **Tray Parry** | `DEFEND` | `1` | `BLOCK 6` | `BLOCK +6` | Blue Ribbon (`#0`) |
-| **Apron Step** | `DEFEND` | `1` | `BLOCK 4` + `DRAW 1` | `BLOCK +4` | Blue Ribbon (`#0`) |
-| **Double Shot** | `UTILITY` | `1` | `2×` Damage serangan berikutnya | `NEXT 2X` | Golden Crema (`#6`) |
-| **Quick Sip** | `UTILITY` | `1` | `HEAL 6` HP | `HEAL +6` | Matcha Glass (`#3`) |
+| **Hantaman Besi** | `ATTACK` | `1` | `DAMAGE 6` | `SERANG 6` | Merah (`#1`) |
+| **Uap Mendidih** | `ATTACK` | `2` | `DAMAGE 11` | `SERANG 11` | Merah (`#1`) |
+| **Tangkis Nampan** | `DEFEND` | `1` | `BLOCK 6` | `PERISAI +6` | Biru (`#0`) |
+| **Elakan Celemek** | `DEFEND` | `1` | `BLOCK 4` + `DRAW 1` | `PERISAI +4` | Biru (`#0`) |
+| **Takaran Ganda** | `UTILITY` | `1` | `2×` Serangan berikutnya | `2x SERANG` | Emas (`#6`) |
+| **Seruput Cepat** | `UTILITY` | `1` | `HEAL 6` Nyawa | `PULIH +6` | Hijau (`#3`) |
 
-### 4.3 Pesanan (*Tasks*), Monster & Biome Arena Dinamis
+### 4.3 Daftar Pesanan, Lawan & Biome Arena
 
-| # | Pesanan | Hadiah Dasar | Monster & HP | Drop Bahan | Biome Arena & Efek Ambien (`stageOverride`) |
+| # | Pesanan | Hadiah Dasar | Lawan & Nyawa | Drop Bahan | Biome Arena (`stageOverride`) |
 |---|---|---|---|---|---|
-| **1** | **Iced Americano** | `150 PTS` | **Bean Grizzly** (`28 HP`) | *Biji Espresso Murni* | **Padang Rumput** (`bg_battle_meadow` • `breeze`: awan & daun terbang) |
-| **2** | **Matcha Latte** | `200 PTS` | **Matcha Slime** (`24 HP`) | *Bubuk Ceremonial Matcha* | **Hutan Magis** (`bg_battle_forest` • `fireflies`: rune glow & kunang-kunang) |
-| **3** | **Tonkotsu Ramen** | `220 PTS` | **Chashu Boar** (`30 HP`) | *Irisan Chashu Empuk* | **Barren Lands** (`bg_battle_barren` • `dust`: panas horizon & sapuan debu) |
-| **4** | **Shoyu Ramen** | `240 PTS` | **Nori Kraken** (`26 HP`) | *Kaldu Shoyu Laut Dalam* | **Hutan Magis** (`bg_battle_forest` • `fireflies`) |
-| **5** | **Butter Croissant** | `300 PTS` | **Butter Golem** (`36 HP`) | *Adonan Mentega Emas* | **Volcano Ridge** (`bg_battle_volcano` • `embers`: lava jatuh & bara api naik) |
-
-*(Tersedia juga biome klasik `bg_battle` — Interior Kafe Malam dengan `ambientFx: "steam"` di Dev Studio.)*
+| **1** | **Es Kopi Hitam** | `150 POIN` | **Beruang Sangrai** (`28`) | *Biji Kopi Murni* | **Padang Rumput** (`bg_battle_meadow` • `breeze`) |
+| **2** | **Susu Teh Hijau** | `200 POIN` | **Lendir Teh** (`24`) | *Bubuk Teh Hijau* | **Hutan Magis** (`bg_battle_forest` • `fireflies`) |
+| **3** | **Mi Kaldu Gurih** | `220 POIN` | **Babi Panggang** (`30`) | *Irisan Daging Empuk* | **Barren Lands** (`bg_battle_barren` • `dust`) |
+| **4** | **Mi Kecap Laut** | `240 POIN` | **Gurita Nori** (`26`) | *Kaldu Laut Dalam* | **Hutan Magis** (`bg_battle_forest` • `fireflies`) |
+| **5** | **Roti Mentega** | `300 POIN` | **Golem Mentega** (`36`) | *Adonan Mentega* | **Volcano Ridge** (`bg_battle_volcano` • `embers`) |
 
 ---
 
-## 5. UI/UX & Game Feel (*BattleScene*)
+## 5. Ergonomi Mobile, UI/UX & Performa (`60 FPS`)
 
-- **Proporsi Portrait `720 × 1280`**: Top HUD `10%` (`128 px`) → Panggung Tempur `50%` (`640 px`) → Action Strip `8%` (`102 px`) → Fan Hand `32%` (`410 px`).
-- **Tangan Kartu Kipas (*Fan Hand*)**:
-  - Kartu disusun pada lengkungan parabolik (`x = w/2 + t·132`, `y = baseY + t²·10`, `angle = t·4.5°`, jarak otomatis memadat saat `>= 5` kartu), dengan orb biaya energi & judul di tepi atas agar tetap terbaca saat bertumpuk.
-  - **Interaksi**: Pada layar sentuh (*touch*), tap ke-1 mengangkat & meluruskan kartu sambil menggeser tetangganya; tap ke-2 atau geser/tarik kartu ke atas (`dy < -95` / melewati batas hand) memainkan kartu. Pada desktop mouse, hover mengangkat kartu dan klik/drag mengeksekusi kartu.
-- **Animasi & Feedback Tempur (*Juice*)**:
-  - Setiap unit tempur memakai spritesheet 4-state (`640 × 64 px`, 10 frame): `idle` (`0–2`), `attack` (`3–5`), `hit` (`6–7`), `dead` (`8–9`).
-  - Efek pukulan: `hitStopMs: 60`, `knockbackPx: 18`, `cameraShake: 0.008` (`120 ms`), flash putih `TintModes.FILL`, partikel piksel, dan angka kerusakan melayang (`CRIT -12!` dll).
+- **Proporsi Layar `720 × 1280`**: Top HUD `10%` (`128 px`) → Panggung `50%` (`640 px`) → Action Strip `8%` (`102 px`) → Fan Hand `32%` (`410 px`).
+- **Standar Sentuh & Safe Area Android**:
+  - `MIN_LOGICAL_TOUCH_TARGET = 96 px` (`48 dp` pada viewport 360dp); tombol kontrol tepi berjarak minimal `32 px` (`16 dp`) dari batas kiri/kanan layar untuk menghindari *Android back swipe gesture*.
+  - Tombol aksi utama berukuran `>= 94–104 px` di zona jempol bawah.
+- **Kartu *Icon-Over-Text* & 60 FPS *Baking***:
+  - Setiap kartu kipas dibekukan menjadi 1 quad `RenderTexture` GPU sehingga drag & animasi tetap 60 FPS.
+  - Wajah kartu hanya menampilkan Biaya Energi, Judul, Ikon Utama (`68 × 68`), dan Badge Aksi (`SERANG 6` / `PERISAI +6`), sementara deskripsi lengkap tampil secara *progressive disclosure* saat kartu diketuk.
+  - Drag kartu memunculkan zona lempar dengan ikon & teks status ganda (`↑ GESER KE ATAS` vs `✓ LEPAS UNTUK MAIN!`) agar aman bagi penderita buta warna.
 
 ---
 
 ## 6. Sistem Skor, Rank & Kontrak Event I/O
 
 - **Skor Menang**:
-  $$\text{Skor} = \max\big(100,\ \text{RewardMenu} + (\text{SisaHP} \times 10) + (\text{TotalBlock} \times 3) - (\text{Turn} \times 25)\big)$$
+  $$\text{Skor} = \max\big(100,\ \text{RewardMenu} + (\text{SisaNyawa} \times 10) + (\text{TotalPerisai} \times 3) - (\text{Giliran} \times 25)\big)$$
   *(Jika kalah, skor = `0`.)*
-- **Predikat Rank**:
-  - Menang dalam `<= 4` turn: **BARISTA LEGENDA**
-  - Menang dalam `<= 7` turn: **PRAMUSAJI ANDAL**
-  - Menang `> 7` turn: **SURVIVOR LEMBUR**
-  - Kalah: **BUTUH ESPRESSO**
+- **Predikat Rank**: `<= 4` giliran (**BARISTA LEGENDA**), `<= 7` giliran (**PRAMUSAJI ANDAL**), `> 7` giliran (**PEJUANG LEMBUR**), Kalah (**BUTUH KOPI**).
 - **Output Event (`brew-brawl:output` / `window.BrewBrawl.onOutput`)**: `game:ready`, `config:swapped`, `shift:started`, `turn:ended`, `shift:completed`.
 
 ---
 
-## 7. Dev Studio & Alur Konfigurasi Non-IT
+## 7. Studio Workbench Non-IT
 
-- **URL Mode**: Default (`http://localhost:8080/`) membuka **Dev Studio Workbench** (`Brand & Teks`, `Tema & Warna`, `Hero & Kartu`, `Menu & Monster`, `Gambar & Audio`, `Aturan & Struk` + Live Device Preview); `?demo=0` atau tombol **`Mode Produksi`** membuka tampilan WebView `9:16` penuh.
-- **Persistensi**: Tombol **`Simpan`** menyimpan editan form/JSON & gambar lokal (`data:` URL) ke `localStorage` (`brew_brawl_saved_config_v1`) dan menulis ke `gameconfig/masterconfig.json` saat dev server berjalan (`POST /__dev/save-config`), sementara `Reset` memulihkan `masterconfig.json` asli.
-
----
-
-## 8. Backlog Sprint Lanjutan *(Di Luar Sprint Ini)*
-- Polish tinggi tiket & gradasi fade scroll pada `OrderBoardScene`.
-- Perombakan tepi gerigi non-stretch pada struk kertas thermal `ResultScene`.
+- **Akses**: `http://localhost:8080/` membuka **Dev Studio Workbench** dengan 6 area terkategorikan (**Identitas, Portal & Teks** dengan sub-tab *Brand / Portal & Maskot / Teks per Layar*; **Tema, Font & UI** dengan sub-tab *Palet / Tipografi Judul vs Deskripsi / Inspektor Komponen 9-Slice*; **Hero & Kartu**; **Menu & Monster**; **Galeri Gambar & Audio** dengan filter 6 kategori & pencarian; **Aturan & Struk**).
+- **Mode Produksi**: `?demo=0` atau tombol **`Mode Produksi`** menyembunyikan seluruh Studio chrome untuk pratinjau layar penuh `9:16` dengan background selaras `render.backgroundColor`.

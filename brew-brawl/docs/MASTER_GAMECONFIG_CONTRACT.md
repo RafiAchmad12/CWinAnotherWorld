@@ -25,10 +25,10 @@ flowchart LR
 
 ## 2. Keputusan Alignment (Terkunci)
 
-1. **Single Master JSON (`masterconfig.json`) — Tema Cafe, Item & Monster Gabungan**: Seluruh game memakai satu berkas [masterconfig.json](../gameconfig/masterconfig.json) dengan UI/tema Cafe (brand aktif saat ini `Dimensi Lain CW COFFE` / fallback default `Kopi Dimensi`), yang melebur menu & monster dari Cafe (`Iced Americano` / `Bean Grizzly`, `Matcha Latte` / `Matcha Slime`, `Butter Croissant` / `Butter Golem`) dan Ramen (`Tonkotsu Ramen` / `Chashu Boar`, `Shoyu Ramen` / `Nori Kraken`) ke dalam satu Papan Pesanan dinamis.
-2. **Dynamic Order Board & Penambahan Level**: Order Board bersifat dinamis (scrollable + scrollbar untuk N level tak terbatas). Klien dapat menambah task, monster, dan aset mereka sendiri di JSON, termasuk opsi multi-wave (`waves[]`), syarat buka level (`unlockRule`), modifier level (`modifiers`), serta override stage/biome/musik (`stageOverride` + `ambientFx`).
-3. **Mekanik Kartu (Tetap Ramping & Kasual)**: Hanya mendukung 5 tipe efek kartu inti yang sudah ada (`DAMAGE`, `BLOCK`, `HEAL`, `BUFF_NEXT_ATTACK_MULTIPLIER`, `DRAW`) dan 3 intent monster inti (`ATTACK`, `HEAVY_ATTACK`, `BLOCK`). Tidak ada penambahan status efek rumit. Visual hand mendukung mode `fan` (kipas melengkung dengan Tap-to-Inspect -> Tap-to-Play / drag) dan `grid` klasik.
-4. **Switcher Dev Workbench vs Production**: Top Bar (`JSON | Reset | Simpan | Unduh Config | Mode Produksi`, plus tombol preset dinamis bila JSON memiliki blok `presets`) dikendalikan melalui `meta.showDemoBar` dan parameter URL (`?demo=1` / `?demo=0`). Dev Workbench di kiri menyediakan 6 area studio no-code (`Brand & Teks`, `Tema & Warna`, `Hero & Kartu`, `Menu & Monster`, `Gambar & Audio`, `Aturan & Struk`) dengan Auto-Sync ke Live Preview kanan. Tombol **`Simpan`** menyimpan editan ke `localStorage` (`brew_brawl_saved_config_v1`) serta menulis ke `gameconfig/masterconfig.json` via middleware dev (`POST /__dev/save-config`), dengan `mergeMissingAssetKeys` yang otomatis mengisi key aset bawaan baru bila memuat config tersimpan lama.
+1. **Single Master JSON (`masterconfig.json`) — Tema Kafe Bawaan & Preset Agnostik**: Seluruh gim memakai satu berkas [masterconfig.json](../gameconfig/masterconfig.json) (brand bawaan `Dimensi Lain CW COFFE` / fallback netral), berisi 5 menu & 5 lawan berbahasa Indonesia (`Es Kopi Hitam` / `Beruang Sangrai`, `Susu Teh Hijau` / `Lendir Teh`, `Mi Kaldu Gurih` / `Babi Panggang`, `Mi Kecap Laut` / `Gurita Nori`, `Roti Mentega` / `Golem Mentega`) yang dapat dikustomisasi atau ditimpa penuh lewat `?configUrl=`.
+2. **Dynamic Order Board & Penambahan Level**: Order Board bersifat dinamis (scrollable + scrollbar untuk N level tak terbatas). Klien dapat menambah task, lawan, dan aset mereka sendiri di JSON, termasuk opsi multi-wave (`waves[]`), syarat buka level (`unlockRule`), modifier level (`modifiers`), serta override stage/biome/musik (`stageOverride` + `ambientFx`).
+3. **Mekanik Kartu, Perisai Proaktif & Safety Guard**: Mendukung 5 tipe efek kartu inti (`DAMAGE`, `BLOCK`, `HEAL`, `BUFF_NEXT_ATTACK_MULTIPLIER`, `DRAW`) dan 3 intent lawan inti (`ATTACK`, `HEAVY_ATTACK`, `BLOCK`). Intent `BLOCK` musuh diaktifkan secara proaktif di awal gilirannya (`createWaveState` / `startNextPlayerTurn`), dan serangan pemain memecah `enemyShield` terlebih dahulu sebelum mengurangi HP. Visual hand mendukung mode `fan` (*icon-over-text* + deskripsi via *tap-to-inspect*) dan `grid`, serta dilengkapi konfirmasi 2-tap untuk `AKHIRI GILIRAN` bila masih ada kartu yang bisa dimainkan.
+4. **Switcher Dev Workbench vs Production**: Top Bar (`JSON | Reset | Simpan | Unduh Config | Mode Produksi`, plus tombol preset dinamis bila JSON memiliki blok `presets`) dikendalikan melalui `meta.showDemoBar` dan parameter URL (`?demo=1` / `?demo=0`). Dev Workbench menyediakan 6 area studio no-code terkategorikan (**Identitas, Portal & Teks**, **Tema, Font & UI**, **Hero & Kartu**, **Menu & Monster**, **Galeri Gambar & Audio**, **Aturan & Struk**) dengan Auto-Sync ke Live Preview kanan. Tombol **`Simpan`** menyimpan editan ke `localStorage` (`brew_brawl_saved_config_v1`) serta menulis ke `gameconfig/masterconfig.json` via middleware dev (`POST /__dev/save-config`), dengan `mergeMissingAssetKeys` yang otomatis mengisi key aset bawaan baru bila memuat config tersimpan lama.
 
 ---
 
@@ -116,9 +116,9 @@ Seluruh warna UI, gradient arena (saat background PNG belum tersedia), kartu, HP
     "ticketLockedTint": "#D0CBC6"
   },
   "typography": {
-    "fontFamily": "Silkscreen",
-    "fontUrl": "./assets/fonts/Silkscreen-Regular.ttf",
-    "bodyFontFamily": "monospace",
+    "fontFamily": "monospace",
+    "fontUrl": "",
+    "bodyFontFamily": "sans-serif",
     "bodyFontUrl": "",
     "fallbackFont": "monospace"
   }
@@ -145,21 +145,21 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
   - Mapping slot ikon UI agar nama key logis ikon sistem pun dapat diganti dari JSON:
     `{ energy, shield, buff, soundOn, soundOff, back, starFilled, starEmpty, check, intentAttack, intentHeavy, intentBlock }`.
 - **`ui.layout`**:
-  - `title`: `{ showPortalRing, showMicroGuide, sparkleCount, portalSheetKey, portalFrameWidth, portalFrameHeight, portalFrameCount, portalGlowColor }`
+  - `title`: `{ showPortalRing, showMicroGuide, sparkleCount, portalSheetKey, portalFrameWidth, portalFrameHeight, portalFrameCount, portalGlowColor, mascot: { enabled, interactive, assetMode, spriteKeyOverride, showAura, auraColor, idleBobPx, idleBobMs, tapBounceScale, autoCollapseMs, tapSfxKey, idleHintText, quotes } }`
   - `orderBoard`: `{ enableOrderBoard, showDifficultyStars, showEnemyPreview, showRewardPoints }`
   - `battle`: `{ hudHeightRatio, stageHeightRatio, stripHeightRatio, handHeightRatio, handMode: "fan" | "grid", handColumns, fanCardScale, fanSpacingPx, fanArchDropPx, fanAngleStep, fanInspectLiftPx, fanInspectScale, showHelperStrip, heroScale, enemyScale }`
 - **`ui.copy`**:
-  - 100% seluruh string dan format template UI:
-    - Title: `tagline`, `portalInviteQuote`, `startButton`, `microGuide` (`[{ step, label }]`)
-    - Order Board: `taskBoardTitle`, `taskBoardHint`, `taskProgressFormat`, `taskEnemyFormat`, `taskHpFormat`, `taskWaveFormat`, `taskCtaPlay`, `taskCtaDone`, `taskCtaLocked`, `backToTitleButton`, `soundOnLabel`, `soundOffLabel`
-    - Battle: `battleTargetFormat`, `turnFormat`, `waveFormat`, `energyLabel`, `energyValueFormat`, `buffActiveBadge`, `endTurnButton`, `turnBannerPlayer`, `turnBannerEnemy`, `waveClearBanner`, `helperDefault`, `helperNoEnergy`, `helperEnemyAttack`, `helperEnemyDefend`, `helperEnemyAct`, `helperCardInspect`, `deckPileLabel`, `discardPileLabel`, `floatCritFormat`, `floatDamageFormat`, `floatBlockFormat`, `floatHealFormat`, `floatBlockedText`, `cardBoostedDamageFormat`, `payoffDropFormat`, `intentTooltips` (`ATTACK`, `HEAVY_ATTACK`, `BLOCK`)
-    - Result: `victoryTitle`, `defeatTitle`, `receiptHeader`, `receiptFooter`, `receiptLabels` (`menu`, `monster`, `waves`, `turns`, `turnUnit`, `hpLeft`, `score`, `scoreUnit`, `note`), `nextTaskButton`, `retryButton`, `backToBoardButton`
+  - 100% seluruh string dan format template UI (bawaan penuh Bahasa Indonesia):
+    - Title: `tagline`, `portalInviteQuote`, `portalTapHint`, `startButton`, `tutorialButton`, `microGuide` (`[{ step, label }]`)
+    - Order Board: `taskBoardTitle`, `taskBoardHint`, `taskProgressFormat`, `taskEnemyFormat`, `taskHpFormat`, `taskWaveFormat`, `taskCtaPlay`, `taskCtaDone`, `taskCtaReplay`, `taskCtaLocked`, `backToTitleButton`, `soundOnLabel`, `soundOffLabel`
+    - Battle: `battleTargetFormat`, `turnFormat`, `turnOwnerPlayer`, `turnOwnerEnemy`, `enemyTurnLockLabel`, `waveFormat`, `hpPrefix`, `energyLabel`, `energyValueFormat`, `buffActiveBadge`, `endTurnButton`, `endTurnConfirmLabel`, `turnBannerPlayer`, `turnBannerEnemy`, `waveClearBanner`, `helperDefault`, `helperNoEnergy`, `helperEnemyAttack`, `helperEnemyDefend`, `helperEnemyAct`, `helperCardInspect`, `helperCardInspectFormat`, `coachTurn1CardHint`, `coachTurn1EndHint`, `dragHoldHint`, `dragPlayHint`, `previewBlockedAll`, `previewShieldBreakHp`, `exitConfirmTitle`, `exitConfirmBody`, `exitConfirmYes`, `exitConfirmNo`, `deckPileLabel`, `discardPileLabel`, `deckModalTitle`, `discardModalTitle`, `emptyPileText`, `floatCritFormat`, `floatDamageFormat`, `floatBlockFormat`, `floatHealFormat`, `floatBlockedText`, `cardBoostedDamageFormat`, `payoffDropFormat`, `intentTooltips`, `intentShortTags` (`ATTACK`, `HEAVY_ATTACK`, `BLOCK`), `tutorialUi`
+    - Result: `victoryTitle`, `defeatTitle`, `receiptHeader`, `receiptFooter`, `receiptStampVictory`, `receiptStampDefeat`, `receiptLabels` (`menu`, `monster`, `waves`, `turns`, `turnUnit`, `hpLeft`, `score`, `scoreUnit`, `note`), `nextTaskButton`, `nextOrderDirectButton`, `retryButton`, `backToBoardButton`
 
 ### 4.5 `rules`, `hero`, `cards`, `enemies`
 - **`rules`**:
   - `maxEnergyPerTurn`, `handSize`, `maxHandSize`, `resetBlockEachTurn`, `resetEnemyBlockEachTurn`, `discardRemainingHandOnEndTurn`
   - `scoring`: `{ useTaskRewardAsBase, fallbackBaseScore, hpBonusPerPoint, turnPenaltyPerTurn, blockBonusPerPoint, minScore }`
-  - `juice`: `{ hitStopMs, cameraShakeIntensity, cameraShakeDurationMs, knockbackPx, cardPlayAnimMs, enemyTurnDelayMs, hitFlashColor }`
+  - `juice`: `{ hitStopMs, cameraShakeIntensity, cameraShakeDurationMs, knockbackPx, cardPlayAnimMs, enemyTurnDelayMs, hitFlashColor, hapticsEnabled }`
 - **`hero`**: `{ id, name, role, maxHp, spriteKey, portraitKey?, weaponName, startingDeck: string[] }` (`portraitKey` opsional menunjuk sprite key-art statis non-gameplay pada layar Portal)
 - **`cards[]`**: `{ id, name, category: "ATTACK" | "DEFEND" | "UTILITY", cost, iconKey, shortLabel, description, sfxKey?, effects: CardEffect[] }`
   - `CardEffect.type` dibatasi pada 5 tipe inti: `"DAMAGE" | "BLOCK" | "HEAL" | "BUFF_NEXT_ATTACK_MULTIPLIER" | "DRAW"`

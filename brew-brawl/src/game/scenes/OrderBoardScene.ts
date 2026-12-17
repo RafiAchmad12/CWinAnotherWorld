@@ -123,7 +123,7 @@ export class OrderBoardScene extends Scene {
             x: 152,
             y: footerY,
             width: 240,
-            height: 76,
+            height: 84,
             component: config.ui.components.secondaryButton,
             label: config.ui.copy.backToTitleButton,
             fontFamily: font,
@@ -145,7 +145,7 @@ export class OrderBoardScene extends Scene {
             x: w - 152,
             y: footerY,
             width: 240,
-            height: 76,
+            height: 84,
             component: config.ui.components.secondaryButton,
             label: soundLabel(),
             fontFamily: font,
@@ -430,8 +430,8 @@ export class OrderBoardScene extends Scene {
             scene: this,
             x: 236,
             y: isDone ? 18 : 0,
-            width: 148,
-            height: isDone ? 68 : 78,
+            width: 152,
+            height: isDone ? 74 : 84,
             component: isDone || !isUnlocked
                 ? config.ui.components.secondaryButton
                 : config.ui.components.primaryButton,

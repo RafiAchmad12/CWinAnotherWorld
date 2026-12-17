@@ -317,6 +317,9 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         if (navRail) navRail.style.display = isDevMode ? 'flex' : 'none';
         if (editorPane) editorPane.style.display = isDevMode ? 'flex' : 'none';
         if (previewHeader) previewHeader.style.display = isDevMode ? 'flex' : 'none';
+        if (previewPane) {
+            previewPane.style.background = isDevMode ? '' : cfg.render.backgroundColor;
+        }
         if (btnBackToDev) {
             const allowBackToDev =
                 !isMobileTouchDevice || explicitDemoParam === '1' || explicitDemoParam === 'true';

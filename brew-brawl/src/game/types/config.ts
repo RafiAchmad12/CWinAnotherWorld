@@ -224,11 +224,16 @@ export interface UiCopy {
     soundOffLabel: string;
     battleTargetFormat: string;
     turnFormat: string;
+    turnOwnerPlayer: string;
+    turnOwnerEnemy: string;
+    enemyTurnLockLabel: string;
     waveFormat: string;
+    hpPrefix: string;
     energyLabel: string;
     energyValueFormat: string;
     buffActiveBadge: string;
     endTurnButton: string;
+    endTurnConfirmLabel: string;
     turnBannerPlayer: string;
     turnBannerEnemy: string;
     waveClearBanner: string;
@@ -239,7 +244,12 @@ export interface UiCopy {
     helperEnemyAct: string;
     helperCardInspect: string;
     helperCardInspectFormat: string;
+    coachTurn1CardHint: string;
+    coachTurn1EndHint: string;
     dragPlayHint: string;
+    dragHoldHint: string;
+    previewBlockedAll: string;
+    previewShieldBreakHp: string;
     exitConfirmTitle: string;
     exitConfirmBody: string;
     exitConfirmYes: string;
@@ -270,6 +280,7 @@ export interface UiCopy {
     retryButton: string;
     backToBoardButton: string;
     intentTooltips: Record<EnemyIntentType, string>;
+    intentShortTags: Record<EnemyIntentType, string>;
     tutorialUi: {
         headerTitle: string;
         prevButton: string;

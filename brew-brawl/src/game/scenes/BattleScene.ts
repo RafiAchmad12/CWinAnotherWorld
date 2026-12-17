@@ -63,6 +63,9 @@ interface AmbientMote {
 }
 
 export class BattleScene extends Scene {
+    private static coachCardDone = false;
+    private static coachEndDone = false;
+
     private engine!: BattleEngine;
     private isAnimating = false;
 
@@ -75,6 +78,7 @@ export class BattleScene extends Scene {
 
     // HUD & Status UI
     private targetPillText!: GameObjects.Text;
+    private turnPillBg!: GameObjects.Rectangle;
     private turnPillText!: GameObjects.Text;
     private soundBtn!: ThemedButtonHandle;
     private energyOrbSprites: GameObjects.Image[] = [];
@@ -83,7 +87,15 @@ export class BattleScene extends Scene {
     private buffPillText!: GameObjects.Text;
     private endTurnBtn!: ThemedButtonHandle;
     private endTurnPulseTween?: Phaser.Tweens.Tween;
+    private endTurnArmed = false;
+    private endTurnArmTimer?: Phaser.Time.TimerEvent;
     private helperText?: GameObjects.Text;
+    private coachBanner?: GameObjects.Container;
+    private coachText?: GameObjects.Text;
+    private enemyTurnLockBanner!: GameObjects.Container;
+    private enemyTurnLockText!: GameObjects.Text;
+    private heroTurnRing!: GameObjects.Ellipse;
+    private enemyTurnRing!: GameObjects.Ellipse;
 
     // Combatant UI
     private heroContainer!: GameObjects.Container;
@@ -130,6 +142,7 @@ export class BattleScene extends Scene {
     private dropZoneOverlay!: GameObjects.Container;
     private dropZoneBg!: GameObjects.Rectangle;
     private dropZoneLabelBg!: GameObjects.Rectangle;
+    private dropZoneLabelText!: GameObjects.Text;
     private exitConfirmOverlay?: GameObjects.Container;
     private pileModalOverlay?: GameObjects.Container;
     private drawPileText!: GameObjects.Text;
@@ -185,6 +198,8 @@ export class BattleScene extends Scene {
         this.pileModalOverlay = undefined;
         this.tooltipHideTimer = undefined;
         this.endTurnPulseTween = undefined;
+        this.endTurnArmed = false;
+        this.endTurnArmTimer = undefined;
         this.intentPulseTween = undefined;
         this.lastHeroHpW = 232;
         this.lastEnemyHpW = 232;
@@ -290,13 +305,13 @@ export class BattleScene extends Scene {
         this.add.rectangle(w / 2, cy, w, hudH, hexToNumber(p.bgStage)).setDepth(10);
         this.add.rectangle(w / 2, hudH - 2, w, 4, hexToNumber(p.ink)).setDepth(11);
 
-        // Back button
+        // Back button (>= 16dp / 32px safe inset from left border)
         const backBtn = createNineSliceButton({
             scene: this,
-            x: 54,
+            x: 80,
             y: cy,
-            width: 68,
-            height: 68,
+            width: 72,
+            height: 72,
             component: config.ui.components.hudButton,
             label: '',
             fontFamily: font,
@@ -322,46 +337,47 @@ export class BattleScene extends Scene {
 
         // Target Pill
         this.add
-            .rectangle(292, cy, 370, 68, hexToNumber(p.panelBg))
+            .rectangle(288, cy, 292, 72, hexToNumber(p.panelBg))
             .setStrokeStyle(4, hexToNumber(p.ink))
             .setDepth(11);
         this.targetPillText = this.add
-            .text(292, cy, '', {
+            .text(288, cy, '', {
                 fontFamily: resolveBodyFontFamily(config),
-                fontSize: '18px',
+                fontSize: '16px',
                 fontStyle: 'bold',
                 color: p.textPrimary,
                 align: 'center',
-                wordWrap: { width: 346 }
+                wordWrap: { width: 268 }
             })
             .setOrigin(0.5)
             .setDepth(12);
 
-        // Turn Counter Pill
-        this.add
-            .rectangle(546, cy, 118, 68, hexToNumber(p.accent))
+        // Turn Counter + Ownership Badge
+        this.turnPillBg = this.add
+            .rectangle(512, cy, 136, 72, hexToNumber(p.accent))
             .setStrokeStyle(4, hexToNumber(p.ink))
             .setDepth(11);
         this.turnPillText = this.add
-            .text(546, cy, '', {
+            .text(512, cy, '', {
                 fontFamily: font,
-                fontSize: '17px',
+                fontSize: '14px',
                 fontStyle: 'bold',
                 color: p.ink,
-                align: 'center'
+                align: 'center',
+                lineSpacing: 2
             })
             .setOrigin(0.5)
             .setDepth(12);
 
-        // Sound Toggle
+        // Sound Toggle (>= 16dp / 32px safe inset from right border)
         const soundKey = () =>
             GameStore.isSoundEnabled() ? config.ui.icons.soundOn : config.ui.icons.soundOff;
         this.soundBtn = createNineSliceButton({
             scene: this,
-            x: w - 54,
+            x: w - 80,
             y: cy,
-            width: 68,
-            height: 68,
+            width: 72,
+            height: 72,
             component: config.ui.components.hudButton,
             label: '',
             fontFamily: font,
@@ -424,9 +440,12 @@ export class BattleScene extends Scene {
         this.heroBaseY = unitBottomY - 88;
         this.enemyBaseY = unitBottomY - 88;
 
-        // Hero Unit + Ground Shadow
+        // Hero Unit + Ground Shadow + Active Turn Ring
         this.heroContainer = this.add.container(this.heroBaseX, this.heroBaseY).setDepth(6);
         const heroScale = config.ui.layout.battle.heroScale;
+        this.heroTurnRing = this.add
+            .ellipse(0, 72, 166 * heroScale, 38, hexToNumber(p.accent), 0.34)
+            .setStrokeStyle(3, hexToNumber(p.accent));
         const heroGroundShadow = this.add.ellipse(0, 72, 134 * heroScale, 28, hexToNumber(p.ink), 0.36);
         this.heroSprite = createEntityDisplay(
             this,
@@ -436,7 +455,7 @@ export class BattleScene extends Scene {
             156 * heroScale,
             156 * heroScale
         );
-        this.heroContainer.add([heroGroundShadow, this.heroSprite]);
+        this.heroContainer.add([this.heroTurnRing, heroGroundShadow, this.heroSprite]);
 
         this.tweens.add({
             targets: this.heroSprite,
@@ -520,9 +539,13 @@ export class BattleScene extends Scene {
             .setOrigin(0.5)
             .setDepth(8);
 
-        // Enemy Unit + Ground Shadow
+        // Enemy Unit + Ground Shadow + Active Turn Ring
         this.enemyContainer = this.add.container(this.enemyBaseX, this.enemyBaseY).setDepth(6);
         const enemyScale = config.ui.layout.battle.enemyScale;
+        this.enemyTurnRing = this.add
+            .ellipse(0, 72, 166 * enemyScale, 38, hexToNumber(p.danger), 0.36)
+            .setStrokeStyle(3, hexToNumber(p.danger))
+            .setVisible(false);
         const enemyGroundShadow = this.add.ellipse(0, 72, 134 * enemyScale, 28, hexToNumber(p.ink), 0.36);
         this.enemySprite = createEntityDisplay(
             this,
@@ -532,7 +555,7 @@ export class BattleScene extends Scene {
             156 * enemyScale,
             156 * enemyScale
         );
-        this.enemyContainer.add([enemyGroundShadow, this.enemySprite]);
+        this.enemyContainer.add([this.enemyTurnRing, enemyGroundShadow, this.enemySprite]);
 
         this.tweens.add({
             targets: this.enemySprite,
@@ -561,16 +584,16 @@ export class BattleScene extends Scene {
         this.enemyShieldBadge.add([eShieldBg, eShieldIcon, this.enemyShieldText]);
         this.enemyContainer.add(this.enemyShieldBadge);
 
-        // Enemy Intent Pill (Tappable for tooltip)
+        // Enemy Intent Pill (Tappable for tooltip; includes icon + value + short tag)
         this.intentContainer = this.add.container(this.enemyBaseX, this.enemyBaseY - 118).setDepth(12);
         this.intentBg = this.add
-            .rectangle(0, 0, 118, 44, hexToNumber(p.danger))
+            .rectangle(0, 0, 146, 46, hexToNumber(p.danger))
             .setStrokeStyle(4, hexToNumber(p.ink));
-        this.intentIcon = this.add.image(-26, 0, config.ui.icons.intentAttack).setDisplaySize(26, 26);
+        this.intentIcon = this.add.image(-44, 0, config.ui.icons.intentAttack).setDisplaySize(26, 26);
         this.intentValueText = this.add
-            .text(18, 0, '', {
+            .text(14, 0, '', {
                 fontFamily: font,
-                fontSize: '18px',
+                fontSize: '16px',
                 fontStyle: 'bold',
                 color: p.textLight,
                 stroke: p.ink,
@@ -578,10 +601,10 @@ export class BattleScene extends Scene {
             })
             .setOrigin(0.5);
         const intentHintDot = this.add
-            .rectangle(54, -18, 22, 22, hexToNumber(p.accent))
+            .rectangle(68, -18, 22, 22, hexToNumber(p.accent))
             .setStrokeStyle(2, hexToNumber(p.ink));
         const intentHintTxt = this.add
-            .text(54, -18, '?', {
+            .text(68, -18, '?', {
                 fontFamily: font,
                 fontSize: '13px',
                 fontStyle: 'bold',
@@ -589,8 +612,8 @@ export class BattleScene extends Scene {
             })
             .setOrigin(0.5);
         this.intentContainer.add([this.intentBg, this.intentIcon, this.intentValueText, intentHintDot, intentHintTxt]);
-        this.intentContainer.setSize(136, 60);
-        setInteractiveWithMinHitArea(this.intentContainer, 136, 60);
+        this.intentContainer.setSize(152, 60);
+        setInteractiveWithMinHitArea(this.intentContainer, 152, 60);
         this.intentContainer.on('pointerup', () => {
             AudioManager.playSfx(this, 'sfx_ui_tap');
             if (this.intentTooltipContainer.visible) {
@@ -817,9 +840,9 @@ export class BattleScene extends Scene {
             .setDepth(8);
 
         // Multiplier Buff Badge
-        this.buffPillContainer = this.add.container(320, cy).setDepth(8).setVisible(false);
+        this.buffPillContainer = this.add.container(306, cy).setDepth(8).setVisible(false);
         const buffBg = this.add
-            .rectangle(0, 0, 140, 56, hexToNumber(p.cardBuff))
+            .rectangle(0, 0, 136, 56, hexToNumber(p.cardBuff))
             .setStrokeStyle(4, hexToNumber(p.ink));
         const buffIcon = this.add.image(-42, 0, config.ui.icons.buff).setDisplaySize(26, 26);
         this.buffPillText = this.add
@@ -832,22 +855,66 @@ export class BattleScene extends Scene {
             .setOrigin(0.5);
         this.buffPillContainer.add([buffBg, buffIcon, this.buffPillText]);
 
-        // End Turn Button (Right thumb zone — sole tactile Balatro button on strip)
+        // End Turn Button (Right thumb zone — >= 47dp visual, >= 18dp right edge inset)
         this.endTurnBtn = createNineSliceButton({
             scene: this,
-            x: w - 150,
+            x: w - 168,
             y: cy,
             width: 264,
-            height: 84,
+            height: 94,
             component: config.ui.components.endTurnButton,
             label: config.ui.copy.endTurnButton,
             fontFamily: font,
-            fontSize: config.ui.components.endTurnButton.fontSize,
+            fontSize: Math.max(14, config.ui.components.endTurnButton.fontSize - 1),
             onClick: () => {
                 this.handleEndTurn();
             }
         });
         this.endTurnBtn.container.setDepth(8);
+
+        // Enemy Turn Visual Lock Strip (makes Enemy Turn unmistakable & blocks double-taps visually)
+        this.enemyTurnLockBanner = this.add.container(w / 2, this.handTopY + this.handHeight / 2).setDepth(26).setVisible(false);
+        const lockDim = this.add.rectangle(0, 0, w, this.handHeight, hexToNumber(p.bgDark), 0.56);
+        const lockPill = this.add
+            .rectangle(0, 0, 460, 56, hexToNumber(p.danger))
+            .setStrokeStyle(4, hexToNumber(p.ink));
+        this.enemyTurnLockText = this.add
+            .text(0, 0, config.ui.copy.enemyTurnLockLabel, {
+                fontFamily: font,
+                fontSize: '16px',
+                fontStyle: 'bold',
+                color: p.textLight,
+                stroke: p.ink,
+                strokeThickness: 4,
+                align: 'center'
+            })
+            .setOrigin(0.5);
+        this.enemyTurnLockBanner.add([lockDim, lockPill, this.enemyTurnLockText]);
+
+        // Just-in-time Turn 1 Coach Pill (non-blocking, above action strip so cards never overlap)
+        const coachBaseY = this.stripTopY - (config.ui.layout.battle.showHelperStrip ? 84 : 38);
+        this.coachBanner = this.add.container(w / 2, coachBaseY).setDepth(27).setVisible(false);
+        const coachBg = this.add
+            .rectangle(0, 0, 440, 42, hexToNumber(p.accent))
+            .setStrokeStyle(3, hexToNumber(p.ink));
+        this.coachText = this.add
+            .text(0, 0, '', {
+                fontFamily: resolveBodyFontFamily(config),
+                fontSize: '15px',
+                fontStyle: 'bold',
+                color: p.ink,
+                align: 'center'
+            })
+            .setOrigin(0.5);
+        this.coachBanner.add([coachBg, this.coachText]);
+        this.tweens.add({
+            targets: this.coachBanner,
+            y: coachBaseY - 6,
+            duration: 620,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut'
+        });
     }
 
     private buildHandZone(w: number): void {
@@ -869,20 +936,20 @@ export class BattleScene extends Scene {
             .ellipse(w / 2, this.handTopY + this.handHeight - 40, w * 0.92, 160, hexToNumber(p.bgDark), 0.14)
             .setDepth(2);
 
-        // Compact Draw & Discard pile pills in lower corners (tappable to peek cards)
-        const pileY = this.handTopY + this.handHeight - 24;
+        // Compact Draw & Discard pile pills (>= 16dp / 32px safe margin from borders)
+        const pileY = this.handTopY + this.handHeight - 46;
         const drawPileBtn = this.add
-            .rectangle(82, pileY, 132, 34, hexToNumber(p.panelBg), 0.92)
+            .rectangle(100, pileY, 136, 40, hexToNumber(p.panelBg), 0.94)
             .setStrokeStyle(3, hexToNumber(p.ink))
             .setDepth(4);
-        setInteractiveWithMinHitArea(drawPileBtn, 132, 34);
+        setInteractiveWithMinHitArea(drawPileBtn, 136, 40);
         drawPileBtn.on('pointerup', () => {
             if (this.isAnimating || this.activeCardGesture?.isDragging) return;
             AudioManager.playSfx(this, 'sfx_ui_tap');
             this.openPileModal('draw');
         });
         this.drawPileText = this.add
-            .text(82, pileY, '', {
+            .text(100, pileY, '', {
                 fontFamily: font,
                 fontSize: '14px',
                 fontStyle: 'bold',
@@ -892,17 +959,17 @@ export class BattleScene extends Scene {
             .setDepth(5);
 
         const discardPileBtn = this.add
-            .rectangle(w - 82, pileY, 132, 34, hexToNumber(p.panelBg), 0.92)
+            .rectangle(w - 100, pileY, 136, 40, hexToNumber(p.panelBg), 0.94)
             .setStrokeStyle(3, hexToNumber(p.ink))
             .setDepth(4);
-        setInteractiveWithMinHitArea(discardPileBtn, 132, 34);
+        setInteractiveWithMinHitArea(discardPileBtn, 136, 40);
         discardPileBtn.on('pointerup', () => {
             if (this.isAnimating || this.activeCardGesture?.isDragging) return;
             AudioManager.playSfx(this, 'sfx_ui_tap');
             this.openPileModal('discard');
         });
         this.discardPileText = this.add
-            .text(w - 82, pileY, '', {
+            .text(w - 100, pileY, '', {
                 fontFamily: font,
                 fontSize: '14px',
                 fontStyle: 'bold',
@@ -928,8 +995,8 @@ export class BattleScene extends Scene {
         this.dropZoneLabelBg = this.add
             .rectangle(0, -zoneH / 2 + 34, 420, 44, hexToNumber(p.ink), 0.92)
             .setStrokeStyle(3, hexToNumber(p.accent));
-        const labelTxt = this.add
-            .text(0, -zoneH / 2 + 34, config.ui.copy.dragPlayHint, {
+        this.dropZoneLabelText = this.add
+            .text(0, -zoneH / 2 + 34, config.ui.copy.dragHoldHint, {
                 fontFamily: font,
                 fontSize: '16px',
                 fontStyle: 'bold',
@@ -938,7 +1005,7 @@ export class BattleScene extends Scene {
             })
             .setOrigin(0.5);
 
-        this.dropZoneOverlay.add([this.dropZoneBg, this.dropZoneLabelBg, labelTxt]);
+        this.dropZoneOverlay.add([this.dropZoneBg, this.dropZoneLabelBg, this.dropZoneLabelText]);
     }
 
     private refreshAllUI(rebuildHand = false): void {
@@ -959,8 +1026,19 @@ export class BattleScene extends Scene {
                 : '';
         this.targetPillText.setText(`${targetStr}${waveStr}`);
 
-        // Turn Counter
-        this.turnPillText.setText(formatCopy(config.ui.copy.turnFormat, { turn: state.turn }));
+        // Turn Counter + Unmistakable Turn Ownership Shift (< 0.5s)
+        const isPlayerPhase = state.status === 'PLAYER_TURN';
+        const turnStr = formatCopy(config.ui.copy.turnFormat, { turn: state.turn });
+        const ownerStr = isPlayerPhase ? config.ui.copy.turnOwnerPlayer : config.ui.copy.turnOwnerEnemy;
+        this.turnPillBg.setFillStyle(hexToNumber(isPlayerPhase ? p.accent : p.danger));
+        this.turnPillText
+            .setColor(isPlayerPhase ? p.ink : p.textLight)
+            .setText(`${turnStr}\n${ownerStr}`);
+        this.heroTurnRing.setVisible(isPlayerPhase);
+        this.enemyTurnRing.setVisible(state.status === 'ENEMY_TURN');
+        this.handContainer.setAlpha(isPlayerPhase && !this.isAnimating ? 1 : 0.42);
+        this.enemyTurnLockBanner.setVisible(state.status === 'ENEMY_TURN');
+        this.enemyTurnLockText.setText(config.ui.copy.enemyTurnLockLabel);
 
         // Hero Bars & Shield (with trailing damage bar)
         const heroPct = Math.max(0, Math.min(1, state.heroHp / state.heroMaxHp));
@@ -981,7 +1059,7 @@ export class BattleScene extends Scene {
             this.heroHpTrail.setDisplaySize(nextHeroW, 30);
         }
         this.lastHeroHpW = nextHeroW;
-        this.heroHpText.setText(`${state.heroHp}/${state.heroMaxHp}`);
+        this.heroHpText.setText(`${config.ui.copy.hpPrefix} ${state.heroHp}/${state.heroMaxHp}`);
         this.heroShieldBadge.setVisible(state.heroShield > 0);
         this.heroShieldText.setText(String(state.heroShield));
 
@@ -1015,11 +1093,11 @@ export class BattleScene extends Scene {
             this.enemyHpTrail.setDisplaySize(nextEnemyW, 30);
         }
         this.lastEnemyHpW = nextEnemyW;
-        this.enemyHpText.setText(`${state.wave.enemyHp}/${state.wave.enemyMaxHp}`);
+        this.enemyHpText.setText(`${config.ui.copy.hpPrefix} ${state.wave.enemyHp}/${state.wave.enemyMaxHp}`);
         this.enemyShieldBadge.setVisible(state.wave.enemyShield > 0);
         this.enemyShieldText.setText(String(state.wave.enemyShield));
 
-        // Enemy Intent
+        // Enemy Intent (icon + value + colorblind-safe short tag)
         const intent = state.wave.currentIntent;
         const intentColor =
             intent.type === 'BLOCK'
@@ -1027,9 +1105,10 @@ export class BattleScene extends Scene {
                 : intent.type === 'HEAVY_ATTACK'
                   ? p.primaryDark
                   : p.danger;
+        const intentTag = config.ui.copy.intentShortTags[intent.type];
         this.intentBg.setFillStyle(hexToNumber(intentColor));
         this.intentIcon.setTexture(intent.iconKey);
-        this.intentValueText.setText(String(intent.value));
+        this.intentValueText.setText(`${intent.value} ${intentTag}`);
 
         if (this.intentPulseTween) {
             this.intentPulseTween.stop();
@@ -1077,18 +1156,29 @@ export class BattleScene extends Scene {
             this.heroBuffBadge.setVisible(false);
         }
 
-        // End Turn Ready Pulse
+        // End Turn Ready Pulse / 2-Step Arming Guard
         const hasPlayableCard = state.hand.some((c) => state.energy >= c.def.cost);
-        const shouldPulse = !this.isAnimating && state.status === 'PLAYER_TURN' && !hasPlayableCard;
-        this.endTurnBtn.setEnabled(!this.isAnimating && state.status === 'PLAYER_TURN');
+        const canPressEndTurn = !this.isAnimating && state.status === 'PLAYER_TURN';
+        const shouldPulse = canPressEndTurn && (!hasPlayableCard || this.endTurnArmed);
+        this.endTurnBtn.setEnabled(canPressEndTurn);
         if (this.endTurnPulseTween) {
             this.endTurnPulseTween.stop();
             this.endTurnPulseTween = undefined;
             this.endTurnBtn.container.setScale(1);
         }
+        if (this.endTurnArmed && canPressEndTurn) {
+            this.endTurnBtn.setLabel(config.ui.copy.endTurnConfirmLabel);
+            this.endTurnBtn.setTintColor(p.accent);
+        } else {
+            this.endTurnBtn.setLabel(config.ui.copy.endTurnButton);
+            if (shouldPulse) {
+                const readyColor = config.ui.components.endTurnButton.readyBgTint ?? p.success;
+                this.endTurnBtn.setTintColor(readyColor);
+            } else {
+                this.endTurnBtn.clearTintColor();
+            }
+        }
         if (shouldPulse) {
-            const readyColor = config.ui.components.endTurnButton.readyBgTint ?? p.success;
-            this.endTurnBtn.setTintColor(readyColor);
             this.endTurnPulseTween = this.tweens.add({
                 targets: this.endTurnBtn.container,
                 scale: 1.05,
@@ -1097,9 +1187,10 @@ export class BattleScene extends Scene {
                 repeat: -1,
                 ease: 'Sine.easeInOut'
             });
-        } else {
-            this.endTurnBtn.clearTintColor();
         }
+
+        // Just-in-time Turn 1 Coach Hint
+        this.updateCoachHint(state.status === 'PLAYER_TURN' && !this.isAnimating, hasPlayableCard);
 
         // Deck & Discard pile readouts
         if (this.drawPileText && this.discardPileText) {
@@ -1212,7 +1303,7 @@ export class BattleScene extends Scene {
         const cardH = Math.round(cardSheet.cellHeight * layout.fanCardScale);
         const maxSpan = Math.max(80, w - cardW - 36);
         const spacing = count <= 1 ? 0 : Math.min(layout.fanSpacingPx, maxSpan / (count - 1));
-        const baseY = this.handTopY + Math.round(this.handHeight * 0.48);
+        const baseY = this.handTopY + Math.round(this.handHeight * 0.44);
 
         state.hand.forEach((cardInstance, idx) => {
             const t = idx - (count - 1) / 2;
@@ -1260,13 +1351,18 @@ export class BattleScene extends Scene {
                     const inPlayZone = pointer.y < this.handTopY + 32 || dy < -95;
                     if (this.lastDropZoneInPlay !== inPlayZone) {
                         this.lastDropZoneInPlay = inPlayZone;
-                        const p = GameStore.getConfig().theme.palette;
-                        const activeCol = hexToNumber(inPlayZone ? p.success : p.accent);
+                        const cfg = GameStore.getConfig();
+                        const p = cfg.theme.palette;
+                        const activeHex = inPlayZone ? p.success : p.accent;
+                        const activeCol = hexToNumber(activeHex);
                         this.dropZoneOverlay.setVisible(true);
                         this.dropZoneBg
                             .setFillStyle(activeCol, inPlayZone ? 0.16 : 0.06)
                             .setStrokeStyle(5, activeCol, inPlayZone ? 1 : 0.65);
                         this.dropZoneLabelBg.setStrokeStyle(3, activeCol);
+                        this.dropZoneLabelText
+                            .setText(inPlayZone ? cfg.ui.copy.dragPlayHint : cfg.ui.copy.dragHoldHint)
+                            .setColor(activeHex);
                     }
                 }
             }
@@ -1346,6 +1442,11 @@ export class BattleScene extends Scene {
                 this.intentPulseTween.stop();
                 this.intentPulseTween = undefined;
             }
+            if (this.endTurnArmTimer) {
+                this.endTurnArmTimer.remove(false);
+                this.endTurnArmTimer = undefined;
+            }
+            this.endTurnArmed = false;
             this.exitConfirmOverlay = undefined;
             this.pileModalOverlay = undefined;
             this.activeCardGesture = null;
@@ -1436,17 +1537,31 @@ export class BattleScene extends Scene {
             const p = config.theme.palette;
             const cardInst = state.hand[targetIndex];
             if (cardInst && state.energy >= cardInst.def.cost) {
-                const previewLabel = this.engine.getCardPreviewLabel(cardInst.def);
+                let previewLabel = this.engine.getCardPreviewLabel(cardInst.def);
                 const isAttack = cardInst.def.effects.some((e) => e.type === 'DAMAGE');
                 const isDefend = cardInst.def.effects.some((e) => e.type === 'BLOCK');
                 const isBuff = cardInst.def.effects.some((e) => e.type === 'BUFF_NEXT_ATTACK_MULTIPLIER');
-                const badgeColor = isAttack
+                let badgeColor = isAttack
                     ? p.cardAttack
                     : isDefend
                       ? p.cardDefend
                       : isBuff
                         ? p.cardBuff
                         : p.cardUtility;
+                if (isAttack && state.wave.enemyShield > 0) {
+                    const dmgVal = cardInst.def.effects
+                        .filter((e) => e.type === 'DAMAGE')
+                        .reduce((sum, e) => sum + e.value * state.nextAttackMultiplier, 0);
+                    const blocked = Math.min(state.wave.enemyShield, dmgVal);
+                    const hpLoss = Math.max(0, dmgVal - blocked);
+                    previewLabel =
+                        hpLoss === 0
+                            ? formatCopy(config.ui.copy.previewBlockedAll, { blocked })
+                            : formatCopy(config.ui.copy.previewShieldBreakHp, { blocked, hp: hpLoss });
+                    if (hpLoss === 0) {
+                        badgeColor = p.shieldBar;
+                    }
+                }
                 const tx = isAttack ? this.enemyBaseX : this.heroBaseX;
                 const ty = isAttack ? this.enemyBaseY - 172 : this.heroBaseY - 142;
 
@@ -1784,6 +1899,11 @@ export class BattleScene extends Scene {
 
         const closeModal = () => {
             overlay.destroy(true);
+            if (this.endTurnArmTimer) {
+                this.endTurnArmTimer.remove(false);
+                this.endTurnArmTimer = undefined;
+            }
+            this.endTurnArmed = false;
             this.exitConfirmOverlay = undefined;
         };
 
@@ -2027,6 +2147,9 @@ export class BattleScene extends Scene {
         const outcome = this.engine.playCard(handIndex);
         if (!outcome) return;
 
+        this.disarmEndTurn();
+        BattleScene.coachCardDone = true;
+        this.coachBanner?.setVisible(false);
         this.inspectPreviewBadge.setVisible(false);
         this.isAnimating = true;
         const config = GameStore.getConfig();
@@ -2221,15 +2344,64 @@ export class BattleScene extends Scene {
         });
     }
 
+    private disarmEndTurn(): void {
+        this.endTurnArmed = false;
+        if (this.endTurnArmTimer) {
+            this.endTurnArmTimer.remove(false);
+            this.endTurnArmTimer = undefined;
+        }
+    }
+
+    private updateCoachHint(isPlayerTurn: boolean, hasPlayableCard: boolean): void {
+        if (!this.coachBanner || !this.coachText) return;
+        const state = this.engine.getState();
+        const config = GameStore.getConfig();
+        if (!isPlayerTurn || state.turn > 1) {
+            this.coachBanner.setVisible(false);
+            return;
+        }
+        if (!BattleScene.coachCardDone && hasPlayableCard) {
+            this.coachBanner.setX(config.render.logicalWidth / 2);
+            this.coachText.setText(config.ui.copy.coachTurn1CardHint);
+            this.coachBanner.setVisible(true);
+            return;
+        }
+        if (BattleScene.coachCardDone && !BattleScene.coachEndDone && !hasPlayableCard) {
+            this.coachBanner.setX(config.render.logicalWidth - 236);
+            this.coachText.setText(config.ui.copy.coachTurn1EndHint);
+            this.coachBanner.setVisible(true);
+            return;
+        }
+        this.coachBanner.setVisible(false);
+    }
+
     private handleEndTurn(): void {
         if (this.isAnimating) return;
         const state = this.engine.getState();
         if (state.status !== 'PLAYER_TURN') return;
 
+        const hasPlayableCard = state.hand.some((c) => state.energy >= c.def.cost);
+        if (hasPlayableCard && !this.endTurnArmed) {
+            AudioManager.playSfx(this, 'sfx_ui_tap');
+            this.endTurnArmed = true;
+            if (this.endTurnArmTimer) this.endTurnArmTimer.remove(false);
+            this.endTurnArmTimer = this.time.delayedCall(2500, () => {
+                if (this.endTurnArmed) {
+                    this.endTurnArmed = false;
+                    this.refreshAllUI(false);
+                }
+            });
+            this.refreshAllUI(false);
+            return;
+        }
+
+        this.disarmEndTurn();
+        BattleScene.coachEndDone = true;
+        this.coachBanner?.setVisible(false);
         AudioManager.playSfx(this, 'sfx_ui_tap');
         this.isAnimating = true;
         this.engine.beginEnemyTurn();
-        this.refreshAllUI(false);
+        this.refreshAllUI(true);
 
         const config = GameStore.getConfig();
         const p = config.theme.palette;

@@ -182,29 +182,37 @@ export class ResultScene extends Scene {
         const rowsTopY = showcaseY + 144;
         this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, rowsTopY, receiptW - 72, p.ink);
 
-        // Receipt Rows
+        // Receipt Rows (Peak-End Rule: 3 concise high-impact key metrics)
         const labels = config.ui.copy.receiptLabels;
-        const rows: Array<[string, string]> = [
-            [labels.menu, result.menuName],
-            [labels.monster, result.enemyNames.join(' + ')],
-            [labels.turns, `${result.turns} ${labels.turnUnit}`],
-            [labels.hpLeft, `${result.heroHpRemaining}/${result.heroMaxHp}`]
-        ];
-        if (result.totalWaves > 1) {
-            rows.splice(2, 0, [labels.waves, `${result.wavesCleared}/${result.totalWaves}`]);
-        }
-        if (result.victory) {
-            rows.push([labels.score, `${result.score} ${labels.scoreUnit}`]);
-        }
+        const targetSummary =
+            result.enemyNames.length > 0
+                ? `${result.menuName} • ${result.enemyNames.join(' + ')}`
+                : result.menuName;
+        const turnSummary =
+            result.totalWaves > 1
+                ? `${result.turns} ${labels.turnUnit} (${result.wavesCleared}/${result.totalWaves} ${labels.waves})`
+                : `${result.turns} ${labels.turnUnit}`;
+
+        const rows: Array<[string, string]> = result.victory
+            ? [
+                  [labels.menu, targetSummary],
+                  [labels.turns, turnSummary],
+                  [labels.score, `${result.score} ${labels.scoreUnit}`]
+              ]
+            : [
+                  [labels.menu, targetSummary],
+                  [labels.turns, turnSummary],
+                  [labels.hpLeft, `${result.heroHpRemaining}/${result.heroMaxHp}`]
+              ];
 
         let scoreValText: Phaser.GameObjects.Text | undefined;
-        let rowY = rowsTopY + 34;
-        const rowSpacing = rows.length > 5 ? 40 : 46;
+        let rowY = rowsTopY + 46;
+        const rowSpacing = 58;
         for (const [key, val] of rows) {
             const left = this.add
                 .text(-receiptW / 2 + 44, rowY, key, {
                     fontFamily: font,
-                    fontSize: '19px',
+                    fontSize: '20px',
                     fontStyle: 'bold',
                     color: p.textMuted
                 })
@@ -217,11 +225,11 @@ export class ResultScene extends Scene {
                     isScoreRow ? `0 ${labels.scoreUnit}` : val,
                     {
                         fontFamily: isScoreRow ? font : bodyFont,
-                        fontSize: '19px',
+                        fontSize: isScoreRow ? '22px' : '19px',
                         fontStyle: 'bold',
                         color: isScoreRow ? p.primaryDark : p.textPrimary,
                         align: 'right',
-                        wordWrap: { width: receiptW - 240 }
+                        wordWrap: { width: receiptW - 220 }
                     }
                 )
                 .setOrigin(1, 0.5);
@@ -247,26 +255,26 @@ export class ResultScene extends Scene {
             });
         }
 
-        this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, rowY + 6, receiptW - 72, p.ink);
+        this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, rowY + 8, receiptW - 72, p.ink);
 
         // Rank Badge & Comment
-        const rankY = Math.min(rowY + 50, receiptH / 2 - 294);
+        const rankY = Math.min(rowY + 54, receiptH / 2 - 314);
         const rankTxt = this.add
             .text(0, rankY, result.rankTitle, {
                 fontFamily: font,
-                fontSize: '21px',
+                fontSize: '22px',
                 fontStyle: 'bold',
                 color: p.ink
             })
             .setOrigin(0.5);
         const rankBox = this.add
-            .rectangle(0, rankY, Math.max(360, Math.min(540, rankTxt.width + 52)), 54, hexToNumber(p.accent))
+            .rectangle(0, rankY, Math.max(360, Math.min(540, rankTxt.width + 52)), 56, hexToNumber(p.accent))
             .setStrokeStyle(4, hexToNumber(p.ink));
         receiptContainer.add([rankBox, rankTxt]);
 
         const commentStr = result.victory && result.receiptNote ? `${result.rankComment}\n"${result.receiptNote}"` : result.rankComment;
         const commentTxt = this.add
-            .text(0, rankY + 56, commentStr, {
+            .text(0, rankY + 60, commentStr, {
                 fontFamily: bodyFont,
                 fontSize: '16px',
                 color: p.textMuted,
@@ -321,13 +329,13 @@ export class ResultScene extends Scene {
         const primaryBtn = createNineSliceButton({
             scene: this,
             x: 0,
-            y: receiptH / 2 - 178,
-            width: 500,
-            height: 78,
+            y: receiptH / 2 - 190,
+            width: 512,
+            height: 96,
             component: config.ui.components.primaryButton,
             label: primaryLabel,
             fontFamily: font,
-            fontSize: Math.max(16, config.ui.components.primaryButton.fontSize - 4),
+            fontSize: Math.max(16, config.ui.components.primaryButton.fontSize - 3),
             onClick: result.victory ? (nextOrderTask ? goNextOrder : goBoard) : replayTask
         });
         receiptContainer.add(primaryBtn.container);
@@ -335,9 +343,9 @@ export class ResultScene extends Scene {
         const secondaryBtn = createNineSliceButton({
             scene: this,
             x: 0,
-            y: receiptH / 2 - 86,
-            width: 500,
-            height: 74,
+            y: receiptH / 2 - 82,
+            width: 512,
+            height: 82,
             component: config.ui.components.secondaryButton,
             label: secondaryLabel,
             fontFamily: font,

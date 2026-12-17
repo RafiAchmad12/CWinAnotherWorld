@@ -234,6 +234,7 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
 
     const rawLabels = asRecord(rawCopy.receiptLabels);
     const rawTooltips = asRecord(rawCopy.intentTooltips);
+    const rawShortTags = asRecord(rawCopy.intentShortTags);
     const rawTut = asRecord(rawCopy.tutorialUi);
     const rawTutVisual = asRecord(rawTut.visualLabels);
     const rawTutSlides = Array.isArray(rawTut.slides) ? rawTut.slides : [];
@@ -292,11 +293,16 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
         soundOffLabel: asString(rawCopy.soundOffLabel, 'SFX OFF'),
         battleTargetFormat: asString(rawCopy.battleTargetFormat, '{menuName}'),
         turnFormat: asString(rawCopy.turnFormat, 'TURN {turn}'),
+        turnOwnerPlayer: asString(rawCopy.turnOwnerPlayer, 'YOUR TURN'),
+        turnOwnerEnemy: asString(rawCopy.turnOwnerEnemy, 'ENEMY'),
+        enemyTurnLockLabel: asString(rawCopy.enemyTurnLockLabel, 'ENEMY TURN...'),
         waveFormat: asString(rawCopy.waveFormat, 'WAVE {wave}/{totalWaves}'),
+        hpPrefix: asString(rawCopy.hpPrefix, 'HP'),
         energyLabel: asString(rawCopy.energyLabel, 'ENERGY'),
         energyValueFormat: asString(rawCopy.energyValueFormat, '{energy}/{maxEnergy}'),
         buffActiveBadge: asString(rawCopy.buffActiveBadge, '{multiplier}x ATK'),
         endTurnButton: asString(rawCopy.endTurnButton, 'END TURN'),
+        endTurnConfirmLabel: asString(rawCopy.endTurnConfirmLabel, 'TAP AGAIN'),
         turnBannerPlayer: asString(rawCopy.turnBannerPlayer, 'YOUR TURN'),
         turnBannerEnemy: asString(rawCopy.turnBannerEnemy, 'ENEMY TURN'),
         waveClearBanner: asString(rawCopy.waveClearBanner, 'WAVE CLEAR!'),
@@ -307,7 +313,12 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
         helperEnemyAct: asString(rawCopy.helperEnemyAct, '{enemyName}: {intentLabel}'),
         helperCardInspect: asString(rawCopy.helperCardInspect, 'Tap again or swipe up to play!'),
         helperCardInspectFormat: asString(rawCopy.helperCardInspectFormat, '{cardName}: {description}'),
+        coachTurn1CardHint: asString(rawCopy.coachTurn1CardHint, 'Tap card to inspect & play!'),
+        coachTurn1EndHint: asString(rawCopy.coachTurn1EndHint, 'Tap END TURN to pass'),
         dragPlayHint: asString(rawCopy.dragPlayHint, 'RELEASE TO PLAY!'),
+        dragHoldHint: asString(rawCopy.dragHoldHint, 'DRAG UP TO PLAY'),
+        previewBlockedAll: asString(rawCopy.previewBlockedAll, 'BLOCKED ({blocked})'),
+        previewShieldBreakHp: asString(rawCopy.previewShieldBreakHp, 'BLK -{blocked} / HP -{hp}'),
         exitConfirmTitle: asString(rawCopy.exitConfirmTitle, 'LEAVE BATTLE?'),
         exitConfirmBody: asString(rawCopy.exitConfirmBody, 'Current battle progress will be lost.'),
         exitConfirmYes: asString(rawCopy.exitConfirmYes, 'LEAVE'),
@@ -351,6 +362,11 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
             ATTACK: asString(rawTooltips.ATTACK, '{value} DMG'),
             HEAVY_ATTACK: asString(rawTooltips.HEAVY_ATTACK, '{value} DMG'),
             BLOCK: asString(rawTooltips.BLOCK, '+{value} BLK')
+        },
+        intentShortTags: {
+            ATTACK: asString(rawShortTags.ATTACK, 'ATK'),
+            HEAVY_ATTACK: asString(rawShortTags.HEAVY_ATTACK, 'HVY'),
+            BLOCK: asString(rawShortTags.BLOCK, 'BLK')
         },
         tutorialUi: {
             headerTitle: asString(rawTut.headerTitle, 'GAMEPLAY TUTORIAL'),

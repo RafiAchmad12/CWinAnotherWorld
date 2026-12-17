@@ -894,12 +894,18 @@ export class NonItEditorController {
                 title: 'Teks Arena Pertarungan (Battle)',
                 fields: [
                     { key: 'energyLabel', label: 'Label Energi' },
+                    { key: 'turnOwnerPlayer', label: 'Status Giliran Pemain' },
+                    { key: 'turnOwnerEnemy', label: 'Status Giliran Musuh' },
                     { key: 'endTurnButton', label: 'Tombol Akhiri Giliran' },
+                    { key: 'endTurnConfirmLabel', label: 'Konfirmasi Akhiri Giliran' },
                     { key: 'turnBannerPlayer', label: 'Banner Giliranmu' },
                     { key: 'turnBannerEnemy', label: 'Banner Monster Menyerang' },
                     { key: 'waveClearBanner', label: 'Banner Wave Selesai' },
                     { key: 'helperDefault', label: 'Pesan Bantuan Default' },
                     { key: 'helperNoEnergy', label: 'Pesan Energi Habis' },
+                    { key: 'coachTurn1CardHint', label: 'Hint Cepat Turn 1: Kartu' },
+                    { key: 'coachTurn1EndHint', label: 'Hint Cepat Turn 1: Akhiri' },
+                    { key: 'dragHoldHint', label: 'Petunjuk Geser Kartu' },
                     { key: 'dragPlayHint', label: 'Petunjuk Lepas Kartu' },
                     { key: 'exitConfirmTitle', label: 'Judul Konfirmasi Keluar' },
                     { key: 'exitConfirmBody', label: 'Isi Konfirmasi Keluar' }

@@ -2,7 +2,7 @@ import { GameObjects, Geom, Scene } from 'phaser';
 import type { GameConfig, UiComponentConfig } from '../types/config';
 import { hexToNumber } from '../config/ConfigLoader';
 
-export const MIN_LOGICAL_TOUCH_TARGET = 88;
+export const MIN_LOGICAL_TOUCH_TARGET = 96;
 
 export function setInteractiveWithMinHitArea(
     obj: GameObjects.GameObject,
@@ -170,11 +170,8 @@ export function createNineSliceButton(opts: NineSliceButtonOptions): ThemedButto
         icon,
         setEnabled(next: boolean) {
             enabled = next;
+            resetVisual();
             container.setAlpha(next ? 1 : states.disabledAlpha);
-            if (!next) {
-                container.setScale(1);
-                bg.setTint(activeBaseTint ?? idleTint);
-            }
             if (container.input) {
                 container.input.cursor = next ? 'pointer' : 'default';
             }

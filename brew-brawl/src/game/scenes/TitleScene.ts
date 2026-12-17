@@ -39,10 +39,10 @@ export class TitleScene extends Scene {
             GameStore.isSoundEnabled() ? config.ui.icons.soundOn : config.ui.icons.soundOff;
         const soundBtn = createNineSliceButton({
             scene: this,
-            x: w - 54,
-            y: 64,
-            width: 68,
-            height: 68,
+            x: w - 80,
+            y: 68,
+            width: 72,
+            height: 72,
             component: config.ui.components.hudButton,
             label: '',
             fontFamily: font,
@@ -597,13 +597,13 @@ export class TitleScene extends Scene {
             .setDepth(6);
 
         // 5. Primary CTA Button & Secondary Tutorial Button
-        const ctaY = titleLayout.showMicroGuide ? 908 : 944;
+        const ctaY = titleLayout.showMicroGuide ? 896 : 936;
         const startBtn = createNineSliceButton({
             scene: this,
             x: w / 2,
             y: ctaY,
             width: 548,
-            height: titleLayout.showMicroGuide ? 88 : 94,
+            height: titleLayout.showMicroGuide ? 96 : 104,
             component: config.ui.components.primaryButton,
             label: config.ui.copy.startButton,
             fontFamily: font,
@@ -626,8 +626,8 @@ export class TitleScene extends Scene {
             scene: this,
             x: w / 2,
             y: tutorialY,
-            width: titleLayout.showMicroGuide ? 300 : 340,
-            height: titleLayout.showMicroGuide ? 68 : 78,
+            width: titleLayout.showMicroGuide ? 316 : 352,
+            height: titleLayout.showMicroGuide ? 74 : 82,
             component: config.ui.components.secondaryButton,
             label: config.ui.copy.tutorialButton,
             fontFamily: font,

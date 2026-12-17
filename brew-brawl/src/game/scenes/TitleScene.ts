@@ -22,7 +22,10 @@ export class TitleScene extends Scene {
     public create(): void {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
-        const w = config.render.logicalWidth;
+        const w = this.scale.width || config.render.logicalWidth;
+        const h = this.scale.height || config.render.logicalHeight;
+        const safe = GameStore.getSafeInsets();
+        const stageOffsetY = Math.round((h - 1280) * 0.44);
         const font = resolveFontFamily(config);
         const bodyFont = resolveBodyFontFamily(config);
         const titleLayout = config.ui.layout.title;
@@ -31,8 +34,20 @@ export class TitleScene extends Scene {
         fadeInScene(this, config, 200);
         AudioManager.startBgm(this, 'bgm_title', config);
 
-        // 1. Cozy Night Pixel Café Environment Backdrop (window left, curved crimson counter right)
-        createPixelSceneBackdrop(this, 'bg_title', config);
+        // 1. Cozy Night Pixel Café Environment Backdrop (undistorted 1:1 stage + seamless tall Android floor/ceiling)
+        if (this.textures.exists('bg_title')) {
+            const fillG = this.add.graphics().setDepth(0);
+            fillG.fillStyle(hexToNumber(p.bgStageTop), 1);
+            fillG.fillRect(0, 0, w, Math.round(h * 0.65));
+            fillG.fillStyle(hexToNumber(p.bgFloor), 1);
+            fillG.fillRect(0, Math.round(h * 0.65), w, h);
+
+            const bgImg = this.add.image(w / 2, 640 + stageOffsetY, 'bg_title').setDepth(1);
+            const scaleW = Math.max(w, 720);
+            bgImg.setDisplaySize(scaleW, Math.round(1280 * (scaleW / 720)));
+        } else {
+            createPixelSceneBackdrop(this, 'bg_title', config);
+        }
 
         // Top-right Sound Toggle for quick mute on mobile WebView
         const soundKey = () =>
@@ -40,7 +55,7 @@ export class TitleScene extends Scene {
         const soundBtn = createNineSliceButton({
             scene: this,
             x: w - 80,
-            y: 68,
+            y: 68 + safe.top,
             width: 72,
             height: 72,
             component: config.ui.components.hudButton,
@@ -73,15 +88,16 @@ export class TitleScene extends Scene {
         };
 
         // 2. Brand Lockup + Clean Game Title Floating Above Environment
+        const titleTopShift = safe.top + Math.max(0, Math.round(stageOffsetY * 0.28));
         const hasBrandLogo = this.textures.exists('brand_logo');
-        let titleCenterY = 128;
+        let titleCenterY = 128 + titleTopShift;
         if (hasBrandLogo) {
-            const logoImg = this.add.image(w / 2, 62, 'brand_logo').setDepth(6);
+            const logoImg = this.add.image(w / 2, 62 + titleTopShift, 'brand_logo').setDepth(6);
             const maxLogoW = 210;
             const maxLogoH = 54;
             const scale = Math.min(maxLogoW / Math.max(1, logoImg.width), maxLogoH / Math.max(1, logoImg.height));
             logoImg.setScale(scale);
-            titleCenterY = 138;
+            titleCenterY = 138 + titleTopShift;
         }
 
         const titleShadow = this.add
@@ -140,7 +156,7 @@ export class TitleScene extends Scene {
 
         // 3. Dynamic Swirling Blue Isekai Portal (Left-Center Stage)
         const portalX = 224;
-        const portalY = 548;
+        const portalY = 548 + stageOffsetY;
         const portalColorHex = titleLayout.portalGlowColor;
         const portalColorNum = hexToNumber(portalColorHex);
 
@@ -261,7 +277,7 @@ export class TitleScene extends Scene {
         // 4. Dynamic Interactive Mascot (Anchored at Counter Rim, Tap to Greet/Explain)
         const mascotCfg = titleLayout.mascot;
         const heroX = 528;
-        const counterRimY = 704;
+        const counterRimY = 704 + stageOffsetY;
 
         if (mascotCfg.enabled) {
             const overrideKey = mascotCfg.spriteKeyOverride;
@@ -354,7 +370,7 @@ export class TitleScene extends Scene {
             let dotTimer: Phaser.Time.TimerEvent | undefined;
 
             const idleBubbleX = 502;
-            const idleBubbleY = 368;
+            const idleBubbleY = 368 + stageOffsetY;
             const idleBubble = this.add.container(idleBubbleX, idleBubbleY).setDepth(6);
             const idleShadow = this.add.rectangle(3, 3, 92, 42, hexToNumber(p.ink), 0.45);
             const idleTail = this.add
@@ -398,7 +414,7 @@ export class TitleScene extends Scene {
             }
 
             const expBubbleX = 492;
-            const expBubbleY = 322;
+            const expBubbleY = 322 + stageOffsetY;
             const expBubble = this.add
                 .container(expBubbleX, expBubbleY)
                 .setDepth(7)
@@ -559,14 +575,14 @@ export class TitleScene extends Scene {
             if (mascotCfg.showAura) {
                 for (let i = 0; i < 2; i++) {
                     const steam = this.add
-                        .image(664 + i * 8, 636, 'fx_pixel_particle')
+                        .image(664 + i * 8, 636 + stageOffsetY, 'fx_pixel_particle')
                         .setTint(hexToNumber(p.secondary))
                         .setScale(1.1)
                         .setAlpha(0.55)
                         .setDepth(4);
                     this.tweens.add({
                         targets: steam,
-                        y: 598,
+                        y: 598 + stageOffsetY,
                         alpha: 0,
                         duration: 1700,
                         repeat: -1,
@@ -581,8 +597,13 @@ export class TitleScene extends Scene {
             });
         }
 
-        // 5. Primary CTA Button & Secondary Tutorial Button
-        const ctaY = titleLayout.showMicroGuide ? 896 : 936;
+        // 5. Primary CTA Button & Secondary Tutorial Button (anchored inside bottom thumb zone)
+        const bottomDockY = h - safe.bottom;
+        const guideY = Math.max(1142 + stageOffsetY, bottomDockY - 126);
+        const tutorialY = titleLayout.showMicroGuide
+            ? guideY - 140
+            : Math.min(Math.max(1054, bottomDockY - 178), bottomDockY - 76);
+        const ctaY = titleLayout.showMicroGuide ? tutorialY - 106 : tutorialY - 114;
         const startBtn = createNineSliceButton({
             scene: this,
             x: w / 2,
@@ -606,7 +627,6 @@ export class TitleScene extends Scene {
         });
 
         let activeTutorial: TutorialModalHandle | null = null;
-        const tutorialY = titleLayout.showMicroGuide ? 1002 : 1054;
         const tutorialBtn = createNineSliceButton({
             scene: this,
             x: w / 2,
@@ -639,7 +659,6 @@ export class TitleScene extends Scene {
 
         // 6. Micro Guide (3 Steps) cleanly integrated over wooden floor
         if (titleLayout.showMicroGuide && config.ui.copy.microGuide.length > 0) {
-            const guideY = 1142;
             this.add
                 .rectangle(w / 2, guideY, 648, 128, hexToNumber(p.ink), 0.88)
                 .setStrokeStyle(4, hexToNumber(p.primaryDark))

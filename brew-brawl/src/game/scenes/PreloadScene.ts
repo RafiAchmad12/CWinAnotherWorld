@@ -38,8 +38,8 @@ export class PreloadScene extends Scene {
     public preload(): void {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
-        const w = config.render.logicalWidth;
-        const h = config.render.logicalHeight;
+        const w = this.scale.width || config.render.logicalWidth;
+        const h = this.scale.height || config.render.logicalHeight;
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 160);

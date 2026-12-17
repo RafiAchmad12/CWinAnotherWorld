@@ -36,9 +36,74 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const FORBIDDEN_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function sanitizeAssetUrl(rawUrl: string): string {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return '';
+    const lower = trimmed.toLowerCase();
+    if (
+        lower.startsWith('javascript:') ||
+        lower.startsWith('vbscript:') ||
+        lower.startsWith('file:') ||
+        lower.startsWith('data:text/html') ||
+        lower.startsWith('data:image/svg+xml')
+    ) {
+        return '';
+    }
+    if (lower.startsWith('data:')) {
+        return /^data:(image\/(png|jpeg|jpg|webp|gif)|audio\/|font\/|application\/(font|octet-stream))/i.test(trimmed)
+            ? trimmed
+            : '';
+    }
+    if (
+        trimmed.startsWith('blob:') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('./') ||
+        (trimmed.startsWith('/') && !trimmed.startsWith('//'))
+    ) {
+        return trimmed;
+    }
+    return /^[a-z0-9_.\-/]+$/i.test(trimmed) ? trimmed : '';
+}
+
+function sanitizeConfigUrl(rawUrl: string | null): string {
+    if (!rawUrl) return MASTER_CONFIG_URL;
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return MASTER_CONFIG_URL;
+    const lower = trimmed.toLowerCase();
+    if (
+        lower.startsWith('javascript:') ||
+        lower.startsWith('vbscript:') ||
+        lower.startsWith('data:') ||
+        lower.startsWith('file:') ||
+        trimmed.startsWith('//')
+    ) {
+        return MASTER_CONFIG_URL;
+    }
+    if (trimmed.startsWith('./') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
+        return trimmed;
+    }
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === 'https:') return parsed.toString();
+        if (
+            parsed.protocol === 'http:' &&
+            (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+        ) {
+            return parsed.toString();
+        }
+    } catch {
+        // Fall back to safe master config
+    }
+    return MASTER_CONFIG_URL;
+}
+
 function deepMergeObjects(base: Record<string, unknown>, override: Record<string, unknown>): Record<string, unknown> {
     const out: Record<string, unknown> = { ...base };
     for (const [key, val] of Object.entries(override)) {
+        if (FORBIDDEN_MERGE_KEYS.has(key)) continue;
         const prev = out[key];
         if (isRecord(prev) && isRecord(val)) {
             out[key] = deepMergeObjects(prev, val);
@@ -663,9 +728,9 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
     const rawTypo = asRecord(rawTheme.typography);
     const typography: ThemeTypography = {
         fontFamily: asString(rawTypo.fontFamily, 'monospace'),
-        fontUrl: asString(rawTypo.fontUrl, ''),
+        fontUrl: sanitizeAssetUrl(asString(rawTypo.fontUrl, '')),
         bodyFontFamily: asString(rawTypo.bodyFontFamily, asString(rawTypo.fontFamily, 'monospace')),
-        bodyFontUrl: asString(rawTypo.bodyFontUrl, ''),
+        bodyFontUrl: sanitizeAssetUrl(asString(rawTypo.bodyFontUrl, '')),
         fallbackFont: asString(rawTypo.fallbackFont, 'monospace')
     };
 
@@ -696,13 +761,13 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
     const rawImages = asRecord(rawAssets.images);
     const images: Record<string, string> = {};
     for (const [k, v] of Object.entries(rawImages)) {
-        if (typeof v === 'string') images[k] = v;
+        if (typeof v === 'string') images[k] = sanitizeAssetUrl(v);
     }
 
     const rawAudio = asRecord(rawAssets.audio);
     const audio: Record<string, string> = {};
     for (const [k, v] of Object.entries(rawAudio)) {
-        if (typeof v === 'string') audio[k] = v;
+        if (typeof v === 'string') audio[k] = sanitizeAssetUrl(v);
     }
 
     const rawSheets = asRecord(rawAssets.spritesheets);
@@ -710,7 +775,7 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
     for (const [k, v] of Object.entries(rawSheets)) {
         if (isRecord(v) && typeof v.url === 'string') {
             spritesheets[k] = {
-                url: v.url,
+                url: sanitizeAssetUrl(v.url),
                 frameWidth: asNumber(v.frameWidth, 64),
                 frameHeight: asNumber(v.frameHeight, 64),
                 animations: isRecord(v.animations)
@@ -932,7 +997,7 @@ export function resolveQueryParams(): QueryResolution {
 
     return {
         presetKey: presetParam && presetParam !== 'master' ? presetParam : undefined,
-        configUrl: customUrl || MASTER_CONFIG_URL,
+        configUrl: sanitizeConfigUrl(customUrl),
         demoOverride
     };
 }

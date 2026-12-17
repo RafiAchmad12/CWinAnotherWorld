@@ -210,13 +210,9 @@ export function createPixelSceneBackdrop(
     config: GameConfig,
     overrideColors?: { top?: string; bottom?: string; floor?: string }
 ): GameObjects.GameObject {
-    const w = config.render.logicalWidth;
-    const h = config.render.logicalHeight;
+    const w = scene.scale.width || config.render.logicalWidth;
+    const h = scene.scale.height || config.render.logicalHeight;
     const hasOverride = Boolean(overrideColors?.top || overrideColors?.bottom || overrideColors?.floor);
-
-    if (!hasOverride && scene.textures.exists(key)) {
-        return scene.add.image(w / 2, h / 2, key).setDisplaySize(w, h);
-    }
 
     const p = config.theme.palette;
     const g = scene.add.graphics();
@@ -231,6 +227,16 @@ export function createPixelSceneBackdrop(
     g.fillRect(0, Math.round(h * 0.72), w, Math.round(h * 0.28));
     g.fillStyle(ink, 1);
     g.fillRect(0, Math.round(h * 0.72), w, 6);
+
+    if (!hasOverride && scene.textures.exists(key)) {
+        const img = scene.add.image(w / 2, h / 2, key);
+        const texW = Math.max(1, img.width);
+        const texH = Math.max(1, img.height);
+        const coverScale = Math.max(w / texW, h / texH);
+        img.setDisplaySize(Math.round(texW * coverScale), Math.round(texH * coverScale));
+        return img;
+    }
+
     return g;
 }
 

@@ -15,6 +15,7 @@ import type { ShiftCompletedPayload, StudioSceneTarget, TextureFrameSourceInfo, 
 export class BrewBrawlGameController {
     private game: Game;
     private pendingLiveSyncTimer: number | null = null;
+    private pendingResizeTimer: number | null = null;
     private pendingJump: {
         sceneKey: StudioSceneTarget;
         opts?: { taskId?: string; enemyId?: string; victory?: boolean };
@@ -27,12 +28,12 @@ export class BrewBrawlGameController {
         }
     }
 
-    constructor(parent: string) {
+    constructor(parent: string, initialWidth?: number, initialHeight?: number) {
         const config = GameStore.getConfig();
         const phaserConfig: Types.Core.GameConfig = {
             type: AUTO,
-            width: config.render.logicalWidth,
-            height: config.render.logicalHeight,
+            width: initialWidth ?? config.render.logicalWidth,
+            height: initialHeight ?? config.render.logicalHeight,
             parent,
             backgroundColor: config.render.backgroundColor,
             pixelArt: config.render.pixelArt,
@@ -313,5 +314,40 @@ export class BrewBrawlGameController {
 
     public getPhaserGame(): Game {
         return this.game;
+    }
+
+    public updateViewport(width: number, height: number, safeTop: number, safeBottom: number): void {
+        GameStore.setSafeInsets(safeTop, safeBottom);
+        const curW = this.game.scale.width;
+        const curH = this.game.scale.height;
+        if (Math.abs(curW - width) < 2 && Math.abs(curH - height) < 2) {
+            this.game.scale.refresh();
+            return;
+        }
+        this.game.scale.setGameSize(width, height);
+        this.game.scale.refresh();
+
+        if (this.pendingResizeTimer !== null && typeof window !== 'undefined') {
+            window.clearTimeout(this.pendingResizeTimer);
+            this.pendingResizeTimer = null;
+        }
+        this.pendingResizeTimer = window.setTimeout(() => {
+            this.pendingResizeTimer = null;
+            const activeScenes = this.game.scene.getScenes(true);
+            const playable = activeScenes.find((s) =>
+                ['BattleScene', 'OrderBoardScene', 'ResultScene', 'TitleScene'].includes(s.scene.key)
+            );
+            if (!playable) return;
+            if (playable instanceof BattleScene) {
+                if (playable.isBusyAnimating()) return;
+                const engine = playable.getBattleEngine();
+                playable.scene.restart({
+                    taskId: engine.getState().task.id,
+                    preservedEngine: engine
+                });
+            } else {
+                playable.scene.restart();
+            }
+        }, 90);
     }
 }

@@ -19,6 +19,93 @@ const copyGameConfigs = () => {
     };
 };
 
+const generatePwaServiceWorker = () => {
+    return {
+        name: 'generate-pwa-sw',
+        closeBundle() {
+            const distDir = path.resolve(process.cwd(), 'dist');
+            if (!fs.existsSync(distDir)) return;
+            const urls = ['./'];
+            const walk = (dir) => {
+                for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+                    const full = path.join(dir, ent.name);
+                    if (ent.isDirectory()) {
+                        walk(full);
+                    } else if (ent.isFile()) {
+                        if (
+                            ent.name === 'sw.js' ||
+                            ent.name.endsWith('.map') ||
+                            ent.name.endsWith('.md') ||
+                            ent.name === '.gitkeep'
+                        ) {
+                            continue;
+                        }
+                        const rel = path.relative(distDir, full).replace(/\\/g, '/');
+                        urls.push(`./${rel}`);
+                    }
+                }
+            };
+            walk(distDir);
+            const version = `brew-brawl-${Date.now().toString(36)}`;
+            const swSource = `/* Auto-generated Brew Brawl Offline PWA Service Worker */
+const CACHE_NAME = '${version}';
+const PRECACHE_URLS = ${JSON.stringify(urls)};
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  const isDynamic = req.mode === 'navigate' || url.pathname.includes('/gameconfig/');
+  if (isDynamic) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((r) => r || caches.match('./')))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+        }
+        return res;
+      });
+    })
+  );
+});
+`;
+            fs.writeFileSync(path.join(distDir, 'sw.js'), swSource, 'utf-8');
+        }
+    };
+};
+
 const phasermsg = () => {
     return {
         name: 'phasermsg',
@@ -67,6 +154,7 @@ export default defineConfig({
     },
     plugins: [
         copyGameConfigs(),
+        generatePwaServiceWorker(),
         phasermsg()
     ]
 });

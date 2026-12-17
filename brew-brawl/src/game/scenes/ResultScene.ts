@@ -26,8 +26,9 @@ export class ResultScene extends Scene {
         }
 
         const p = config.theme.palette;
-        const w = config.render.logicalWidth;
-        const h = config.render.logicalHeight;
+        const w = this.scale.width || config.render.logicalWidth;
+        const h = this.scale.height || config.render.logicalHeight;
+        const safe = GameStore.getSafeInsets();
         const font = resolveFontFamily(config);
         const bodyFont = resolveBodyFontFamily(config);
         const task = GameStore.getTaskById(result.taskId) ?? config.tasks[0];
@@ -41,10 +42,13 @@ export class ResultScene extends Scene {
         createPixelSceneBackdrop(this, 'bg_battle', config);
         this.add.rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0.85).setDepth(1);
 
-        // Receipt Container (slides down smoothly)
-        const receiptContainer = this.add.container(w / 2, h / 2 - 40).setDepth(5);
+        // Receipt Container (centered inside safe vertical space across any Android aspect ratio)
+        const availH = Math.max(620, h - safe.top - safe.bottom - 56);
         const receiptW = 612;
         const receiptH = 970;
+        const receiptScale = Math.min(1, availH / (receiptH + 24));
+        const receiptCenterY = safe.top + Math.round(availH / 2) + 4;
+        const receiptContainer = this.add.container(w / 2, receiptCenterY).setScale(receiptScale).setDepth(5);
         if (config.ui.components.receiptPaper.textureKey !== 'ui_receipt_paper') {
             const receiptPaper = createPanel(
                 this,
@@ -357,7 +361,7 @@ export class ResultScene extends Scene {
         // Footer Note
         if (config.ui.copy.receiptFooter) {
             this.add
-                .text(w / 2, h - 42, config.ui.copy.receiptFooter, {
+                .text(w / 2, h - 28 - safe.bottom, config.ui.copy.receiptFooter, {
                     fontFamily: bodyFont,
                     fontSize: '14px',
                     color: p.textLight,
@@ -370,10 +374,10 @@ export class ResultScene extends Scene {
 
         // Slide-in entrance animation
         receiptContainer.setAlpha(0);
-        receiptContainer.y = h / 2 - 110;
+        receiptContainer.y = receiptCenterY - 70;
         this.tweens.add({
             targets: receiptContainer,
-            y: h / 2 - 40,
+            y: receiptCenterY,
             alpha: 1,
             duration: 320,
             ease: 'Back.easeOut'

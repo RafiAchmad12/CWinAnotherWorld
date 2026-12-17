@@ -204,17 +204,20 @@ export class BattleScene extends Scene {
         this.lastHeroHpW = 232;
         this.lastEnemyHpW = 232;
 
-        const w = config.render.logicalWidth;
-        const h = config.render.logicalHeight;
-        const layout = config.ui.layout.battle;
+        const w = this.scale.width || config.render.logicalWidth;
+        const h = this.scale.height || config.render.logicalHeight;
+        const safe = GameStore.getSafeInsets();
 
-        const hudH = Math.round(h * layout.hudHeightRatio);
+        const hudContentH = 122;
+        const hudH = hudContentH + safe.top;
+        const stripH = 104;
+        const handContentH = Math.round(Math.min(436, Math.max(380, h * 0.30)));
+        const handH = handContentH + safe.bottom;
         this.stageTopY = hudH;
-        this.stageHeight = Math.round(h * layout.stageHeightRatio);
+        this.stageHeight = Math.max(500, h - hudH - stripH - handH);
         this.stripTopY = this.stageTopY + this.stageHeight;
-        const stripH = Math.round(h * layout.stripHeightRatio);
         this.handTopY = this.stripTopY + stripH;
-        this.handHeight = h - this.handTopY;
+        this.handHeight = handContentH;
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 180);
@@ -234,7 +237,7 @@ export class BattleScene extends Scene {
             });
         }
 
-        this.buildTopHud(w, hudH);
+        this.buildTopHud(w, hudH, safe.top);
         this.buildStage(w, task);
         this.buildActionStrip(w, stripH);
         this.buildHandZone(w);
@@ -296,11 +299,11 @@ export class BattleScene extends Scene {
         return config.tasks[0];
     }
 
-    private buildTopHud(w: number, hudH: number): void {
+    private buildTopHud(w: number, hudH: number, safeTop = 0): void {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
         const font = resolveFontFamily(config);
-        const cy = hudH / 2;
+        const cy = safeTop + (hudH - safeTop) / 2;
 
         this.add.rectangle(w / 2, cy, w, hudH, hexToNumber(p.bgStage)).setDepth(10);
         this.add.rectangle(w / 2, hudH - 2, w, 4, hexToNumber(p.ink)).setDepth(11);
@@ -411,10 +414,12 @@ export class BattleScene extends Scene {
         );
 
         if (!hasOverrideColors && this.textures.exists(bgKey)) {
-            this.add
-                .image(w / 2, stageCenterY, bgKey)
-                .setDisplaySize(w, this.stageHeight)
-                .setDepth(1);
+            const bgImg = this.add.image(w / 2, stageCenterY, bgKey).setDepth(0.5);
+            const coverScale = Math.max(w / Math.max(1, bgImg.width), this.stageHeight / Math.max(1, bgImg.height));
+            bgImg.setDisplaySize(
+                Math.round(bgImg.width * coverScale),
+                Math.round(bgImg.height * coverScale)
+            );
         } else {
             const top = hexToNumber(task.stageOverride?.bgStageTop ?? p.bgStageTop);
             const bot = hexToNumber(task.stageOverride?.bgStageBottom ?? p.bgStageBottom);
@@ -921,9 +926,11 @@ export class BattleScene extends Scene {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
         const font = resolveFontFamily(config);
-        const cy = this.handTopY + this.handHeight / 2;
+        const h = this.scale.height || config.render.logicalHeight;
+        const totalHandH = Math.max(this.handHeight, h - this.handTopY);
+        const bgCy = this.handTopY + totalHandH / 2;
 
-        const handBg = this.add.rectangle(w / 2, cy, w, this.handHeight, hexToNumber(p.secondary)).setDepth(1);
+        const handBg = this.add.rectangle(w / 2, bgCy, w, totalHandH, hexToNumber(p.secondary)).setDepth(1);
         handBg.setInteractive();
         handBg.on('pointerdown', () => {
             if (!this.isAnimating && this.inspectedHandIndex !== null) {
@@ -1849,8 +1856,8 @@ export class BattleScene extends Scene {
         if (this.exitConfirmOverlay) return;
         const config = GameStore.getConfig();
         const p = config.theme.palette;
-        const w = config.render.logicalWidth;
-        const h = config.render.logicalHeight;
+        const w = this.scale.width || config.render.logicalWidth;
+        const h = this.scale.height || config.render.logicalHeight;
         const font = resolveFontFamily(config);
 
         const overlay = this.add.container(0, 0).setDepth(60);
@@ -1935,8 +1942,8 @@ export class BattleScene extends Scene {
         if (this.pileModalOverlay || this.exitConfirmOverlay) return;
         const config = GameStore.getConfig();
         const p = config.theme.palette;
-        const w = config.render.logicalWidth;
-        const h = config.render.logicalHeight;
+        const w = this.scale.width || config.render.logicalWidth;
+        const h = this.scale.height || config.render.logicalHeight;
         const font = resolveFontFamily(config);
         const state = this.engine.getState();
         const pile = kind === 'draw' ? state.drawPile : state.discardPile;

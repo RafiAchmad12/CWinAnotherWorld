@@ -12,6 +12,24 @@ class AudioManagerImpl {
     private lastRequestedBgmKey: string | null = null;
     private bgmStep = 0;
     private lifecycleBound = false;
+    private sfxTimeouts = new Set<number>();
+
+    private scheduleSfxNote(fn: () => void, delayMs: number): void {
+        if (typeof window === 'undefined') return;
+        const id = window.setTimeout(() => {
+            this.sfxTimeouts.delete(id);
+            fn();
+        }, delayMs);
+        this.sfxTimeouts.add(id);
+    }
+
+    private clearPendingSfxNotes(): void {
+        if (typeof window === 'undefined') return;
+        for (const id of this.sfxTimeouts) {
+            window.clearTimeout(id);
+        }
+        this.sfxTimeouts.clear();
+    }
 
     private bindWebViewLifecycle(): void {
         if (this.lifecycleBound || typeof document === 'undefined' || typeof window === 'undefined') {
@@ -129,7 +147,7 @@ class AudioManagerImpl {
                 break;
             case 'sfx_hit':
                 this.playSynthTone(190, 'sawtooth', 0.12, 0.2, 65);
-                window.setTimeout(() => this.playSynthTone(115, 'square', 0.09, 0.14, 48), 35);
+                this.scheduleSfxNote(() => this.playSynthTone(115, 'square', 0.09, 0.14, 48), 35);
                 break;
             case 'sfx_enemy_hit':
                 this.playSynthTone(145, 'sawtooth', 0.16, 0.22, 52);
@@ -139,24 +157,24 @@ class AudioManagerImpl {
                 break;
             case 'sfx_buff':
                 this.playSynthTone(440, 'square', 0.08, 0.12, 660);
-                window.setTimeout(() => this.playSynthTone(660, 'square', 0.12, 0.12, 880), 70);
+                this.scheduleSfxNote(() => this.playSynthTone(660, 'square', 0.12, 0.12, 880), 70);
                 break;
             case 'sfx_heal':
                 this.playSynthTone(523, 'triangle', 0.1, 0.14, 659);
-                window.setTimeout(() => this.playSynthTone(784, 'triangle', 0.14, 0.14, 1046), 80);
+                this.scheduleSfxNote(() => this.playSynthTone(784, 'triangle', 0.14, 0.14, 1046), 80);
                 break;
             case 'sfx_serve':
                 this.playSynthTone(587, 'triangle', 0.09, 0.15, 784);
-                window.setTimeout(() => this.playSynthTone(880, 'square', 0.15, 0.12, 1175), 90);
+                this.scheduleSfxNote(() => this.playSynthTone(880, 'square', 0.15, 0.12, 1175), 90);
                 break;
             case 'sfx_victory':
                 [523, 659, 784, 1046].forEach((note, i) => {
-                    window.setTimeout(() => this.playSynthTone(note, 'square', 0.14, 0.12), i * 95);
+                    this.scheduleSfxNote(() => this.playSynthTone(note, 'square', 0.14, 0.12), i * 95);
                 });
                 break;
             case 'sfx_defeat':
                 [330, 294, 247, 196].forEach((note, i) => {
-                    window.setTimeout(() => this.playSynthTone(note, 'sawtooth', 0.16, 0.12), i * 110);
+                    this.scheduleSfxNote(() => this.playSynthTone(note, 'sawtooth', 0.16, 0.12), i * 110);
                 });
                 break;
             default:
@@ -269,6 +287,7 @@ class AudioManagerImpl {
 
     public syncSoundState(scene: Scene, config: GameConfig): void {
         if (!GameStore.isSoundEnabled()) {
+            this.clearPendingSfxNotes();
             this.stopBgm(false);
         } else if (this.lastRequestedBgmKey) {
             const key = this.lastRequestedBgmKey;

@@ -7,6 +7,7 @@ class GameStoreImpl {
     private isMaster = false;
     private presets: PresetDescriptor[] = [];
     private bestTaskResults: Record<string, { score: number; rankTitle: string }> = {};
+    private safeInsets: { top: number; bottom: number } = { top: 0, bottom: 0 };
     private session: SessionState = {
         presetKey: 'cafe',
         completedTaskIds: [],
@@ -53,6 +54,17 @@ class GameStoreImpl {
 
     public getPresets(): PresetDescriptor[] {
         return [...this.presets];
+    }
+
+    public setSafeInsets(top: number, bottom: number): void {
+        this.safeInsets = {
+            top: Math.max(0, Math.round(top)),
+            bottom: Math.max(0, Math.round(bottom))
+        };
+    }
+
+    public getSafeInsets(): { top: number; bottom: number } {
+        return this.safeInsets;
     }
 
     public getSession(): SessionState {

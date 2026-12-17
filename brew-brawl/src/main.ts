@@ -174,13 +174,23 @@ async function bootstrap(): Promise<void> {
     };
 
     window.BrewBrawl = api;
-    syncDemoBar = initDemoBar(api, () => {
-        controller?.getPhaserGame().scale.refresh();
+    const demoHandle = initDemoBar(api, (metrics) => {
+        controller?.updateViewport(metrics.width, metrics.height, metrics.safeTop, metrics.safeBottom);
     });
-    controller = new BrewBrawlGameController('game-container');
+    syncDemoBar = demoHandle.syncUi;
+    const initMetrics = demoHandle.getViewportMetrics();
+    controller = new BrewBrawlGameController('game-container', initMetrics.width, initMetrics.height);
     controller.getPhaserGame().events.once('ready', () => {
         syncDemoBar();
     });
+
+    if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            void navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+                // Service worker registration skipped if unsupported in embedded WebView
+            });
+        });
+    }
 }
 
 document.addEventListener('DOMContentLoaded', () => {

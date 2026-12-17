@@ -38,17 +38,18 @@ export class OrderBoardScene extends Scene {
     public create(): void {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
-        const w = config.render.logicalWidth;
-        const h = config.render.logicalHeight;
+        const w = this.scale.width || config.render.logicalWidth;
+        const h = this.scale.height || config.render.logicalHeight;
+        const safe = GameStore.getSafeInsets();
         const font = resolveFontFamily(config);
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 180);
         AudioManager.startBgm(this, 'bgm_board', config);
 
-        const listTop = 186;
-        const listBottom = h - 134;
-        const viewportHeight = listBottom - listTop;
+        const listTop = 186 + safe.top;
+        const listBottom = h - 134 - safe.bottom;
+        const viewportHeight = Math.max(240, listBottom - listTop);
         this.listTopBound = listTop;
         this.listBottomBound = listBottom;
         this.scrollY = 0;
@@ -65,7 +66,7 @@ export class OrderBoardScene extends Scene {
             .setDepth(18);
         this.add.rectangle(w / 2, listTop - 2, w, 4, hexToNumber(p.ink)).setDepth(19);
 
-        const headerY = 94;
+        const headerY = 94 + safe.top;
         createPanel(this, w / 2, headerY, 668, 136, config.ui.components.panel).setDepth(20);
 
         this.add
@@ -106,7 +107,7 @@ export class OrderBoardScene extends Scene {
             .setDepth(18);
         this.add.rectangle(w / 2, listBottom + 2, w, 4, hexToNumber(p.ink)).setDepth(19);
 
-        const footerY = h - 66;
+        const footerY = h - 66 - safe.bottom;
         const backBtn = createNineSliceButton({
             scene: this,
             x: 152,

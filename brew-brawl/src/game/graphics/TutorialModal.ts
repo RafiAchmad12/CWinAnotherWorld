@@ -264,8 +264,8 @@ export function openTutorialModal(
     onClose?: () => void
 ): TutorialModalHandle {
     const p = config.theme.palette;
-    const w = config.render.logicalWidth;
-    const h = config.render.logicalHeight;
+    const w = scene.scale.width || config.render.logicalWidth;
+    const h = scene.scale.height || config.render.logicalHeight;
     const font = resolveFontFamily(config);
     const bodyFont = resolveBodyFontFamily(config);
     const tutUi = config.ui.copy.tutorialUi;
@@ -503,6 +503,7 @@ export function openTutorialModal(
     const close = (): void => {
         if (closed) return;
         closed = true;
+        scene.events.off('shutdown', close);
         scene.input.off('pointerdown', onSwipeDown);
         scene.input.off('pointerup', onSwipeUp);
         scene.input.keyboard?.off('keydown', onKeyDown);

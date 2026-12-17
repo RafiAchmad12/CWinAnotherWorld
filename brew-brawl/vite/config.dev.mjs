@@ -10,11 +10,21 @@ const devSaveConfigPlugin = () => ({
                 next();
                 return;
             }
+            const MAX_BODY_BYTES = 8 * 1024 * 1024;
             let body = '';
+            let overflow = false;
             req.on('data', (chunk) => {
                 body += chunk;
+                if (body.length > MAX_BODY_BYTES) {
+                    overflow = true;
+                    res.statusCode = 413;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ ok: false, error: 'Config payload exceeds 8MB limit' }));
+                    req.destroy();
+                }
             });
             req.on('end', () => {
+                if (overflow) return;
                 try {
                     const parsed = JSON.parse(body);
                     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {

@@ -7,7 +7,22 @@ function isRecord(v: unknown): v is Record<string, unknown> {
     return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () => void {
+export interface ViewportMetrics {
+    width: number;
+    height: number;
+    safeTop: number;
+    safeBottom: number;
+}
+
+export interface DemoBarHandle {
+    syncUi: () => void;
+    getViewportMetrics: () => ViewportMetrics;
+}
+
+export function initDemoBar(
+    api: BrewBrawlApi,
+    onLayoutResize?: (metrics: ViewportMetrics) => void
+): DemoBarHandle {
     const bar = document.getElementById('demo-bar');
     const configTitleEl = document.getElementById('demo-config-title');
     const navRail = document.getElementById('editor-nav-rail');
@@ -191,19 +206,19 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
             editorLoadPromise = Promise.all([
                 import('./editor/EditorForms'),
                 import('./editor/lucideIcons'),
-                import('lucide')
-            ]).then(([{ NonItEditorController }, { setButtonWithIcon }, lucideIcons]) => {
-                // Hydrate shell controls with crisp Lucide icons (zero emoji)
-                setButtonWithIcon(btnOpenJson, lucideIcons.Code2, 'JSON', 14);
-                setButtonWithIcon(btnResetTop, lucideIcons.RotateCcw, 'Reset', 14);
-                setButtonWithIcon(btnSaveTop, lucideIcons.Save, hasUnsavedChanges ? 'Simpan *' : 'Simpan', 14);
-                setButtonWithIcon(btnDownload, lucideIcons.Download, 'Unduh Config', 14);
-                setButtonWithIcon(btnProdToggle, lucideIcons.Smartphone, 'Mode Produksi', 14);
-                setButtonWithIcon(btnBackToDev, lucideIcons.ArrowLeft, 'Kembali ke Studio', 14);
-                setButtonWithIcon(modalHeading, lucideIcons.Code2, 'JSON INSPECTOR', 15);
-                setButtonWithIcon(btnClose, lucideIcons.X, 'Tutup', 14);
-                setButtonWithIcon(btnCopyModal, lucideIcons.Copy, 'Copy JSON', 14);
-                setButtonWithIcon(btnResetModal, lucideIcons.RotateCcw, 'Reset Master', 14);
+                import('./editor/shellIcons')
+            ]).then(([{ NonItEditorController }, { setButtonWithIcon }, { SHELL_ICONS }]) => {
+                // Hydrate shell controls with crisp tree-shaken Lucide icons (zero emoji)
+                setButtonWithIcon(btnOpenJson, SHELL_ICONS.Code2, 'JSON', 14);
+                setButtonWithIcon(btnResetTop, SHELL_ICONS.RotateCcw, 'Reset', 14);
+                setButtonWithIcon(btnSaveTop, SHELL_ICONS.Save, hasUnsavedChanges ? 'Simpan *' : 'Simpan', 14);
+                setButtonWithIcon(btnDownload, SHELL_ICONS.Download, 'Unduh Config', 14);
+                setButtonWithIcon(btnProdToggle, SHELL_ICONS.Smartphone, 'Mode Produksi', 14);
+                setButtonWithIcon(btnBackToDev, SHELL_ICONS.ArrowLeft, 'Kembali ke Studio', 14);
+                setButtonWithIcon(modalHeading, SHELL_ICONS.Code2, 'JSON INSPECTOR', 15);
+                setButtonWithIcon(btnClose, SHELL_ICONS.X, 'Tutup', 14);
+                setButtonWithIcon(btnCopyModal, SHELL_ICONS.Copy, 'Copy JSON', 14);
+                setButtonWithIcon(btnResetModal, SHELL_ICONS.RotateCcw, 'Reset Master', 14);
 
                 if (!navRail || !workbenchCenter) return;
 
@@ -260,10 +275,26 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         }
     };
 
+    let lastMetrics: ViewportMetrics = {
+        width: GameStore.getConfig().render.logicalWidth,
+        height: GameStore.getConfig().render.logicalHeight,
+        safeTop: 0,
+        safeBottom: 0
+    };
+
+    const readCssInset = (propName: string): number => {
+        if (typeof window === 'undefined') return 0;
+        const raw = window.getComputedStyle(document.documentElement).getPropertyValue(propName);
+        const parsed = Number.parseFloat(raw);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    };
+
     const syncLayout = () => {
         const cfg = GameStore.getConfig();
         const isDevMode = cfg.meta.showDemoBar && !prodPreviewHidden;
-        const aspect = cfg.render.logicalWidth / cfg.render.logicalHeight;
+        const baseW = cfg.render.logicalWidth;
+        const baseH = cfg.render.logicalHeight;
+        const aspect = baseW / baseH;
 
         const vv = window.visualViewport;
         let availW = Math.floor(vv?.width ?? window.innerWidth);
@@ -296,17 +327,34 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
 
         let boxW = Math.floor(availH * aspect);
         let boxH = availH;
-        if (boxW > availW) {
+        let logicalW = baseW;
+        let logicalH = baseH;
+        let safeTop = 0;
+        let safeBottom = 0;
+
+        if (!isDevMode && availH >= availW) {
+            // Portrait Mobile/Android WebView/PWA: fill 100% height dynamically across 16:9..21:9 screens
+            boxW = availW;
+            boxH = availH;
+            logicalW = baseW;
+            logicalH = Math.round(Math.max(1160, Math.min(1680, baseW * (availH / Math.max(1, availW)))));
+            const pxToLogical = logicalH / Math.max(1, boxH);
+            safeTop = Math.round(readCssInset('--sat') * pxToLogical);
+            safeBottom = Math.round(readCssInset('--sab') * pxToLogical);
+        } else if (boxW > availW) {
             boxW = availW;
             boxH = Math.floor(availW / aspect);
         }
+
+        lastMetrics = { width: logicalW, height: logicalH, safeTop, safeBottom };
+        GameStore.setSafeInsets(safeTop, safeBottom);
 
         if (gameContainer) {
             gameContainer.style.width = `${boxW}px`;
             gameContainer.style.height = `${boxH}px`;
         }
-        onLayoutResize?.();
-        window.requestAnimationFrame(() => onLayoutResize?.());
+        onLayoutResize?.(lastMetrics);
+        window.requestAnimationFrame(() => onLayoutResize?.(lastMetrics));
     };
 
     const syncUi = () => {
@@ -538,6 +586,15 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         const file = localUploadInput.files?.[0];
         if (!file || !pendingUploadKey) return;
 
+        const allowedMime = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+        if (!allowedMime.has(file.type) || file.size > 2.5 * 1024 * 1024) {
+            showToast('Gunakan gambar PNG/JPG/WebP/GIF maks 2.5 MB');
+            localUploadInput.value = '';
+            pendingUploadKey = null;
+            pendingUploadMode = 'image';
+            return;
+        }
+
         const targetKey = pendingUploadKey;
         const mode = pendingUploadMode;
         pendingUploadKey = null;
@@ -626,5 +683,8 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
     window.visualViewport?.addEventListener('resize', syncLayout);
     syncUi();
     window.requestAnimationFrame(syncLayout);
-    return syncUi;
+    return {
+        syncUi,
+        getViewportMetrics: () => lastMetrics
+    };
 }

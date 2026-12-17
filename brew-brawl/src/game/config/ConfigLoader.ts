@@ -754,7 +754,8 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
             knockbackPx: Math.max(0, asNumber(rawJuice.knockbackPx, 18)),
             cardPlayAnimMs: Math.max(40, asNumber(rawJuice.cardPlayAnimMs, 150)),
             enemyTurnDelayMs: Math.max(60, asNumber(rawJuice.enemyTurnDelayMs, 360)),
-            hitFlashColor: asString(rawJuice.hitFlashColor, '#FFFFFF')
+            hitFlashColor: asString(rawJuice.hitFlashColor, '#FFFFFF'),
+            hapticsEnabled: asBoolean(rawJuice.hapticsEnabled, true)
         }
     };
 

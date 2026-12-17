@@ -55,13 +55,18 @@ export class PreloadScene extends Scene {
         this.loadedImageKeys = new Set<string>();
         this.loadedSheetKeys = new Set<string>();
 
-        // Minimal theme-colored loading bar
-        const barW = 420;
-        const barH = 28;
+        // Framed pixel-art loading card plaque
+        const barW = 440;
+        const barH = 30;
         const barX = w / 2 - barW / 2;
-        const barY = h / 2;
+        const barY = h / 2 + 12;
+        const font = resolveFontFamily(config);
 
         const box = this.add.graphics();
+        box.fillStyle(hexToNumber(p.ink), 1);
+        box.fillRect(barX - 28, barY - 120, barW + 56, 200);
+        box.fillStyle(hexToNumber(p.panelBg), 1);
+        box.fillRect(barX - 22, barY - 114, barW + 44, 188);
         box.fillStyle(hexToNumber(p.ink), 1);
         box.fillRect(barX - 4, barY - 4, barW + 8, barH + 8);
         box.fillStyle(hexToNumber(p.bgStage), 1);
@@ -69,21 +74,27 @@ export class PreloadScene extends Scene {
 
         const fill: GameObjects.Graphics = this.add.graphics();
         const titleTxt = this.add
-            .text(w / 2, barY - 58, config.meta.gameTitle, {
-                fontFamily: resolveFontFamily(config),
+            .text(w / 2, barY - 72, config.meta.gameTitle, {
+                fontFamily: font,
                 fontSize: '34px',
                 fontStyle: 'bold',
-                color: p.accent,
-                stroke: p.ink,
-                strokeThickness: 6
+                color: p.primaryDark
             })
             .setOrigin(0.5);
         const brandTxt = this.add
-            .text(w / 2, barY - 24, config.meta.brandName.trim(), {
-                fontFamily: resolveFontFamily(config),
+            .text(w / 2, barY - 34, config.meta.brandName.trim(), {
+                fontFamily: font,
                 fontSize: '15px',
                 fontStyle: 'bold',
-                color: p.textLight
+                color: p.textMuted
+            })
+            .setOrigin(0.5);
+        const pctTxt = this.add
+            .text(w / 2, barY + 46, '0%', {
+                fontFamily: font,
+                fontSize: '15px',
+                fontStyle: 'bold',
+                color: p.textPrimary
             })
             .setOrigin(0.5);
 
@@ -91,6 +102,7 @@ export class PreloadScene extends Scene {
             fill.clear();
             fill.fillStyle(hexToNumber(p.primary), 1);
             fill.fillRect(barX + 2, barY + 2, Math.max(8, (barW - 4) * progress), barH - 4);
+            pctTxt.setText(`${Math.round(progress * 100)}%`);
         });
 
         this.load.on('filecomplete', (key: string, type: string) => {
@@ -187,6 +199,7 @@ export class PreloadScene extends Scene {
         this.registry.set(LOADED_AUDIO_URLS_KEY, nextAudioUrls);
 
         this.events.once('shutdown', () => {
+            pctTxt.destroy();
             brandTxt.destroy();
             titleTxt.destroy();
             fill.destroy();

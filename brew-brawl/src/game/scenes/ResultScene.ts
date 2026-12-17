@@ -43,15 +43,58 @@ export class ResultScene extends Scene {
         const receiptContainer = this.add.container(w / 2, h / 2 - 40).setDepth(5);
         const receiptW = 612;
         const receiptH = 970;
-        const receiptPaper = createPanel(
-            this,
-            0,
-            0,
-            receiptW,
-            receiptH,
-            config.ui.components.receiptPaper
-        );
-        receiptContainer.add(receiptPaper);
+        if (config.ui.components.receiptPaper.textureKey !== 'ui_receipt_paper') {
+            const receiptPaper = createPanel(
+                this,
+                0,
+                0,
+                receiptW,
+                receiptH,
+                config.ui.components.receiptPaper
+            );
+            receiptContainer.add(receiptPaper);
+        } else {
+            const paperG = this.add.graphics();
+            const halfW = receiptW / 2;
+            const halfH = receiptH / 2;
+            const toothW = 18;
+            const toothH = 10;
+            const paperCol = hexToNumber(p.receiptBg);
+            const inkCol = hexToNumber(p.ink);
+            const shadowCol = hexToNumber(p.secondary);
+
+            // Drop shadow behind thermal paper
+            paperG.fillStyle(inkCol, 0.42);
+            paperG.fillRect(-halfW + 8, -halfH + 8, receiptW, receiptH);
+
+            // Crisp paper body + left/right ink borders
+            paperG.fillStyle(paperCol, 1);
+            paperG.fillRect(-halfW, -halfH, receiptW, receiptH);
+            paperG.fillStyle(shadowCol, 0.55);
+            paperG.fillRect(-halfW + 4, halfH - 14, receiptW - 8, 14);
+            paperG.fillStyle(inkCol, 1);
+            paperG.fillRect(-halfW, -halfH, 4, receiptH);
+            paperG.fillRect(halfW - 4, -halfH, 4, receiptH);
+
+            // Unstretched serrated pixel teeth along top & bottom edges
+            for (let x = -halfW; x < halfW; x += toothW) {
+                const nextX = Math.min(halfW, x + toothW);
+                const midX = (x + nextX) / 2;
+                // Top tooth
+                paperG.fillStyle(paperCol, 1);
+                paperG.fillTriangle(x, -halfH, midX, -halfH - toothH, nextX, -halfH);
+                paperG.lineStyle(3, inkCol, 1);
+                paperG.lineBetween(x, -halfH, midX, -halfH - toothH);
+                paperG.lineBetween(midX, -halfH - toothH, nextX, -halfH);
+
+                // Bottom tooth
+                paperG.fillStyle(paperCol, 1);
+                paperG.fillTriangle(x, halfH, midX, halfH + toothH, nextX, halfH);
+                paperG.lineBetween(x, halfH, midX, halfH + toothH);
+                paperG.lineBetween(midX, halfH + toothH, nextX, halfH);
+            }
+            receiptContainer.add(paperG);
+        }
 
         // Header Brand Line
         const headerTxt = this.add

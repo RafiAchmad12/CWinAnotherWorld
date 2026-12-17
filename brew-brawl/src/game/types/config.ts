@@ -437,6 +437,7 @@ export interface JuiceRules {
     cardPlayAnimMs: number;
     enemyTurnDelayMs: number;
     hitFlashColor: string;
+    hapticsEnabled: boolean;
 }
 
 export interface RulesConfig {

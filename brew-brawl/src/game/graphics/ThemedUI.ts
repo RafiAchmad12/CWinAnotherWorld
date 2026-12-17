@@ -23,6 +23,16 @@ export function setInteractiveWithMinHitArea(
     });
 }
 
+export function triggerHaptic(config: GameConfig, pattern: number | number[] = 12): void {
+    if (!config.rules.juice.hapticsEnabled) return;
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    try {
+        navigator.vibrate(pattern);
+    } catch {
+        // Ignore on unsupported WebViews
+    }
+}
+
 export function fadeInScene(scene: Scene, config: GameConfig, duration = 200): void {
     const bg = hexToNumber(config.render.backgroundColor, 0x231917);
     const r = (bg >> 16) & 0xff;

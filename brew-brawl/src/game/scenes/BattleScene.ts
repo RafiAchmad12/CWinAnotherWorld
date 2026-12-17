@@ -8,7 +8,8 @@ import {
     playEntityAnim,
     resolveFontFamily,
     setInteractiveWithMinHitArea,
-    ThemedButtonHandle
+    ThemedButtonHandle,
+    triggerHaptic
 } from '../graphics/ThemedUI';
 import { AudioManager } from '../systems/AudioManager';
 import { BattleEngine } from '../systems/BattleEngine';
@@ -89,6 +90,8 @@ export class BattleScene extends Scene {
     private heroBaseX = 185;
     private heroBaseY = 0;
     private heroHpFill!: GameObjects.Rectangle;
+    private heroHpTrail!: GameObjects.Rectangle;
+    private lastHeroHpW = 232;
     private heroHpText!: GameObjects.Text;
     private heroShieldBadge!: GameObjects.Container;
     private heroShieldText!: GameObjects.Text;
@@ -101,6 +104,8 @@ export class BattleScene extends Scene {
     private enemyBaseY = 0;
     private enemyNameText!: GameObjects.Text;
     private enemyHpFill!: GameObjects.Rectangle;
+    private enemyHpTrail!: GameObjects.Rectangle;
+    private lastEnemyHpW = 232;
     private enemyHpText!: GameObjects.Text;
     private enemyShieldBadge!: GameObjects.Container;
     private enemyShieldText!: GameObjects.Text;
@@ -168,6 +173,8 @@ export class BattleScene extends Scene {
         this.isAnimating = false;
         this.ambientMotes = [];
         this.lastHandSignature = '';
+        this.lastHeroHpW = 232;
+        this.lastEnemyHpW = 232;
 
         const w = config.render.logicalWidth;
         const h = config.render.logicalHeight;
@@ -480,6 +487,10 @@ export class BattleScene extends Scene {
             .rectangle(this.heroBaseX, heroBarY, 240, 38, hexToNumber(p.bgDark))
             .setStrokeStyle(4, hexToNumber(p.ink))
             .setDepth(6);
+        this.heroHpTrail = this.add
+            .rectangle(this.heroBaseX - 116, heroBarY, 232, 30, hexToNumber(p.accent))
+            .setOrigin(0, 0.5)
+            .setDepth(6.5);
         this.heroHpFill = this.add
             .rectangle(this.heroBaseX - 116, heroBarY, 232, 30, hexToNumber(p.hpBarHero))
             .setOrigin(0, 0.5)
@@ -614,6 +625,10 @@ export class BattleScene extends Scene {
             .rectangle(this.enemyBaseX, heroBarY, 240, 38, hexToNumber(p.bgDark))
             .setStrokeStyle(4, hexToNumber(p.ink))
             .setDepth(6);
+        this.enemyHpTrail = this.add
+            .rectangle(this.enemyBaseX - 116, heroBarY, 232, 30, hexToNumber(p.accent))
+            .setOrigin(0, 0.5)
+            .setDepth(6.5);
         this.enemyHpFill = this.add
             .rectangle(this.enemyBaseX - 116, heroBarY, 232, 30, hexToNumber(p.hpBarEnemy))
             .setOrigin(0, 0.5)
@@ -742,15 +757,23 @@ export class BattleScene extends Scene {
         this.add.rectangle(w / 2, cy, w, stripH, hexToNumber(p.panelBg)).setDepth(5);
         this.add.rectangle(w / 2, this.handTopY - 2, w, 4, hexToNumber(p.ink)).setDepth(6);
 
-        // Energy Orbs + Readout (Read-only HUD indicator, clearly distinct from buttons)
+        // Energy Orbs + Readout (Read-only HUD indicator, overflow-safe when maxEnergy > 4)
         this.energyOrbSprites = [];
         const maxOrbs = Math.max(1, this.engine.getState().maxEnergy);
-        for (let i = 0; i < maxOrbs; i++) {
-            const orb = this.add
-                .image(44 + i * 38, cy - 16, config.ui.icons.energy)
-                .setDisplaySize(32, 32)
+        if (maxOrbs <= 4) {
+            for (let i = 0; i < maxOrbs; i++) {
+                const orb = this.add
+                    .image(44 + i * 38, cy - 16, config.ui.icons.energy)
+                    .setDisplaySize(32, 32)
+                    .setDepth(8);
+                this.energyOrbSprites.push(orb);
+            }
+        } else {
+            const singleOrb = this.add
+                .image(48, cy - 16, config.ui.icons.energy)
+                .setDisplaySize(36, 36)
                 .setDepth(8);
-            this.energyOrbSprites.push(orb);
+            this.energyOrbSprites.push(singleOrb);
         }
         this.energyText = this.add
             .text(28, cy + 20, '', {
@@ -909,24 +932,59 @@ export class BattleScene extends Scene {
         // Turn Counter
         this.turnPillText.setText(formatCopy(config.ui.copy.turnFormat, { turn: state.turn }));
 
-        // Hero Bars & Shield
+        // Hero Bars & Shield (with trailing damage bar)
         const heroPct = Math.max(0, Math.min(1, state.heroHp / state.heroMaxHp));
-        this.heroHpFill.setDisplaySize(Math.max(0, 232 * heroPct), 30);
+        const nextHeroW = Math.max(0, Math.round(232 * heroPct));
+        this.heroHpFill.setDisplaySize(nextHeroW, 30);
+        if (nextHeroW < this.lastHeroHpW) {
+            this.tweens.killTweensOf(this.heroHpTrail);
+            this.heroHpTrail.setDisplaySize(this.lastHeroHpW, 30);
+            this.tweens.add({
+                targets: this.heroHpTrail,
+                displayWidth: nextHeroW,
+                delay: 110,
+                duration: 340,
+                ease: 'Cubic.easeOut'
+            });
+        } else {
+            this.tweens.killTweensOf(this.heroHpTrail);
+            this.heroHpTrail.setDisplaySize(nextHeroW, 30);
+        }
+        this.lastHeroHpW = nextHeroW;
         this.heroHpText.setText(`${state.heroHp}/${state.heroMaxHp}`);
         this.heroShieldBadge.setVisible(state.heroShield > 0);
         this.heroShieldText.setText(String(state.heroShield));
 
-        // Enemy Sprite, Name, Bars & Shield
+        // Enemy Sprite, Name, Bars & Shield (with trailing damage bar)
         const enemyDef = state.wave.enemyDef;
+        const enemyPct = Math.max(0, Math.min(1, state.wave.enemyHp / state.wave.enemyMaxHp));
+        const nextEnemyW = Math.max(0, Math.round(232 * enemyPct));
         if (this.enemySprite.texture.key !== enemyDef.spriteKey) {
             this.enemySprite.setTexture(enemyDef.spriteKey);
             const enemyScale = config.ui.layout.battle.enemyScale;
             this.enemySprite.setDisplaySize(156 * enemyScale, 156 * enemyScale);
             playEntityAnim(this, this.enemySprite, enemyDef.spriteKey, 'idle');
+            this.tweens.killTweensOf(this.enemyHpTrail);
+            this.enemyHpTrail.setDisplaySize(nextEnemyW, 30);
+            this.lastEnemyHpW = nextEnemyW;
         }
         this.enemyNameText.setText(enemyDef.name);
-        const enemyPct = Math.max(0, Math.min(1, state.wave.enemyHp / state.wave.enemyMaxHp));
-        this.enemyHpFill.setDisplaySize(Math.max(0, 232 * enemyPct), 30);
+        this.enemyHpFill.setDisplaySize(nextEnemyW, 30);
+        if (nextEnemyW < this.lastEnemyHpW) {
+            this.tweens.killTweensOf(this.enemyHpTrail);
+            this.enemyHpTrail.setDisplaySize(this.lastEnemyHpW, 30);
+            this.tweens.add({
+                targets: this.enemyHpTrail,
+                displayWidth: nextEnemyW,
+                delay: 110,
+                duration: 340,
+                ease: 'Cubic.easeOut'
+            });
+        } else {
+            this.tweens.killTweensOf(this.enemyHpTrail);
+            this.enemyHpTrail.setDisplaySize(nextEnemyW, 30);
+        }
+        this.lastEnemyHpW = nextEnemyW;
         this.enemyHpText.setText(`${state.wave.enemyHp}/${state.wave.enemyMaxHp}`);
         this.enemyShieldBadge.setVisible(state.wave.enemyShield > 0);
         this.enemyShieldText.setText(String(state.wave.enemyShield));
@@ -965,11 +1023,16 @@ export class BattleScene extends Scene {
             maxEnergy: state.maxEnergy
         });
         this.energyText.setText(`${config.ui.copy.energyLabel}: ${energyVal}`);
-        this.energyOrbSprites.forEach((orb, idx) => {
-            const active = idx < state.energy;
-            orb.setAlpha(active ? 1 : 0.28);
-            orb.setScale(active ? 1 : 0.82);
-        });
+        if (this.energyOrbSprites.length === 1 && state.maxEnergy > 4) {
+            const active = state.energy > 0;
+            this.energyOrbSprites[0].setAlpha(active ? 1 : 0.28).setScale(active ? 1 : 0.86);
+        } else {
+            this.energyOrbSprites.forEach((orb, idx) => {
+                const active = idx < state.energy;
+                orb.setAlpha(active ? 1 : 0.28);
+                orb.setScale(active ? 1 : 0.82);
+            });
+        }
 
         if (state.nextAttackMultiplier > 1) {
             const multText = formatCopy(config.ui.copy.buffActiveBadge, {
@@ -1891,6 +1954,7 @@ export class BattleScene extends Scene {
 
         const customCardSfx = outcome.card.def.sfxKey;
         AudioManager.playSfx(this, customCardSfx || 'sfx_card_play');
+        triggerHaptic(config, 10);
 
         // Pop played card upward cleanly
         this.tweens.add({
@@ -1927,7 +1991,8 @@ export class BattleScene extends Scene {
                 knockbackDeltaX: juice.knockbackPx,
                 returnDurationMs: 140,
                 onImpact: () => {
-                    this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.accent, 10);
+                    triggerHaptic(config, outcome.wasCrit ? [16, 18, 22] : 16);
+                    this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.accent, 6);
                     this.spawnFloatingText(
                         this.enemyBaseX,
                         this.enemyBaseY - 76,
@@ -2311,6 +2376,7 @@ export class BattleScene extends Scene {
                     ease: 'Back.easeOut'
                 });
                 this.spawnPixelParticles(w / 2, centerStageY, p.accent, 10);
+                triggerHaptic(config, [18, 24, 30]);
                 AudioManager.playSfx(this, 'sfx_victory');
                 this.time.delayedCall(560, () => {
                     this.scene.start('ResultScene');

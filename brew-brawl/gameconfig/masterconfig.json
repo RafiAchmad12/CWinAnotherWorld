@@ -673,7 +673,8 @@
       "knockbackPx": 18,
       "cardPlayAnimMs": 150,
       "enemyTurnDelayMs": 360,
-      "hitFlashColor": "#FFFFFF"
+      "hitFlashColor": "#FFFFFF",
+      "hapticsEnabled": true
     }
   },
   "hero": {

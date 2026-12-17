@@ -391,39 +391,49 @@ export class OrderBoardScene extends Scene {
             container.add(flavorTxt);
         }
 
-        // Right CTA Pill (Balatro tactile drop shadow + top highlight bevel)
-        const ctaColor = !isUnlocked ? p.textMuted : isDone ? p.success : p.primary;
+        // Right CTA Pill (Unified 9-slice tactile button matching game-wide button language)
         const ctaLabel = !isUnlocked
             ? config.ui.copy.taskCtaLocked
             : isDone
               ? config.ui.copy.taskCtaReplay
               : config.ui.copy.taskCtaPlay;
 
-        const ctaShadow = this.add.rectangle(238, 5, 140, 74, hexToNumber(p.ink), 0.75);
-        const ctaBtn = this.add
-            .rectangle(238, 0, 140, 72, hexToNumber(ctaColor))
-            .setStrokeStyle(4, hexToNumber(p.ink));
-        const ctaHighlight = this.add.rectangle(238, -28, 128, 6, 0xffffff, 0.28);
-        const ctaText = this.add
-            .text(238, 0, ctaLabel, {
-                fontFamily: font,
-                fontSize: '18px',
-                fontStyle: 'bold',
-                color: p.textLight,
-                stroke: p.ink,
-                strokeThickness: 3,
-                align: 'center'
-            })
-            .setOrigin(0.5);
-        container.add([ctaShadow, ctaBtn, ctaHighlight, ctaText]);
+        const ctaBtn = createNineSliceButton({
+            scene: this,
+            x: 236,
+            y: isDone ? 18 : 0,
+            width: 148,
+            height: isDone ? 68 : 78,
+            component: isDone || !isUnlocked
+                ? config.ui.components.secondaryButton
+                : config.ui.components.primaryButton,
+            label: ctaLabel,
+            fontFamily: font,
+            fontSize: 17,
+            onClick: () => {
+                if (!isUnlocked || this.dragDistance > 12) return;
+                const ptr = this.input.activePointer;
+                if (ptr.y < this.listTopBound || ptr.y > this.listBottomBound) return;
+                AudioManager.unlock();
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                this.scene.start('BattleScene', { taskId: task.id });
+            }
+        });
+        if (!isUnlocked) {
+            ctaBtn.setEnabled(false);
+        } else if (isDone) {
+            ctaBtn.setTintColor(p.success);
+            ctaBtn.labelText.setColor(p.ink);
+        }
+        container.add(ctaBtn.container);
 
         if (isDone) {
             const doneBadgeBg = this.add
-                .rectangle(238, -58, 132, 28, hexToNumber(p.success))
+                .rectangle(236, -54, 136, 28, hexToNumber(p.success))
                 .setStrokeStyle(2, hexToNumber(p.ink));
-            const checkImg = this.add.image(190, -58, config.ui.icons.check).setDisplaySize(18, 18);
+            const checkImg = this.add.image(186, -54, config.ui.icons.check).setDisplaySize(18, 18);
             const doneBadgeTxt = this.add
-                .text(248, -58, config.ui.copy.taskCtaDone, {
+                .text(246, -54, config.ui.copy.taskCtaDone, {
                     fontFamily: font,
                     fontSize: '12px',
                     fontStyle: 'bold',
@@ -437,19 +447,7 @@ export class OrderBoardScene extends Scene {
             container.setSize(ticketWidth, height);
             container.setInteractive({ useHandCursor: true });
 
-            container.on('pointerdown', () => {
-                panelBg.setScale(0.985);
-            });
-            container.on('pointermove', () => {
-                if (this.dragDistance > 6) {
-                    panelBg.setScale(1);
-                }
-            });
-            container.on('pointerout', () => {
-                panelBg.setScale(1);
-            });
             container.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-                panelBg.setScale(1);
                 if (this.dragDistance > 12) return;
                 if (pointer.y < this.listTopBound || pointer.y > this.listBottomBound) return;
                 AudioManager.unlock();

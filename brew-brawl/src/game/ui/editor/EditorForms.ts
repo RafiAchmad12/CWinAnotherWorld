@@ -64,10 +64,25 @@ export const STUDIO_NAV_SECTIONS: NavSectionMeta[] = [
     { id: 'rules', label: 'Aturan & Struk', icon: ReceiptText, defaultScene: 'ResultScene' }
 ];
 
+export type UiComponentKey =
+    | 'primaryButton'
+    | 'secondaryButton'
+    | 'endTurnButton'
+    | 'hudButton'
+    | 'panel'
+    | 'cardFrame'
+    | 'receiptPaper';
+
 export interface EditorSelectionState {
     section: EditorSectionId;
-    identityTab: 'brand' | 'copy';
+    identityTab: 'brand' | 'portal' | 'copy';
+    copySceneFilter: 'title' | 'board' | 'battle' | 'result' | 'tutorial';
+    themeTab: 'palette' | 'typography' | 'components';
+    componentKey: UiComponentKey;
     orderTab: 'orders' | 'monsters';
+    assetTab: 'images' | 'audio';
+    assetCategory: 'all' | 'backgrounds' | 'ui' | 'characters' | 'items' | 'icons';
+    assetSearch: string;
     heroSelected: boolean;
     cardIndex: number;
     taskIndex: number;
@@ -166,7 +181,13 @@ export class NonItEditorController {
     private state: EditorSelectionState = {
         section: 'cards',
         identityTab: 'brand',
+        copySceneFilter: 'title',
+        themeTab: 'palette',
+        componentKey: 'primaryButton',
         orderTab: 'monsters',
+        assetTab: 'images',
+        assetCategory: 'all',
+        assetSearch: '',
         heroSelected: false,
         cardIndex: 0,
         taskIndex: 0,
@@ -284,9 +305,20 @@ export class NonItEditorController {
                 };
             case 'theme':
                 return {
-                    label: 'Tema & Warna',
-                    extract: (root) => root.theme ?? cfg.theme,
-                    merge: (root, updated) => ({ ...root, theme: updated })
+                    label: 'Tema, Font & Komponen',
+                    extract: (root) => ({
+                        theme: root.theme ?? cfg.theme,
+                        uiComponents: isObj(root.ui) ? root.ui.components : cfg.ui.components
+                    }),
+                    merge: (root, updated) => {
+                        if (!isObj(updated)) return root;
+                        const prevUi = isObj(root.ui) ? root.ui : {};
+                        return {
+                            ...root,
+                            theme: updated.theme ?? root.theme,
+                            ui: updated.uiComponents ? { ...prevUi, components: updated.uiComponents } : root.ui
+                        };
+                    }
                 };
             case 'assets':
                 return {
@@ -418,34 +450,31 @@ export class NonItEditorController {
     private renderIdentitySection(cfg: GameConfig): void {
         this.centerPane.appendChild(
             createSectionHeader(
-                'Identitas & Bahasa',
-                'Judul Game, Fitur Visual & Teks Layar',
-                'Preview otomatis mengikuti area yang dipilih'
+                'Identitas & Layar',
+                'Brand, Portal, Maskot & Teks per Layar',
+                'Pilih sub-area di bawah agar pengaturan tetap ringkas dan terorganisir'
             )
         );
 
         const subBar = el('div', 'sub-switch-bar');
-        const tabBrand = el(
-            'button',
-            `sub-switch-btn${this.state.identityTab === 'brand' ? ' active' : ''}`,
-            'Brand & Tampilan'
-        );
-        tabBrand.type = 'button';
-        tabBrand.addEventListener('click', () => {
-            this.state.identityTab = 'brand';
-            this.render(false);
-        });
-        const tabCopy = el(
-            'button',
-            `sub-switch-btn${this.state.identityTab === 'copy' ? ' active' : ''}`,
-            'Semua Teks & Tombol'
-        );
-        tabCopy.type = 'button';
-        tabCopy.addEventListener('click', () => {
-            this.state.identityTab = 'copy';
-            this.render(false);
-        });
-        subBar.append(tabBrand, tabCopy);
+        const tabs: Array<{ id: EditorSelectionState['identityTab']; label: string }> = [
+            { id: 'brand', label: 'Identitas Brand' },
+            { id: 'portal', label: 'Portal, Maskot & Layar' },
+            { id: 'copy', label: 'Teks per Layar' }
+        ];
+        for (const t of tabs) {
+            const btn = el(
+                'button',
+                `sub-switch-btn${this.state.identityTab === t.id ? ' active' : ''}`,
+                t.label
+            );
+            btn.type = 'button';
+            btn.addEventListener('click', () => {
+                this.state.identityTab = t.id;
+                this.render(false);
+            });
+            subBar.appendChild(btn);
+        }
         this.centerPane.appendChild(subBar);
 
         if (this.state.identityTab === 'brand') {
@@ -467,7 +496,7 @@ export class NonItEditorController {
                         this.ensureObj(d, 'meta').gameTitle = val;
                     })
                 ),
-                createTextField('Subjudul', cfg.meta.subtitle, (val) =>
+                createTextField('Subjudul (Opsional)', cfg.meta.subtitle, (val) =>
                     this.cb.commitMutation((d) => {
                         this.ensureObj(d, 'meta').subtitle = val;
                     })
@@ -475,46 +504,256 @@ export class NonItEditorController {
             );
             brandGroup.appendChild(grid);
 
-            const layoutGroup = createGroupCard('Fitur Layar (Aktif / Nonaktifkan)');
-            layoutGroup.append(
+            const studioGroup = createGroupCard('Mode Workbench Studio');
+            studioGroup.appendChild(
                 createToggleSwitchField(
-                    'Lingkaran Portal di Layar Awal',
-                    cfg.ui.layout.title.showPortalRing,
+                    'Izinkan Mode Studio di Desktop',
+                    cfg.meta.showDemoBar,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            this.ensureObj(d, 'meta').showDemoBar = val;
+                        }),
+                    'Pada perangkat mobile WebView produksi, Studio otomatis disembunyikan kecuali ?demo=1'
+                )
+            );
+
+            this.centerPane.append(brandGroup, studioGroup);
+            return;
+        }
+
+        if (this.state.identityTab === 'portal') {
+            const titleCfg = cfg.ui.layout.title;
+            const mascotCfg = titleCfg.mascot;
+
+            // 1. Portal Isekai Integrated Inspector
+            const portalGroup = createGroupCard('Komponen Portal Isekai (Layar Judul)');
+            const portalRow = el('div', 'unit-preview-row');
+            const portalThumb = el('div', 'unit-thumb-stage');
+            portalThumb.appendChild(createTextureCanvas(titleCfg.portalSheetKey || 'portal_isekai', 76));
+            const portalActions = el('div', 'subitem-list');
+            const swapPortalBtn = el('button', 'icon-action-btn');
+            swapPortalBtn.type = 'button';
+            swapPortalBtn.append(makeLucideIcon(Upload, 13), el('span', undefined, 'Ganti Tekstur Portal'));
+            swapPortalBtn.addEventListener('click', () =>
+                this.cb.requestImageUpload(titleCfg.portalSheetKey || 'portal_isekai')
+            );
+            portalActions.append(
+                el('div', 'field-hint', `Key tekstur aktif: ${titleCfg.portalSheetKey || 'portal_isekai'}`),
+                swapPortalBtn
+            );
+            portalRow.append(portalThumb, portalActions);
+
+            const portalGrid = el('div', 'form-grid');
+            portalGrid.append(
+                createColorCardField('Warna Cahaya Portal', titleCfg.portalGlowColor, (hex) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'title').portalGlowColor = hex;
+                    })
+                ),
+                createNumberStepperField('Jumlah Partikel Portal', titleCfg.sparkleCount, 0, 24, 1, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'title').sparkleCount = Math.max(0, Math.round(val));
+                    })
+                ),
+                createTextField('Petunjuk Tap Portal', cfg.ui.copy.portalTapHint, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const ui = this.ensureObj(d, 'ui');
+                        this.ensureObj(ui, 'copy').portalTapHint = val;
+                    })
+                )
+            );
+            const portalAdv = el('div', 'form-grid');
+            portalAdv.append(
+                createTextField('Key Tekstur Portal', titleCfg.portalSheetKey, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'title').portalSheetKey = val;
+                    }), { mono: true }
+                ),
+                createNumberStepperField('Lebar Frame (px)', titleCfg.portalFrameWidth, 16, 512, 8, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'title').portalFrameWidth = Math.max(16, Math.round(val));
+                    })
+                ),
+                createNumberStepperField('Tinggi Frame (px)', titleCfg.portalFrameHeight, 16, 512, 8, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'title').portalFrameHeight = Math.max(16, Math.round(val));
+                    })
+                ),
+                createNumberStepperField('Total Frame Animasi', titleCfg.portalFrameCount, 1, 24, 1, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'title').portalFrameCount = Math.max(1, Math.round(val));
+                    })
+                )
+            );
+
+            portalGroup.append(
+                createToggleSwitchField('Tampilkan Portal Isekai', titleCfg.showPortalRing, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'title').showPortalRing = val;
+                    })
+                ),
+                portalRow,
+                portalGrid,
+                createCollapsibleAdvanced('Pengaturan Teknis Frame Portal', [portalAdv])
+            );
+
+            // 2. Mascot Interactive Inspector
+            const mascotGroup = createGroupCard('Komponen Maskot Interaktif (Layar Judul)');
+            const mascotTexKey =
+                mascotCfg.spriteKeyOverride || cfg.hero.portraitKey || cfg.hero.spriteKey;
+            const mascotRow = el('div', 'unit-preview-row');
+            const mascotThumb = el('div', 'unit-thumb-stage');
+            mascotThumb.appendChild(createTextureCanvas(mascotTexKey, 76));
+            const mascotActions = el('div', 'subitem-list');
+            const swapMascotBtn = el('button', 'icon-action-btn');
+            swapMascotBtn.type = 'button';
+            swapMascotBtn.append(makeLucideIcon(Upload, 13), el('span', undefined, 'Ganti Gambar Maskot'));
+            swapMascotBtn.addEventListener('click', () => this.cb.requestImageUpload(mascotTexKey));
+            mascotActions.append(
+                el('div', 'field-hint', `Asset aktif: ${mascotTexKey}`),
+                swapMascotBtn
+            );
+            mascotRow.append(mascotThumb, mascotActions);
+
+            const mascotGrid = el('div', 'form-grid');
+            mascotGrid.append(
+                createSelectField(
+                    'Sumber Aset Maskot',
+                    mascotCfg.assetMode,
+                    [
+                        { value: 'auto', label: 'Otomatis (Portrait jika ada)' },
+                        { value: 'portrait', label: 'Portrait Meja Counter' },
+                        { value: 'spritesheet', label: 'Spritesheet Tempur Beranimasi' }
+                    ],
                     (val) =>
                         this.cb.commitMutation((d) => {
                             const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                            this.ensureObj(lay, 'title').showPortalRing = val;
+                            const t = this.ensureObj(lay, 'title');
+                            this.ensureObj(t, 'mascot').assetMode = val;
                         })
                 ),
-                createToggleSwitchField(
-                    'Panduan 3 Langkah di Layar Awal',
-                    cfg.ui.layout.title.showMicroGuide,
-                    (val) =>
+                createColorCardField('Warna Aura Maskot', mascotCfg.auraColor, (hex) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        const t = this.ensureObj(lay, 'title');
+                        this.ensureObj(t, 'mascot').auraColor = hex;
+                    })
+                ),
+                createTextField('Teks Bubble Saat Diam (Idle)', mascotCfg.idleHintText, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        const t = this.ensureObj(lay, 'title');
+                        this.ensureObj(t, 'mascot').idleHintText = val || '...';
+                    })
+                ),
+                createNumberStepperField(
+                    'Tutup Dialog Otomatis (Detik)',
+                    Number((mascotCfg.autoCollapseMs / 1000).toFixed(1)),
+                    0,
+                    15,
+                    0.5,
+                    (sec) =>
                         this.cb.commitMutation((d) => {
                             const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                            this.ensureObj(lay, 'title').showMicroGuide = val;
-                        })
+                            const t = this.ensureObj(lay, 'title');
+                            this.ensureObj(t, 'mascot').autoCollapseMs = Math.max(0, Math.round(sec * 1000));
+                        }),
+                    '0 = tetap terbuka sampai ditekan lagi'
+                )
+            );
+
+            const quoteList = el('div', 'subitem-list');
+            mascotCfg.quotes.forEach((qText, qIdx) => {
+                const row = el('div', 'subitem-row');
+                const input = el('input', 'field-input');
+                input.type = 'text';
+                input.value = qText;
+                input.placeholder = `Dialog sapaan / tips #${qIdx + 1}`;
+                input.addEventListener('input', () =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        const t = this.ensureObj(lay, 'title');
+                        const m = this.ensureObj(t, 'mascot');
+                        const arr = Array.isArray(m.quotes) ? [...(m.quotes as string[])] : [...mascotCfg.quotes];
+                        arr[qIdx] = input.value;
+                        m.quotes = arr;
+                    })
+                );
+                const del = createDangerButton('Hapus', () => {
+                    if (mascotCfg.quotes.length <= 1) return;
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        const t = this.ensureObj(lay, 'title');
+                        const m = this.ensureObj(t, 'mascot');
+                        const arr = Array.isArray(m.quotes) ? [...(m.quotes as string[])] : [...mascotCfg.quotes];
+                        arr.splice(qIdx, 1);
+                        m.quotes = arr;
+                    });
+                    this.render();
+                });
+                del.disabled = mascotCfg.quotes.length <= 1;
+                row.append(el('span', 'rank-index-badge', `#${qIdx + 1}`), input, del);
+                quoteList.appendChild(row);
+            });
+
+            mascotGroup.append(
+                createToggleSwitchField('Tampilkan Maskot di Layar Judul', mascotCfg.enabled, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        const t = this.ensureObj(lay, 'title');
+                        this.ensureObj(t, 'mascot').enabled = val;
+                    })
                 ),
                 createToggleSwitchField(
-                    'Maskot Interaktif di Layar Awal',
-                    cfg.ui.layout.title.mascot.interactive,
+                    'Maskot Interaktif (Tap untuk Sapaan)',
+                    mascotCfg.interactive,
                     (val) =>
                         this.cb.commitMutation((d) => {
                             const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                             const t = this.ensureObj(lay, 'title');
                             this.ensureObj(t, 'mascot').interactive = val;
                         }),
-                    'Bubble chat hanya muncul penuh saat maskot ditekan (idle tampil "...")'
+                    'Bubble tampil ringkas "..." sebelum maskot ditekan'
                 ),
-                createToggleSwitchField(
-                    'Aura Dinamis Maskot Layar Awal',
-                    cfg.ui.layout.title.mascot.showAura,
-                    (val) =>
-                        this.cb.commitMutation((d) => {
-                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                            const t = this.ensureObj(lay, 'title');
-                            this.ensureObj(t, 'mascot').showAura = val;
-                        })
+                createToggleSwitchField('Aura Cahaya & Uap Counter', mascotCfg.showAura, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        const t = this.ensureObj(lay, 'title');
+                        this.ensureObj(t, 'mascot').showAura = val;
+                    })
+                ),
+                mascotRow,
+                mascotGrid,
+                el('div', 'wb-kicker', 'Daftar Dialog Sapaan & Tips Maskot'),
+                quoteList,
+                createAddRowButton('Tambah Dialog Maskot', () => {
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        const t = this.ensureObj(lay, 'title');
+                        const m = this.ensureObj(t, 'mascot');
+                        const arr = Array.isArray(m.quotes) ? [...(m.quotes as string[])] : [...mascotCfg.quotes];
+                        arr.push('Ayo pilih order di papan dan racik menu terbaikmu!');
+                        m.quotes = arr;
+                    });
+                    this.render();
+                })
+            );
+
+            // 3. Layout Toggles for Board & Battle
+            const layoutGroup = createGroupCard('Fitur Papan Order & Arena Battle');
+            layoutGroup.append(
+                createToggleSwitchField('Panduan 3 Langkah di Layar Awal', titleCfg.showMicroGuide, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'title').showMicroGuide = val;
+                    })
                 ),
                 createToggleSwitchField(
                     'Papan Daftar Pesanan (Order Board)',
@@ -537,20 +776,17 @@ export class NonItEditorController {
                             ob.showDifficultyStars = val;
                         })
                 ),
-                createToggleSwitchField(
-                    'Teks Petunjuk Bantuan di Battle',
-                    cfg.ui.layout.battle.showHelperStrip,
-                    (val) =>
-                        this.cb.commitMutation((d) => {
-                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                            this.ensureObj(lay, 'battle').showHelperStrip = val;
-                        })
+                createToggleSwitchField('Teks Petunjuk Bantuan di Battle', cfg.ui.layout.battle.showHelperStrip, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'battle').showHelperStrip = val;
+                    })
                 ),
                 createSelectField(
                     'Model Tangan Kartu (Combat Hand)',
                     cfg.ui.layout.battle.handMode,
                     [
-                        { value: 'fan', label: 'Kipas Melengkung (Slay the Spire / Mobile)' },
+                        { value: 'fan', label: 'Kipas Melengkung (Mobile Portrait)' },
                         { value: 'grid', label: 'Grid 2×2 Klasik' }
                     ],
                     (val) =>
@@ -596,50 +832,81 @@ export class NonItEditorController {
             );
 
             this.centerPane.append(
-                brandGroup,
+                portalGroup,
+                mascotGroup,
                 layoutGroup,
                 createCollapsibleAdvanced('Pengaturan Skala & Tata Letak Lanjutan', [advGrid])
             );
             return;
         }
 
-        // Copywriting tab
+        // Copywriting tab — Filtered by Scene to eliminate scrolling clutter
+        const sceneBar = el('div', 'sub-switch-bar');
+        const sceneTabs: Array<{ id: EditorSelectionState['copySceneFilter']; label: string }> = [
+            { id: 'title', label: 'Layar Judul' },
+            { id: 'board', label: 'Papan Order' },
+            { id: 'battle', label: 'Arena Battle' },
+            { id: 'result', label: 'Struk Hasil' },
+            { id: 'tutorial', label: 'Tutorial' }
+        ];
+        for (const st of sceneTabs) {
+            const btn = el(
+                'button',
+                `sub-switch-btn${this.state.copySceneFilter === st.id ? ' active' : ''}`,
+                st.label
+            );
+            btn.type = 'button';
+            btn.addEventListener('click', () => {
+                this.state.copySceneFilter = st.id;
+                this.render(false);
+            });
+            sceneBar.appendChild(btn);
+        }
+        this.centerPane.appendChild(sceneBar);
+
         const c = cfg.ui.copy;
-        const groups: Array<{ title: string; fields: Array<{ key: keyof typeof c; label: string }> }> = [
-            {
-                title: 'Layar Awal (Portal)',
+        const sceneCopyMap: Record<
+            Exclude<EditorSelectionState['copySceneFilter'], 'tutorial'>,
+            { title: string; fields: Array<{ key: keyof typeof c; label: string }> }
+        > = {
+            title: {
+                title: 'Teks Layar Judul (Portal)',
                 fields: [
                     { key: 'tagline', label: 'Tagline Utama' },
                     { key: 'portalTapHint', label: 'Petunjuk Tap Portal' },
-                    { key: 'startButton', label: 'Teks Tombol Mulai' },
-                    { key: 'tutorialButton', label: 'Teks Tombol Tutorial' }
+                    { key: 'startButton', label: 'Tombol Mulai' },
+                    { key: 'tutorialButton', label: 'Tombol Tutorial' }
                 ]
             },
-            {
-                title: 'Papan Pesanan (Order Board)',
+            board: {
+                title: 'Teks Papan Pesanan (Order Board)',
                 fields: [
                     { key: 'taskBoardTitle', label: 'Judul Papan' },
                     { key: 'taskBoardHint', label: 'Subjudul Petunjuk' },
                     { key: 'taskCtaPlay', label: 'Tombol Main' },
                     { key: 'taskCtaReplay', label: 'Tombol Ulangi' },
-                    { key: 'taskCtaDone', label: 'Label Selesai' },
+                    { key: 'taskCtaDone', label: 'Badge Selesai' },
                     { key: 'taskCtaLocked', label: 'Label Terkunci' },
                     { key: 'backToTitleButton', label: 'Tombol Kembali' }
                 ]
             },
-            {
-                title: 'Arena Pertarungan (Battle)',
+            battle: {
+                title: 'Teks Arena Pertarungan (Battle)',
                 fields: [
                     { key: 'energyLabel', label: 'Label Energi' },
                     { key: 'endTurnButton', label: 'Tombol Akhiri Giliran' },
                     { key: 'turnBannerPlayer', label: 'Banner Giliranmu' },
                     { key: 'turnBannerEnemy', label: 'Banner Monster Menyerang' },
+                    { key: 'waveClearBanner', label: 'Banner Wave Selesai' },
                     { key: 'helperDefault', label: 'Pesan Bantuan Default' },
-                    { key: 'helperNoEnergy', label: 'Pesan Energi Habis' }
+                    { key: 'helperNoEnergy', label: 'Pesan Energi Habis' },
+                    { key: 'dragPlayHint', label: 'Petunjuk Lepas Kartu' },
+                    { key: 'exitConfirmTitle', label: 'Judul Konfirmasi Keluar' },
+                    { key: 'exitConfirmBody', label: 'Isi Konfirmasi Keluar' }
                 ]
             },
-            {
-                title: 'Layar Struk / Hasil',
+            result: {
+                title: 'Teks Layar Struk / Hasil',
                 fields: [
                     { key: 'victoryTitle', label: 'Judul Menang' },
                     { key: 'defeatTitle', label: 'Judul Kalah' },
@@ -648,344 +915,505 @@ export class NonItEditorController {
                     { key: 'receiptHeader', label: 'Header Struk' },
                     { key: 'receiptFooter', label: 'Ucapan Penutup Struk' },
                     { key: 'nextOrderDirectButton', label: 'Tombol Order Berikutnya' },
-                    { key: 'nextTaskButton', label: 'Tombol Ambil Order Lain' },
+                    { key: 'nextTaskButton', label: 'Tombol Kembali Pilih Order' },
                     { key: 'retryButton', label: 'Tombol Coba Lagi' }
                 ]
             }
-        ];
+        };
 
-        for (const grp of groups) {
-            const box = createGroupCard(grp.title);
-            const grid = el('div', 'form-grid');
-            for (const f of grp.fields) {
-                const val = c[f.key];
-                if (typeof val !== 'string') continue;
-                    grid.appendChild(
-                    createTextField(f.label, val, (next) =>
-                        this.cb.commitMutation((d) => {
-                            const ui = this.ensureObj(d, 'ui');
-                            this.ensureObj(ui, 'copy')[f.key] = next;
-                            if (f.key === 'portalInviteQuote') {
-                                const lay = this.ensureObj(ui, 'layout');
-                                const t = this.ensureObj(lay, 'title');
-                                const m = this.ensureObj(t, 'mascot');
-                                const prevQuotes = Array.isArray(m.quotes) ? [...(m.quotes as string[])] : [];
-                                if (next.trim()) {
-                                    prevQuotes[0] = next;
-                                    m.quotes = prevQuotes;
-                                }
-                            }
-                        })
-                    )
+        if (this.state.copySceneFilter === 'tutorial') {
+            const tut = c.tutorialUi;
+            const tutBox = createGroupCard('Teks Modal Tutorial');
+            const tGrid = el('div', 'form-grid');
+            tGrid.append(
+                createTextField('Judul Modal Tutorial', tut.headerTitle, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const copy = this.ensureObj(this.ensureObj(d, 'ui'), 'copy');
+                        this.ensureObj(copy, 'tutorialUi').headerTitle = val;
+                    })
+                ),
+                createTextField('Tombol Sebelumnya', tut.prevButton, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const copy = this.ensureObj(this.ensureObj(d, 'ui'), 'copy');
+                        this.ensureObj(copy, 'tutorialUi').prevButton = val;
+                    })
+                ),
+                createTextField('Tombol Lanjut', tut.nextButton, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const copy = this.ensureObj(this.ensureObj(d, 'ui'), 'copy');
+                        this.ensureObj(copy, 'tutorialUi').nextButton = val;
+                    })
+                ),
+                createTextField('Tombol Selesai', tut.doneButton, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const copy = this.ensureObj(this.ensureObj(d, 'ui'), 'copy');
+                        this.ensureObj(copy, 'tutorialUi').doneButton = val;
+                    })
+                )
+            );
+            tutBox.appendChild(tGrid);
+
+            const slidesList = el('div', 'subitem-list');
+            tut.slides.forEach((sl, sIdx) => {
+                const card = el('div', 'rank-card-item');
+                card.appendChild(el('div', 'wb-kicker', `Slide Tutorial #${sIdx + 1}`));
+                const sGrid = el('div', 'form-grid');
+                const updateSlide = (patch: Partial<typeof sl>) => {
+                    this.cb.commitMutation((d) => {
+                        const copy = this.ensureObj(this.ensureObj(d, 'ui'), 'copy');
+                        const tObj = this.ensureObj(copy, 'tutorialUi');
+                        const arr = Array.isArray(tObj.slides)
+                            ? [...(tObj.slides as Array<Record<string, unknown>>)]
+                            : tut.slides.map((x) => ({ ...x }));
+                        arr[sIdx] = { ...(arr[sIdx] ?? sl), ...patch };
+                        tObj.slides = arr;
+                    });
+                };
+                sGrid.append(
+                    createTextField('Judul Slide', sl.title, (val) => updateSlide({ title: val })),
+                    createTextField('Penjelasan', sl.body, (val) => updateSlide({ body: val })),
+                    createTextField('Tips Bawah', sl.tip, (val) => updateSlide({ tip: val }))
                 );
-            }
-            box.appendChild(grid);
-            this.centerPane.appendChild(box);
+                card.appendChild(sGrid);
+                slidesList.appendChild(card);
+            });
+            tutBox.appendChild(slidesList);
+            this.centerPane.appendChild(tutBox);
+            return;
         }
 
-        // Mascot Interactive Bubble Quotes Editor (Non-IT friendly list)
-        const mascotCfg = cfg.ui.layout.title.mascot;
-        const mascotBox = createGroupCard('Dialog Interaktif Maskot (Saat Ditekan)');
-        const mMetaGrid = el('div', 'form-grid');
-        mMetaGrid.append(
-            createTextField('Teks Bubble Saat Diam (Idle)', mascotCfg.idleHintText, (val) =>
-                this.cb.commitMutation((d) => {
-                    const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                    const t = this.ensureObj(lay, 'title');
-                    this.ensureObj(t, 'mascot').idleHintText = val || '...';
-                })
-            ),
-            createNumberStepperField(
-                'Tutup Otomatis Setelah (Detik)',
-                Number((mascotCfg.autoCollapseMs / 1000).toFixed(1)),
-                0,
-                15,
-                0.5,
-                (sec) =>
+        const activeGroup = sceneCopyMap[this.state.copySceneFilter];
+        const box = createGroupCard(activeGroup.title);
+        const grid = el('div', 'form-grid');
+        for (const f of activeGroup.fields) {
+            const val = c[f.key];
+            if (typeof val !== 'string') continue;
+            grid.appendChild(
+                createTextField(f.label, val, (next) =>
                     this.cb.commitMutation((d) => {
-                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                        const t = this.ensureObj(lay, 'title');
-                        this.ensureObj(t, 'mascot').autoCollapseMs = Math.max(0, Math.round(sec * 1000));
-                    }),
-                'Isi 0 agar dialog tetap terbuka sampai ditekan lagi'
-            )
-        );
-        const quoteList = el('div', 'subitem-list');
-        mascotCfg.quotes.forEach((qText, qIdx) => {
-            const row = el('div', 'subitem-row');
-            const input = el('input', 'field-input');
-            input.type = 'text';
-            input.value = qText;
-            input.placeholder = `Dialog sapaan / tips #${qIdx + 1}`;
-            input.addEventListener('input', () =>
-                this.cb.commitMutation((d) => {
-                    const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                    const t = this.ensureObj(lay, 'title');
-                    const m = this.ensureObj(t, 'mascot');
-                    const arr = Array.isArray(m.quotes) ? [...(m.quotes as string[])] : [...mascotCfg.quotes];
-                    arr[qIdx] = input.value;
-                    m.quotes = arr;
-                })
+                        const ui = this.ensureObj(d, 'ui');
+                        this.ensureObj(ui, 'copy')[f.key] = next;
+                    })
+                )
             );
-            const del = createDangerButton('Hapus', () => {
-                if (mascotCfg.quotes.length <= 1) return;
-                this.cb.commitMutation((d) => {
-                    const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                    const t = this.ensureObj(lay, 'title');
-                    const m = this.ensureObj(t, 'mascot');
-                    const arr = Array.isArray(m.quotes) ? [...(m.quotes as string[])] : [...mascotCfg.quotes];
-                    arr.splice(qIdx, 1);
-                    m.quotes = arr;
-                });
-                this.render();
-            });
-            del.disabled = mascotCfg.quotes.length <= 1;
-            row.append(el('span', 'rank-index-badge', `#${qIdx + 1}`), input, del);
-            quoteList.appendChild(row);
-        });
-        mascotBox.append(
-            mMetaGrid,
-            quoteList,
-            createAddRowButton('Tambah Dialog Maskot', () => {
-                this.cb.commitMutation((d) => {
-                    const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                    const t = this.ensureObj(lay, 'title');
-                    const m = this.ensureObj(t, 'mascot');
-                    const arr = Array.isArray(m.quotes) ? [...(m.quotes as string[])] : [...mascotCfg.quotes];
-                    arr.push('Ayo pilih order di papan dan racik menu terbaikmu!');
-                    m.quotes = arr;
-                });
-                this.render();
-            })
-        );
-        this.centerPane.appendChild(mascotBox);
+        }
+        box.appendChild(grid);
+        this.centerPane.appendChild(box);
     }
 
-    // --- 2. TEMA & WARNA ---
+    // --- 2. TEMA, TIPOGRAFI & KOMPONEN ---
 
     private renderThemeSection(cfg: GameConfig): void {
         this.centerPane.appendChild(
             createSectionHeader(
-                'Tema Visual Game',
-                'Palet Warna Brand & Contoh Komponen',
-                'Warna Studio tetap netral agar warna game terlihat akurat'
+                'Sistem Desain Game',
+                'Palet Warna, Tipografi & Komponen UI',
+                'Semua warna, font, tombol, panel, dan kertas struk bisa diubah langsung'
             )
         );
 
-        const split = el('div', 'theme-split');
-        const leftCol = el('div', 'subitem-list');
-
-        const p = cfg.theme.palette;
-        const mainColors: Array<{ key: keyof typeof p; label: string }> = [
-            { key: 'primary', label: 'Warna Aksi Utama (Tombol & Judul)' },
-            { key: 'accent', label: 'Warna Sorotan (Energi & Badge PTS)' },
-            { key: 'panelBg', label: 'Latar Kartu, Panel & Struk' },
-            { key: 'bgStageTop', label: 'Latar Atas Arena' },
-            { key: 'cardAttack', label: 'Kartu Serang (Merah)' },
-            { key: 'cardDefend', label: 'Kartu Bertahan (Biru)' },
-            { key: 'cardUtility', label: 'Kartu Pulih / Bantu' }
+        const subBar = el('div', 'sub-switch-bar');
+        const tabs: Array<{ id: EditorSelectionState['themeTab']; label: string }> = [
+            { id: 'palette', label: 'Palet Warna' },
+            { id: 'typography', label: 'Tipografi' },
+            { id: 'components', label: 'Komponen UI & Tombol' }
         ];
-
-        for (const item of mainColors) {
-            leftCol.appendChild(
-                createColorCardField(item.label, p[item.key], (hex) => {
-                    this.cb.commitMutation((d) => {
-                        const theme = this.ensureObj(d, 'theme');
-                        this.ensureObj(theme, 'palette')[item.key] = hex;
-                    });
-                })
+        for (const t of tabs) {
+            const btn = el(
+                'button',
+                `sub-switch-btn${this.state.themeTab === t.id ? ' active' : ''}`,
+                t.label
             );
-        }
-
-        const advColorsGrid = el('div', 'form-grid');
-        const extraColors: Array<{ key: keyof typeof p; label: string }> = [
-            { key: 'primaryDark', label: 'Warna Utama Gelap' },
-            { key: 'secondary', label: 'Warna Sekunder (Area Kartu)' },
-            { key: 'bgStageBottom', label: 'Gradasi Bawah Arena' },
-            { key: 'hpBarHero', label: 'Bar HP Hero' },
-            { key: 'hpBarEnemy', label: 'Bar HP Monster' }
-        ];
-        for (const item of extraColors) {
-            advColorsGrid.appendChild(
-                createColorCardField(item.label, p[item.key], (hex) => {
-                    this.cb.commitMutation((d) => {
-                        const theme = this.ensureObj(d, 'theme');
-                        this.ensureObj(theme, 'palette')[item.key] = hex;
-                    });
-                })
-            );
-        }
-        leftCol.appendChild(createCollapsibleAdvanced('Warna Lanjutan (HP Bar & Gradasi)', [advColorsGrid]));
-
-        const rightCol = el('div', 'wysiwyg-controls-col');
-        const swatchWrap = el('div');
-        this.liveThemeSwatchHost = swatchWrap;
-        this.populateThemeSwatch(swatchWrap, cfg);
-
-        // Tier 2: Non-IT Typography Selector (Display/Hero Font vs Body/Description Font)
-        const typoGroup = createGroupCard('Tipografi Game (Judul vs Deskripsi)');
-        const displayOptions = [
-            { value: 'Silkscreen', label: 'Silkscreen — Pixel Retro (Cocok untuk Judul & Angka)' },
-            { value: 'sans-serif', label: 'Sans-Serif OS — Modern Bersih' },
-            { value: 'serif', label: 'Serif — Editorial Klasik' },
-            { value: 'monospace', label: 'Monospace — Gaya Terminal' }
-        ];
-        if (!displayOptions.some((o) => o.value === cfg.theme.typography.fontFamily)) {
-            displayOptions.unshift({
-                value: cfg.theme.typography.fontFamily,
-                label: `${cfg.theme.typography.fontFamily} (Custom)`
+            btn.type = 'button';
+            btn.addEventListener('click', () => {
+                this.state.themeTab = t.id;
+                this.render(false);
             });
+            subBar.appendChild(btn);
         }
-        const bodyOptions = [
-            { value: 'sans-serif', label: 'Sans-Serif — Bersih & Mudah Dibaca (Disarankan)' },
-            { value: 'serif', label: 'Serif — Klasik Hangat' },
-            { value: 'monospace', label: 'Monospace — Teknis' },
-            { value: 'Silkscreen', label: 'Silkscreen — Pixel (Hanya untuk teks sangat singkat)' }
-        ];
-        if (cfg.theme.typography.bodyFontFamily && !bodyOptions.some((o) => o.value === cfg.theme.typography.bodyFontFamily)) {
-            bodyOptions.unshift({
-                value: cfg.theme.typography.bodyFontFamily,
-                label: `${cfg.theme.typography.bodyFontFamily} (Custom)`
-            });
-        }
+        this.centerPane.appendChild(subBar);
 
-        const typoSelectGrid = el('div', 'form-grid');
-        typoSelectGrid.append(
-            createSelectField('Font Judul, Angka & Tombol', cfg.theme.typography.fontFamily, displayOptions, (val) =>
-                this.cb.commitMutation((d) => {
-                    const theme = this.ensureObj(d, 'theme');
-                    const typo = this.ensureObj(theme, 'typography');
-                    typo.fontFamily = val;
-                    if (val !== 'Silkscreen') {
-                        typo.fontUrl = '';
-                    } else if (!typo.fontUrl) {
-                        typo.fontUrl = './assets/fonts/Silkscreen-Regular.ttf';
-                    }
-                })
-            ),
-            createSelectField(
-                'Font Deskripsi, Tips & Dialog',
-                cfg.theme.typography.bodyFontFamily || 'sans-serif',
-                bodyOptions,
-                (val) =>
-                    this.cb.commitMutation((d) => {
-                        const theme = this.ensureObj(d, 'theme');
-                        this.ensureObj(theme, 'typography').bodyFontFamily = val;
+        if (this.state.themeTab === 'palette') {
+            const split = el('div', 'theme-split');
+            const leftCol = el('div', 'subitem-list');
+
+            const p = cfg.theme.palette;
+            const mainColors: Array<{ key: keyof typeof p; label: string }> = [
+                { key: 'primary', label: 'Warna Aksi Utama (Tombol & Judul)' },
+                { key: 'accent', label: 'Warna Sorotan (Energi & Badge PTS)' },
+                { key: 'panelBg', label: 'Latar Kartu, Panel & Struk' },
+                { key: 'bgStageTop', label: 'Latar Atas Arena' },
+                { key: 'cardAttack', label: 'Kartu Serang (Merah)' },
+                { key: 'cardDefend', label: 'Kartu Bertahan (Biru)' },
+                { key: 'cardUtility', label: 'Kartu Pulih / Bantu' }
+            ];
+
+            for (const item of mainColors) {
+                leftCol.appendChild(
+                    createColorCardField(item.label, p[item.key], (hex) => {
+                        this.cb.commitMutation((d) => {
+                            const theme = this.ensureObj(d, 'theme');
+                            this.ensureObj(theme, 'palette')[item.key] = hex;
+                        });
                     })
-            )
-        );
-        typoGroup.append(
-            typoSelectGrid,
-            el(
+                );
+            }
+
+            const advColorsGrid = el('div', 'form-grid');
+            const extraColors: Array<{ key: keyof typeof p; label: string }> = [
+                { key: 'primaryDark', label: 'Warna Utama Gelap' },
+                { key: 'secondary', label: 'Warna Sekunder (Area Kartu)' },
+                { key: 'bgStageBottom', label: 'Gradasi Bawah Arena' },
+                { key: 'hpBarHero', label: 'Bar HP Hero' },
+                { key: 'hpBarEnemy', label: 'Bar HP Monster' },
+                { key: 'shieldBar', label: 'Bar Perisai (Block)' },
+                { key: 'success', label: 'Warna Berhasil / Menang' },
+                { key: 'danger', label: 'Warna Bahaya / Kalah' }
+            ];
+            for (const item of extraColors) {
+                advColorsGrid.appendChild(
+                    createColorCardField(item.label, p[item.key], (hex) => {
+                        this.cb.commitMutation((d) => {
+                            const theme = this.ensureObj(d, 'theme');
+                            this.ensureObj(theme, 'palette')[item.key] = hex;
+                        });
+                    })
+                );
+            }
+            leftCol.appendChild(createCollapsibleAdvanced('Warna Lanjutan (HP Bar, Status & Gradasi)', [advColorsGrid]));
+
+            const rightCol = el('div', 'wysiwyg-controls-col');
+            const swatchWrap = el('div');
+            this.liveThemeSwatchHost = swatchWrap;
+            this.populateThemeSwatch(swatchWrap, cfg);
+            rightCol.appendChild(swatchWrap);
+
+            split.append(leftCol, rightCol);
+            this.centerPane.appendChild(split);
+            return;
+        }
+
+        if (this.state.themeTab === 'typography') {
+            const typo = cfg.theme.typography;
+            const BUILTIN_DISPLAY = ['Silkscreen', 'sans-serif', 'serif', 'monospace'];
+            const BUILTIN_BODY = ['sans-serif', 'serif', 'monospace', 'Silkscreen'];
+
+            const isCustomDisplay = !BUILTIN_DISPLAY.includes(typo.fontFamily);
+            const isCustomBody = !BUILTIN_BODY.includes(typo.bodyFontFamily || 'sans-serif');
+
+            // Card 1: Display / Hero Font
+            const dispGroup = createGroupCard('Font Judul, Angka & Tombol (Display Font)');
+            const dispOptions = [
+                { value: 'Silkscreen', label: 'Silkscreen — Pixel Retro (Bawaan Game)' },
+                { value: 'sans-serif', label: 'Sans-Serif OS — Modern Bersih' },
+                { value: 'serif', label: 'Serif — Editorial Klasik' },
+                { value: 'monospace', label: 'Monospace — Gaya Terminal' },
+                { value: '__custom__', label: 'Custom (Ketik Nama / Path Font Sendiri)...' }
+            ];
+            const dispSelectVal = isCustomDisplay ? '__custom__' : typo.fontFamily;
+            const dispPreview = el('div', 'typo-sample-box');
+            const dispSampleTxt = el(
                 'div',
-                'field-hint',
-                'Tips: Gunakan Silkscreen untuk Judul/Tombol dan Sans-Serif untuk deskripsi agar nyaman dibaca di HP.'
-            )
-        );
+                'typo-sample-display',
+                `${cfg.meta.gameTitle} • 123 PTS • ${cfg.ui.copy.startButton}`
+            );
+            dispSampleTxt.style.fontFamily = typo.fontFamily
+                ? `"${typo.fontFamily}", ${typo.fallbackFont || 'monospace'}`
+                : 'monospace';
+            dispPreview.append(
+                el('div', 'wb-kicker', 'Pratinjau Teks Judul & Tombol'),
+                dispSampleTxt
+            );
 
-        // Tier 2: Dynamic Button Style & Sizing Controls
-        const btnGroup = createGroupCard('Gaya & Ukuran Tombol Game');
-        const comps = cfg.ui.components;
-        const btnGrid = el('div', 'form-grid');
-        btnGrid.append(
-            createColorCardField('Warna Dasar Tombol Utama', comps.primaryButton.states.idleTint, (hex) =>
-                this.cb.commitMutation((d) => {
-                    const ui = this.ensureObj(d, 'ui');
-                    const c = this.ensureObj(this.ensureObj(ui, 'components'), 'primaryButton');
-                    this.ensureObj(c, 'states').idleTint = hex;
-                })
-            ),
-            createColorCardField('Warna Teks Tombol Utama', comps.primaryButton.textColor, (hex) =>
-                this.cb.commitMutation((d) => {
-                    const ui = this.ensureObj(d, 'ui');
-                    this.ensureObj(this.ensureObj(ui, 'components'), 'primaryButton').textColor = hex;
-                })
-            ),
-            createNumberStepperField('Ukuran Teks Tombol Utama', comps.primaryButton.fontSize, 14, 34, 1, (val) =>
-                this.cb.commitMutation((d) => {
-                    const ui = this.ensureObj(d, 'ui');
-                    this.ensureObj(this.ensureObj(ui, 'components'), 'primaryButton').fontSize = Math.round(val);
-                })
-            ),
-            createColorCardField('Warna Dasar Tombol Sekunder', comps.secondaryButton.states.idleTint, (hex) =>
-                this.cb.commitMutation((d) => {
-                    const ui = this.ensureObj(d, 'ui');
-                    const c = this.ensureObj(this.ensureObj(ui, 'components'), 'secondaryButton');
-                    this.ensureObj(c, 'states').idleTint = hex;
-                })
-            ),
-            createColorCardField('Warna Teks Tombol Sekunder', comps.secondaryButton.textColor, (hex) =>
-                this.cb.commitMutation((d) => {
-                    const ui = this.ensureObj(d, 'ui');
-                    this.ensureObj(this.ensureObj(ui, 'components'), 'secondaryButton').textColor = hex;
-                })
-            ),
-            createNumberStepperField('Ukuran Teks Tombol Sekunder', comps.secondaryButton.fontSize, 14, 28, 1, (val) =>
-                this.cb.commitMutation((d) => {
-                    const ui = this.ensureObj(d, 'ui');
-                    this.ensureObj(this.ensureObj(ui, 'components'), 'secondaryButton').fontSize = Math.round(val);
-                })
-            ),
-            createColorCardField('Tombol Akhiri Giliran (Normal)', comps.endTurnButton.states.idleTint, (hex) =>
-                this.cb.commitMutation((d) => {
-                    const ui = this.ensureObj(d, 'ui');
-                    const c = this.ensureObj(this.ensureObj(ui, 'components'), 'endTurnButton');
-                    this.ensureObj(c, 'states').idleTint = hex;
-                })
-            ),
-            createColorCardField(
-                'Tombol Akhiri Giliran (Siap/Energi Habis)',
-                comps.endTurnButton.readyBgTint || cfg.theme.palette.success,
-                (hex) =>
+            dispGroup.append(
+                createSelectField('Pilih Gaya Font Judul', dispSelectVal, dispOptions, (val) => {
                     this.cb.commitMutation((d) => {
-                        const ui = this.ensureObj(d, 'ui');
-                        this.ensureObj(this.ensureObj(ui, 'components'), 'endTurnButton').readyBgTint = hex;
+                        const t = this.ensureObj(this.ensureObj(d, 'theme'), 'typography');
+                        if (val === '__custom__') {
+                            if (BUILTIN_DISPLAY.includes(String(t.fontFamily || ''))) {
+                                t.fontFamily = 'CustomGameFont';
+                            }
+                        } else {
+                            t.fontFamily = val;
+                            t.fontUrl = val === 'Silkscreen' ? './assets/fonts/Silkscreen-Regular.ttf' : '';
+                        }
+                    });
+                    this.render(false);
+                }),
+                dispPreview
+            );
+
+            if (isCustomDisplay) {
+                const customDispGrid = el('div', 'form-grid');
+                customDispGrid.append(
+                    createTextField('Nama Font Family Custom', typo.fontFamily, (val) =>
+                        this.cb.commitMutation((d) => {
+                            this.ensureObj(this.ensureObj(d, 'theme'), 'typography').fontFamily = val;
+                        })
+                    ),
+                    createTextField('Path / URL File Font (.ttf/.woff2)', typo.fontUrl, (val) =>
+                        this.cb.commitMutation((d) => {
+                            this.ensureObj(this.ensureObj(d, 'theme'), 'typography').fontUrl = val;
+                        }), { mono: true }
+                    )
+                );
+                dispGroup.appendChild(customDispGrid);
+            } else {
+                dispGroup.appendChild(
+                    el('div', 'field-hint', 'Pilih "Custom..." di dropdown jika ingin memakai file .ttf/.woff2 sendiri.')
+                );
+            }
+
+            // Card 2: Body / Description Font
+            const bodyGroup = createGroupCard('Font Deskripsi, Tips & Dialog Maskot (Body Font)');
+            const bodyOptions = [
+                { value: 'sans-serif', label: 'Sans-Serif — Bersih & Mudah Dibaca (Disarankan)' },
+                { value: 'serif', label: 'Serif — Klasik Hangat' },
+                { value: 'monospace', label: 'Monospace — Teknis' },
+                { value: 'Silkscreen', label: 'Silkscreen — Pixel (Kurang cocok untuk kalimat panjang)' },
+                { value: '__custom__', label: 'Custom (Ketik Nama / Path Font Sendiri)...' }
+            ];
+            const currentBody = typo.bodyFontFamily || 'sans-serif';
+            const bodySelectVal = isCustomBody ? '__custom__' : currentBody;
+            const bodyPreview = el('div', 'typo-sample-box');
+            const bodySampleTxt = el(
+                'div',
+                'typo-sample-body',
+                cfg.tasks[0]?.flavorText ||
+                    'Gunakan Energi tiap giliran untuk memainkan kartu dan kalahkan semua monster di arena!'
+            );
+            bodySampleTxt.style.fontFamily = currentBody;
+            bodyPreview.append(
+                el('div', 'wb-kicker', 'Pratinjau Teks Deskripsi & Dialog'),
+                bodySampleTxt
+            );
+
+            bodyGroup.append(
+                createSelectField('Pilih Gaya Font Deskripsi', bodySelectVal, bodyOptions, (val) => {
+                    this.cb.commitMutation((d) => {
+                        const t = this.ensureObj(this.ensureObj(d, 'theme'), 'typography');
+                        if (val === '__custom__') {
+                            if (BUILTIN_BODY.includes(String(t.bodyFontFamily || 'sans-serif'))) {
+                                t.bodyFontFamily = 'CustomBodyFont';
+                            }
+                        } else {
+                            t.bodyFontFamily = val;
+                            t.bodyFontUrl = val === 'Silkscreen' ? './assets/fonts/Silkscreen-Regular.ttf' : '';
+                        }
+                    });
+                    this.render(false);
+                }),
+                bodyPreview
+            );
+
+            if (isCustomBody) {
+                const customBodyGrid = el('div', 'form-grid');
+                customBodyGrid.append(
+                    createTextField('Nama Font Deskripsi Custom', currentBody, (val) =>
+                        this.cb.commitMutation((d) => {
+                            this.ensureObj(this.ensureObj(d, 'theme'), 'typography').bodyFontFamily = val;
+                        })
+                    ),
+                    createTextField('Path / URL File Font (.ttf/.woff2)', typo.bodyFontUrl, (val) =>
+                        this.cb.commitMutation((d) => {
+                            this.ensureObj(this.ensureObj(d, 'theme'), 'typography').bodyFontUrl = val;
+                        }), { mono: true }
+                    )
+                );
+                bodyGroup.appendChild(customBodyGrid);
+            }
+
+            this.centerPane.append(dispGroup, bodyGroup);
+            return;
+        }
+
+        // Sub-tab 3: Komponen UI & Tombol (Modular Selector + Contextual Inspector)
+        const comps = cfg.ui.components;
+        const compMetas: Array<{ key: UiComponentKey; label: string; kind: string }> = [
+            { key: 'primaryButton', label: 'Tombol Utama', kind: 'Button' },
+            { key: 'secondaryButton', label: 'Tombol Sekunder', kind: 'Button' },
+            { key: 'endTurnButton', label: 'Akhiri Giliran', kind: 'Button' },
+            { key: 'hudButton', label: 'Tombol HUD', kind: 'Icon Btn' },
+            { key: 'panel', label: 'Panel & Tiket', kind: '9-Slice' },
+            { key: 'cardFrame', label: 'Bingkai Kartu', kind: 'Card' },
+            { key: 'receiptPaper', label: 'Kertas Struk', kind: 'Receipt' }
+        ];
+
+        const strip = el('div', 'visual-strip-block');
+        strip.appendChild(el('div', 'strip-section-label', 'Pilih Komponen UI untuk Dikustomisasi'));
+        const compGrid = el('div', 'visual-card-grid');
+
+        for (const cm of compMetas) {
+            const compCfg = comps[cm.key];
+            const tile = el('button', `visual-tile${this.state.componentKey === cm.key ? ' active' : ''}`);
+            tile.type = 'button';
+
+            const top = el('div', 'visual-tile-top');
+            const stripe = el('span', 'tile-stripe');
+            stripe.style.backgroundColor =
+                compCfg.states.idleTint !== '#FFFFFF' ? compCfg.states.idleTint : cfg.theme.palette.primary;
+            top.append(stripe, el('span', 'tile-cost-badge', cm.kind));
+
+            const wrap = el('div', 'tile-canvas-wrap');
+            wrap.appendChild(createTextureCanvas(compCfg.textureKey, 44));
+
+            tile.append(top, wrap, el('div', 'tile-name', cm.label), el('div', 'tile-meta', compCfg.textureKey));
+            tile.addEventListener('click', () => {
+                this.state.componentKey = cm.key;
+                this.render(false);
+            });
+            compGrid.appendChild(tile);
+        }
+        strip.appendChild(compGrid);
+        this.centerPane.appendChild(strip);
+
+        const activeKey = this.state.componentKey;
+        const activeMeta = compMetas.find((m) => m.key === activeKey) ?? compMetas[0];
+        const activeComp = comps[activeKey];
+        const isButtonComp =
+            activeKey === 'primaryButton' ||
+            activeKey === 'secondaryButton' ||
+            activeKey === 'endTurnButton' ||
+            activeKey === 'hudButton';
+
+        const mutateActiveComp = (fn: (compObj: Record<string, unknown>) => void) => {
+            this.cb.commitMutation((d) => {
+                const ui = this.ensureObj(d, 'ui');
+                const cMap = this.ensureObj(ui, 'components');
+                const comp = this.ensureObj(cMap, activeKey);
+                fn(comp);
+            });
+        };
+
+        const split = el('div', 'wysiwyg-split');
+        const previewCol = el('div', 'wysiwyg-preview-col');
+        const prevBox = el('div', 'component-preview-box');
+        prevBox.style.background = `linear-gradient(180deg, ${cfg.theme.palette.bgStageTop}, ${cfg.theme.palette.bgStageBottom})`;
+
+        const texStage = el('div', 'unit-thumb-stage');
+        texStage.appendChild(createTextureCanvas(activeComp.textureKey, 80));
+
+        const swapTexBtn = el('button', 'icon-action-btn');
+        swapTexBtn.type = 'button';
+        swapTexBtn.style.width = '100%';
+        swapTexBtn.style.justifyContent = 'center';
+        swapTexBtn.append(makeLucideIcon(Upload, 13), el('span', undefined, 'Ganti Tekstur 9-Slice'));
+        swapTexBtn.addEventListener('click', () => this.cb.requestImageUpload(activeComp.textureKey));
+
+        const sampleEl = el('div', 'swatch-cta-preview', activeMeta.label.toUpperCase());
+        sampleEl.style.backgroundColor =
+            activeComp.states.idleTint !== '#FFFFFF'
+                ? activeComp.states.idleTint
+                : isButtonComp
+                  ? cfg.theme.palette.primary
+                  : cfg.theme.palette.panelBg;
+        sampleEl.style.color = activeComp.textColor;
+        sampleEl.style.fontFamily = cfg.theme.typography.fontFamily
+            ? `"${cfg.theme.typography.fontFamily}", ${cfg.theme.typography.fallbackFont || 'monospace'}`
+            : 'monospace';
+
+        prevBox.append(el('div', 'wb-kicker', `Preview: ${activeMeta.label}`), texStage, sampleEl, swapTexBtn);
+        previewCol.appendChild(prevBox);
+
+        const controlsCol = el('div', 'wysiwyg-controls-col');
+        const styleGrp = createGroupCard(`Pengaturan ${activeMeta.label}`);
+        const styleGrid = el('div', 'form-grid');
+        styleGrid.append(
+            createColorCardField('Warna Dasar / Tint Idle', activeComp.states.idleTint, (hex) =>
+                mutateActiveComp((c) => {
+                    this.ensureObj(c, 'states').idleTint = hex;
+                })
+            ),
+            createColorCardField('Warna Saat Ditekan (Pressed)', activeComp.states.pressedTint, (hex) =>
+                mutateActiveComp((c) => {
+                    this.ensureObj(c, 'states').pressedTint = hex;
+                })
+            )
+        );
+
+        if (isButtonComp) {
+            styleGrid.append(
+                createColorCardField('Warna Teks Tombol', activeComp.textColor, (hex) =>
+                    mutateActiveComp((c) => {
+                        c.textColor = hex;
                     })
+                ),
+                createNumberStepperField('Ukuran Font Tombol', activeComp.fontSize, 12, 36, 1, (val) =>
+                    mutateActiveComp((c) => {
+                        c.fontSize = Math.round(val);
+                    })
+                ),
+                createNumberStepperField('Ketebalan Outline Teks', activeComp.strokeThickness, 0, 8, 1, (val) =>
+                    mutateActiveComp((c) => {
+                        c.strokeThickness = Math.max(0, Math.round(val));
+                    })
+                )
+            );
+            if (activeKey === 'endTurnButton') {
+                styleGrid.appendChild(
+                    createColorCardField(
+                        'Warna Saat Energi Habis (Siap)',
+                        activeComp.readyBgTint || cfg.theme.palette.success,
+                        (hex) =>
+                            mutateActiveComp((c) => {
+                                c.readyBgTint = hex;
+                            })
+                    )
+                );
+            }
+        }
+        styleGrp.appendChild(styleGrid);
+
+        if (activeKey === 'cardFrame') {
+            styleGrp.appendChild(
+                createToggleSwitchField(
+                    'Gunakan Master Sheet Frame Kartu (8 Gaya)',
+                    cfg.ui.components.cardSheet.enabled,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const ui = this.ensureObj(d, 'ui');
+                            const cMap = this.ensureObj(ui, 'components');
+                            this.ensureObj(cMap, 'cardSheet').enabled = val;
+                        }),
+                    'Jika aktif, kategori Attack/Defend/Utility/Buff memakai frame dari card_textures_sheet.png'
+                )
+            );
+        }
+
+        const advCompGrid = el('div', 'form-grid');
+        advCompGrid.append(
+            createTextField('Key Tekstur Komponen', activeComp.textureKey, (val) =>
+                mutateActiveComp((c) => {
+                    c.textureKey = val;
+                }), { mono: true }
             ),
-            createNumberStepperField('Ukuran Teks Akhiri Giliran', comps.endTurnButton.fontSize, 14, 26, 1, (val) =>
-                this.cb.commitMutation((d) => {
-                    const ui = this.ensureObj(d, 'ui');
-                    this.ensureObj(this.ensureObj(ui, 'components'), 'endTurnButton').fontSize = Math.round(val);
+            createNumberStepperField('Margin Kiri 9-Slice', activeComp.nineSlice.left, 0, 64, 1, (val) =>
+                mutateActiveComp((c) => {
+                    this.ensureObj(c, 'nineSlice').left = Math.max(0, Math.round(val));
+                })
+            ),
+            createNumberStepperField('Margin Kanan 9-Slice', activeComp.nineSlice.right, 0, 64, 1, (val) =>
+                mutateActiveComp((c) => {
+                    this.ensureObj(c, 'nineSlice').right = Math.max(0, Math.round(val));
+                })
+            ),
+            createNumberStepperField('Margin Atas 9-Slice', activeComp.nineSlice.top, 0, 64, 1, (val) =>
+                mutateActiveComp((c) => {
+                    this.ensureObj(c, 'nineSlice').top = Math.max(0, Math.round(val));
+                })
+            ),
+            createNumberStepperField('Margin Bawah 9-Slice', activeComp.nineSlice.bottom, 0, 64, 1, (val) =>
+                mutateActiveComp((c) => {
+                    this.ensureObj(c, 'nineSlice').bottom = Math.max(0, Math.round(val));
                 })
             )
         );
-        btnGroup.appendChild(btnGrid);
 
-        const fontAdvGrid = el('div', 'form-grid');
-        fontAdvGrid.append(
-            createTextField('Custom Nama Font Judul', cfg.theme.typography.fontFamily, (val) =>
-                this.cb.commitMutation((d) => {
-                    const theme = this.ensureObj(d, 'theme');
-                    this.ensureObj(theme, 'typography').fontFamily = val;
-                })
-            ),
-            createTextField('Path File Font Judul (.ttf/.woff2)', cfg.theme.typography.fontUrl, (val) =>
-                this.cb.commitMutation((d) => {
-                    const theme = this.ensureObj(d, 'theme');
-                    this.ensureObj(theme, 'typography').fontUrl = val;
-                }), { mono: true }
-            ),
-            createTextField('Custom Font Deskripsi', cfg.theme.typography.bodyFontFamily, (val) =>
-                this.cb.commitMutation((d) => {
-                    const theme = this.ensureObj(d, 'theme');
-                    this.ensureObj(theme, 'typography').bodyFontFamily = val;
-                })
-            ),
-            createTextField('Path File Font Deskripsi (.ttf/.woff2)', cfg.theme.typography.bodyFontUrl, (val) =>
-                this.cb.commitMutation((d) => {
-                    const theme = this.ensureObj(d, 'theme');
-                    this.ensureObj(theme, 'typography').bodyFontUrl = val;
-                }), { mono: true }
-            )
+        controlsCol.append(
+            styleGrp,
+            createCollapsibleAdvanced('Pengaturan Teknis 9-Slice & Tekstur', [advCompGrid])
         );
-        rightCol.append(
-            swatchWrap,
-            typoGroup,
-            btnGroup,
-            createCollapsibleAdvanced('Tipografi Custom Lanjutan (File Font Lokal/CDN)', [fontAdvGrid])
-        );
-
-        split.append(leftCol, rightCol);
+        split.append(previewCol, controlsCol);
         this.centerPane.appendChild(split);
     }
 
@@ -2131,37 +2559,131 @@ export class NonItEditorController {
             createSectionHeader(
                 'Galeri Gambar & Suara',
                 'Ganti Aset Visual & Audio Secara Langsung',
-                'Klik Ganti Gambar untuk menguji file PNG langsung dari komputer'
+                'Kelompokkan berdasarkan kategori agar cepat menemukan aset yang ingin diganti'
             )
         );
 
-        const galleryGrp = createGroupCard('Semua Aset Gambar Aktif');
-        const galleryGrid = el('div', 'asset-gallery-grid');
+        const subBar = el('div', 'sub-switch-bar');
+        const tabImgs = el(
+            'button',
+            `sub-switch-btn${this.state.assetTab === 'images' ? ' active' : ''}`,
+            'Galeri Gambar'
+        );
+        tabImgs.type = 'button';
+        tabImgs.addEventListener('click', () => {
+            this.state.assetTab = 'images';
+            this.render(false);
+        });
+        const tabAudio = el(
+            'button',
+            `sub-switch-btn${this.state.assetTab === 'audio' ? ' active' : ''}`,
+            'Musik & Efek Suara'
+        );
+        tabAudio.type = 'button';
+        tabAudio.addEventListener('click', () => {
+            this.state.assetTab = 'audio';
+            this.render(false);
+        });
+        subBar.append(tabImgs, tabAudio);
+        this.centerPane.appendChild(subBar);
 
         const root = this.cb.getEditableRoot();
-        const imgs = isObj(root.assets) && isObj(root.assets.images) ? (root.assets.images as Record<string, string>) : cfg.assets.images;
 
-        for (const [key] of Object.entries(imgs)) {
-            const card = el('div', 'asset-card');
-            const thumb = el('div', 'asset-card-thumb');
-            thumb.appendChild(createTextureCanvas(key, 128));
+        if (this.state.assetTab === 'images') {
+            const imgs =
+                isObj(root.assets) && isObj(root.assets.images)
+                    ? (root.assets.images as Record<string, string>)
+                    : cfg.assets.images;
 
-            const uploadBtn = el('button', 'icon-action-btn');
-            uploadBtn.type = 'button';
-            uploadBtn.style.width = '100%';
-            uploadBtn.style.justifyContent = 'center';
-            uploadBtn.append(makeLucideIcon(Upload, 13), el('span', undefined, 'Ganti Gambar'));
-            uploadBtn.addEventListener('click', () => this.cb.requestImageUpload(key));
+            const classifyAsset = (k: string): EditorSelectionState['assetCategory'] => {
+                if (k.startsWith('bg_')) return 'backgrounds';
+                if (k.startsWith('ui_') || k === 'brand_logo') return 'ui';
+                if (k.startsWith('hero_') || k.startsWith('enemy_') || k.startsWith('portal_')) return 'characters';
+                if (k.startsWith('menu_') || k.startsWith('icon_portafilter') || k.startsWith('icon_steam') || k.startsWith('icon_tray') || k.startsWith('icon_apron') || k.startsWith('icon_doubleshot') || k.startsWith('icon_quicksip')) {
+                    return 'items';
+                }
+                return 'icons';
+            };
 
-            card.append(
-                thumb,
-                el('div', 'tile-name', getFriendlyAssetName(key)),
-                el('div', 'asset-card-key', key),
-                uploadBtn
-            );
-            galleryGrid.appendChild(card);
+            const toolbar = el('div', 'asset-toolbar');
+            const catBar = el('div', 'sub-switch-bar');
+            const cats: Array<{ id: EditorSelectionState['assetCategory']; label: string }> = [
+                { id: 'all', label: 'Semua' },
+                { id: 'backgrounds', label: 'Latar & Biome' },
+                { id: 'ui', label: 'UI & Tombol' },
+                { id: 'characters', label: 'Karakter & Portal' },
+                { id: 'items', label: 'Menu & Kartu' },
+                { id: 'icons', label: 'Ikon Status' }
+            ];
+            for (const ct of cats) {
+                const btn = el(
+                    'button',
+                    `sub-switch-btn${this.state.assetCategory === ct.id ? ' active' : ''}`,
+                    ct.label
+                );
+                btn.type = 'button';
+                btn.addEventListener('click', () => {
+                    this.state.assetCategory = ct.id;
+                    this.render(false);
+                });
+                catBar.appendChild(btn);
+            }
+
+            const searchInput = el('input', 'field-input asset-search-input');
+            searchInput.type = 'search';
+            searchInput.placeholder = 'Cari nama atau key aset...';
+            searchInput.value = this.state.assetSearch;
+            searchInput.addEventListener('input', () => {
+                this.state.assetSearch = searchInput.value;
+                this.render(false);
+                const nextSearch = this.centerPane.querySelector<HTMLInputElement>('.asset-search-input');
+                if (nextSearch) {
+                    nextSearch.focus();
+                    nextSearch.setSelectionRange(nextSearch.value.length, nextSearch.value.length);
+                }
+            });
+            toolbar.append(catBar, searchInput);
+            this.centerPane.appendChild(toolbar);
+
+            const query = this.state.assetSearch.trim().toLowerCase();
+            const entries = Object.entries(imgs).filter(([key]) => {
+                if (this.state.assetCategory !== 'all' && classifyAsset(key) !== this.state.assetCategory) {
+                    return false;
+                }
+                if (!query) return true;
+                return (
+                    key.toLowerCase().includes(query) ||
+                    getFriendlyAssetName(key).toLowerCase().includes(query)
+                );
+            });
+
+            const galleryGrp = createGroupCard(`Aset Gambar (${entries.length} item)`);
+            const galleryGrid = el('div', 'asset-gallery-grid');
+
+            for (const [key] of entries) {
+                const card = el('div', 'asset-card');
+                const thumb = el('div', 'asset-card-thumb');
+                thumb.appendChild(createTextureCanvas(key, 128));
+
+                const uploadBtn = el('button', 'icon-action-btn');
+                uploadBtn.type = 'button';
+                uploadBtn.style.width = '100%';
+                uploadBtn.style.justifyContent = 'center';
+                uploadBtn.append(makeLucideIcon(Upload, 13), el('span', undefined, 'Ganti Gambar'));
+                uploadBtn.addEventListener('click', () => this.cb.requestImageUpload(key));
+
+                card.append(
+                    thumb,
+                    el('div', 'tile-name', getFriendlyAssetName(key)),
+                    el('div', 'asset-card-key', key),
+                    uploadBtn
+                );
+                galleryGrid.appendChild(card);
+            }
+            galleryGrp.appendChild(galleryGrid);
+            this.centerPane.appendChild(galleryGrp);
+            return;
         }
-        galleryGrp.appendChild(galleryGrid);
 
         const audioGrp = createGroupCard('Pengaturan & Pratinjau Audio');
         audioGrp.append(
@@ -2206,7 +2728,10 @@ export class NonItEditorController {
         audioGrp.appendChild(setGrid);
 
         const audioCards = el('div', 'audio-card-grid');
-        const audioMap = isObj(root.assets) && isObj(root.assets.audio) ? (root.assets.audio as Record<string, string>) : cfg.assets.audio;
+        const audioMap =
+            isObj(root.assets) && isObj(root.assets.audio)
+                ? (root.assets.audio as Record<string, string>)
+                : cfg.assets.audio;
         for (const [aKey, aUrl] of Object.entries(audioMap)) {
             const item = el('div', 'audio-row-card');
             const top = el('div', 'audio-row-top');
@@ -2224,7 +2749,7 @@ export class NonItEditorController {
         }
         audioGrp.appendChild(audioCards);
 
-        this.centerPane.append(galleryGrp, audioGrp);
+        this.centerPane.appendChild(audioGrp);
     }
 
     // --- 6. ATURAN & STRUK ---

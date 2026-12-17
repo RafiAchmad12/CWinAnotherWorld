@@ -5,6 +5,7 @@ import {
     createNineSliceButton,
     createPanel,
     createPixelSceneBackdrop,
+    fadeInScene,
     resolveFontFamily
 } from '../graphics/ThemedUI';
 import { AudioManager } from '../systems/AudioManager';
@@ -25,6 +26,9 @@ export class OrderBoardScene extends Scene {
     private dragDistance = 0;
     private dragStartY = 0;
     private dragStartScrollY = 0;
+    private lastPointerY = 0;
+    private lastMoveTime = 0;
+    private scrollVelocity = 0;
 
     constructor() {
         super('OrderBoardScene');
@@ -38,6 +42,7 @@ export class OrderBoardScene extends Scene {
         const font = resolveFontFamily(config);
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
+        fadeInScene(this, config, 180);
         AudioManager.startBgm(this, 'bgm_board', config);
 
         const listTop = 186;
@@ -73,7 +78,7 @@ export class OrderBoardScene extends Scene {
         this.add
             .text(56, headerY + 20, config.ui.copy.taskBoardHint, {
                 fontFamily: font,
-                fontSize: '16px',
+                fontSize: '17px',
                 color: p.textMuted,
                 wordWrap: { width: 430 }
             })
@@ -180,9 +185,12 @@ export class OrderBoardScene extends Scene {
                 .setStrokeStyle(2, hexToNumber(p.ink))
                 .setDepth(15);
 
-            // Bottom scroll affordance fade bar above footer
+            // Subtle two-step bottom fade edge above footer
             this.add
-                .rectangle(w / 2, listBottom - 14, w, 28, hexToNumber(p.ink), 0.35)
+                .rectangle(w / 2, listBottom - 18, w, 16, hexToNumber(p.bgStage), 0.16)
+                .setDepth(16);
+            this.add
+                .rectangle(w / 2, listBottom - 6, w, 12, hexToNumber(p.bgStage), 0.34)
                 .setDepth(16);
         }
 
@@ -214,6 +222,9 @@ export class OrderBoardScene extends Scene {
             this.isDragging = true;
             this.dragDistance = 0;
             this.dragStartY = pointer.y;
+            this.lastPointerY = pointer.y;
+            this.lastMoveTime = performance.now();
+            this.scrollVelocity = 0;
             this.dragStartScrollY = this.scrollY;
         });
 
@@ -221,15 +232,40 @@ export class OrderBoardScene extends Scene {
             if (!this.isDragging || !pointer.isDown || this.maxScroll <= 0) return;
             const deltaY = pointer.y - this.dragStartY;
             this.dragDistance = Math.max(this.dragDistance, Math.abs(deltaY));
+            const now = performance.now();
+            const dt = Math.max(8, now - this.lastMoveTime);
+            this.scrollVelocity = ((this.lastPointerY - pointer.y) / dt) * 16.67;
+            this.lastPointerY = pointer.y;
+            this.lastMoveTime = now;
             this.applyScroll(this.dragStartScrollY - deltaY);
         });
 
         const stopDrag = () => {
+            if (!this.isDragging) return;
             this.isDragging = false;
+            if (performance.now() - this.lastMoveTime > 90) {
+                this.scrollVelocity = 0;
+            }
         };
         this.input.on('pointerup', stopDrag);
         this.input.on('pointercancel', stopDrag);
         this.input.on('gameout', stopDrag);
+    }
+
+    public update(_time: number, delta: number): void {
+        if (this.isDragging || this.maxScroll <= 0) return;
+        if (Math.abs(this.scrollVelocity) < 0.25) {
+            this.scrollVelocity = 0;
+            return;
+        }
+        const frameScale = Math.min(2.5, delta / 16.67);
+        const prevScroll = this.scrollY;
+        this.applyScroll(this.scrollY + this.scrollVelocity * frameScale);
+        if (this.scrollY === prevScroll) {
+            this.scrollVelocity = 0;
+            return;
+        }
+        this.scrollVelocity *= Math.pow(0.92, frameScale);
     }
 
     private applyScroll(nextScroll: number): void {
@@ -347,7 +383,7 @@ export class OrderBoardScene extends Scene {
             const flavorTxt = this.add
                 .text(-174, 66, task.flavorText, {
                     fontFamily: font,
-                    fontSize: '14px',
+                    fontSize: '15px',
                     color: p.textMuted,
                     wordWrap: { width: 334 }
                 })
@@ -360,7 +396,7 @@ export class OrderBoardScene extends Scene {
         const ctaLabel = !isUnlocked
             ? config.ui.copy.taskCtaLocked
             : isDone
-              ? config.ui.copy.taskCtaDone
+              ? config.ui.copy.taskCtaReplay
               : config.ui.copy.taskCtaPlay;
 
         const ctaShadow = this.add.rectangle(238, 5, 140, 74, hexToNumber(p.ink), 0.75);
@@ -369,7 +405,7 @@ export class OrderBoardScene extends Scene {
             .setStrokeStyle(4, hexToNumber(p.ink));
         const ctaHighlight = this.add.rectangle(238, -28, 128, 6, 0xffffff, 0.28);
         const ctaText = this.add
-            .text(isDone ? 228 : 238, 0, ctaLabel, {
+            .text(238, 0, ctaLabel, {
                 fontFamily: font,
                 fontSize: '18px',
                 fontStyle: 'bold',
@@ -382,8 +418,19 @@ export class OrderBoardScene extends Scene {
         container.add([ctaShadow, ctaBtn, ctaHighlight, ctaText]);
 
         if (isDone) {
-            const checkImg = this.add.image(284, 0, config.ui.icons.check).setDisplaySize(22, 22);
-            container.add(checkImg);
+            const doneBadgeBg = this.add
+                .rectangle(238, -58, 128, 28, hexToNumber(p.panelBg))
+                .setStrokeStyle(2, hexToNumber(p.success));
+            const checkImg = this.add.image(192, -58, config.ui.icons.check).setDisplaySize(18, 18);
+            const doneBadgeTxt = this.add
+                .text(248, -58, config.ui.copy.taskCtaDone, {
+                    fontFamily: font,
+                    fontSize: '12px',
+                    fontStyle: 'bold',
+                    color: p.success
+                })
+                .setOrigin(0.5);
+            container.add([doneBadgeBg, checkImg, doneBadgeTxt]);
         }
 
         if (isUnlocked) {
@@ -391,7 +438,12 @@ export class OrderBoardScene extends Scene {
             container.setInteractive({ useHandCursor: true });
 
             container.on('pointerdown', () => {
-                panelBg.setScale(0.98);
+                panelBg.setScale(0.985);
+            });
+            container.on('pointermove', () => {
+                if (this.dragDistance > 6) {
+                    panelBg.setScale(1);
+                }
             });
             container.on('pointerout', () => {
                 panelBg.setScale(1);

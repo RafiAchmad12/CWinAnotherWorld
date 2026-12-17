@@ -234,6 +234,43 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
 
     const rawLabels = asRecord(rawCopy.receiptLabels);
     const rawTooltips = asRecord(rawCopy.intentTooltips);
+    const rawTut = asRecord(rawCopy.tutorialUi);
+    const rawTutVisual = asRecord(rawTut.visualLabels);
+    const rawTutSlides = Array.isArray(rawTut.slides) ? rawTut.slides : [];
+    const defaultTutSlides = [
+        {
+            title: '1. SELECT AN ORDER',
+            body: 'Pick an available order from the board to hunt its ingredient monster in the arena!',
+            tip: 'Orders with more waves grant higher scores.'
+        },
+        {
+            title: '2. ENERGY & 4 CARD TYPES',
+            body: 'Spend Energy each turn to play cards. Tap a card to inspect, then tap again or swipe up to play!',
+            tip: 'Energy refills automatically at the start of your turn.'
+        },
+        {
+            title: '3. READ INTENT & END TURN',
+            body: 'Check the enemy intent icon above the monster before acting. Tap END TURN when out of energy.',
+            tip: 'Block absorbs incoming damage before it hits your HP!'
+        },
+        {
+            title: '4. CLEAR WAVES & SERVE!',
+            body: 'Defeat all monster waves to complete the order and earn your Shift Receipt & Rank.',
+            tip: 'You can reopen this tutorial anytime from the title screen.'
+        }
+    ];
+    const tutorialSlides =
+        rawTutSlides.length >= 4
+            ? rawTutSlides.slice(0, 4).map((s, idx) => {
+                  const rec = asRecord(s);
+                  const fb = defaultTutSlides[idx];
+                  return {
+                      title: asString(rec.title, fb.title),
+                      body: asString(rec.body, fb.body),
+                      tip: asString(rec.tip, fb.tip)
+                  };
+              })
+            : defaultTutSlides;
 
     return {
         tagline: asString(rawCopy.tagline, ''),
@@ -248,6 +285,7 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
         taskWaveFormat: asString(rawCopy.taskWaveFormat, '{waves} Wave'),
         taskCtaPlay: asString(rawCopy.taskCtaPlay, 'PLAY'),
         taskCtaDone: asString(rawCopy.taskCtaDone, 'DONE'),
+        taskCtaReplay: asString(rawCopy.taskCtaReplay, 'REPLAY'),
         taskCtaLocked: asString(rawCopy.taskCtaLocked, 'LOCKED'),
         backToTitleButton: asString(rawCopy.backToTitleButton, '< BACK'),
         soundOnLabel: asString(rawCopy.soundOnLabel, 'SFX ON'),
@@ -268,9 +306,19 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
         helperEnemyDefend: asString(rawCopy.helperEnemyDefend, ''),
         helperEnemyAct: asString(rawCopy.helperEnemyAct, '{enemyName}: {intentLabel}'),
         helperCardInspect: asString(rawCopy.helperCardInspect, 'Tap again or swipe up to play!'),
+        helperCardInspectFormat: asString(rawCopy.helperCardInspectFormat, '{cardName}: {description}'),
+        dragPlayHint: asString(rawCopy.dragPlayHint, 'RELEASE TO PLAY!'),
+        exitConfirmTitle: asString(rawCopy.exitConfirmTitle, 'LEAVE BATTLE?'),
+        exitConfirmBody: asString(rawCopy.exitConfirmBody, 'Current battle progress will be lost.'),
+        exitConfirmYes: asString(rawCopy.exitConfirmYes, 'LEAVE'),
+        exitConfirmNo: asString(rawCopy.exitConfirmNo, 'KEEP PLAYING'),
         deckPileLabel: asString(rawCopy.deckPileLabel, 'Deck {count}'),
         discardPileLabel: asString(rawCopy.discardPileLabel, 'Disc {count}'),
         portalInviteQuote: asString(rawCopy.portalInviteQuote, ''),
+        portalTapHint: asString(rawCopy.portalTapHint, 'TAP PORTAL!'),
+        deckModalTitle: asString(rawCopy.deckModalTitle, 'DRAW PILE'),
+        discardModalTitle: asString(rawCopy.discardModalTitle, 'DISCARD PILE'),
+        emptyPileText: asString(rawCopy.emptyPileText, 'Pile is empty.'),
         floatCritFormat: asString(rawCopy.floatCritFormat, 'CRIT -{value}!'),
         floatDamageFormat: asString(rawCopy.floatDamageFormat, '-{value}'),
         floatBlockFormat: asString(rawCopy.floatBlockFormat, '+{value} BLK'),
@@ -282,6 +330,8 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
         defeatTitle: asString(rawCopy.defeatTitle, 'SHIFT FAILED!'),
         receiptHeader: asString(rawCopy.receiptHeader, 'SHIFT RECEIPT'),
         receiptFooter: asString(rawCopy.receiptFooter, ''),
+        receiptStampVictory: asString(rawCopy.receiptStampVictory, 'SERVED!'),
+        receiptStampDefeat: asString(rawCopy.receiptStampDefeat, 'VOID'),
         receiptLabels: {
             menu: asString(rawLabels.menu, 'Menu'),
             monster: asString(rawLabels.monster, 'Monster'),
@@ -294,20 +344,52 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
             note: asString(rawLabels.note, 'Note')
         },
         nextTaskButton: asString(rawCopy.nextTaskButton, 'NEXT'),
+        nextOrderDirectButton: asString(rawCopy.nextOrderDirectButton, 'NEXT ORDER'),
         retryButton: asString(rawCopy.retryButton, 'RETRY'),
         backToBoardButton: asString(rawCopy.backToBoardButton, asString(rawCopy.nextTaskButton, 'BOARD')),
         intentTooltips: {
             ATTACK: asString(rawTooltips.ATTACK, '{value} DMG'),
             HEAVY_ATTACK: asString(rawTooltips.HEAVY_ATTACK, '{value} DMG'),
             BLOCK: asString(rawTooltips.BLOCK, '+{value} BLK')
+        },
+        tutorialUi: {
+            headerTitle: asString(rawTut.headerTitle, 'GAMEPLAY TUTORIAL'),
+            prevButton: asString(rawTut.prevButton, '< PREV'),
+            nextButton: asString(rawTut.nextButton, 'NEXT >'),
+            doneButton: asString(rawTut.doneButton, 'DONE'),
+            tipPrefix: asString(rawTut.tipPrefix, 'Tip: '),
+            visualLabels: {
+                attack: asString(rawTutVisual.attack, 'Red\nAttack'),
+                block: asString(rawTutVisual.block, 'Blue\nBlock'),
+                heal: asString(rawTutVisual.heal, 'Green\nHeal'),
+                buff: asString(rawTutVisual.buff, 'Gold\n2x ATK'),
+                intentAttack: asString(rawTutVisual.intentAttack, 'Attack\nBlock up'),
+                intentHeavy: asString(rawTutVisual.intentHeavy, 'Heavy\nDefend!'),
+                intentBlock: asString(rawTutVisual.intentBlock, 'Guard\nStrike!')
+            },
+            slides: tutorialSlides
         }
     };
 }
 
-function normalizeUiLayout(rawLayout: Record<string, unknown>): UiLayoutConfig {
+function normalizeUiLayout(rawLayout: Record<string, unknown>, rawCopy: Record<string, unknown>, palette: ThemePalette): UiLayoutConfig {
     const title = asRecord(rawLayout.title);
     const board = asRecord(rawLayout.orderBoard);
     const battle = asRecord(rawLayout.battle);
+    const mascot = asRecord(title.mascot);
+    const rawQuotes = Array.isArray(mascot.quotes)
+        ? mascot.quotes.filter((q): q is string => typeof q === 'string' && q.trim().length > 0)
+        : [];
+    const fallbackQuote = asString(rawCopy.portalInviteQuote, '');
+    const quotes =
+        rawQuotes.length > 0
+            ? rawQuotes
+            : fallbackQuote
+              ? [fallbackQuote]
+              : ['Tap portal to begin!'];
+    const rawAssetMode = asString(mascot.assetMode, 'auto');
+    const assetMode: 'auto' | 'portrait' | 'spritesheet' =
+        rawAssetMode === 'portrait' || rawAssetMode === 'spritesheet' ? rawAssetMode : 'auto';
 
     return {
         title: {
@@ -318,7 +400,22 @@ function normalizeUiLayout(rawLayout: Record<string, unknown>): UiLayoutConfig {
             portalFrameWidth: Math.max(16, asNumber(title.portalFrameWidth, 96)),
             portalFrameHeight: Math.max(16, asNumber(title.portalFrameHeight, 96)),
             portalFrameCount: Math.max(1, asNumber(title.portalFrameCount, 6)),
-            portalGlowColor: asString(title.portalGlowColor, '#4FA8F5')
+            portalGlowColor: asString(title.portalGlowColor, '#4FA8F5'),
+            mascot: {
+                enabled: asBoolean(mascot.enabled, true),
+                interactive: asBoolean(mascot.interactive, true),
+                assetMode,
+                spriteKeyOverride: asString(mascot.spriteKeyOverride, ''),
+                showAura: asBoolean(mascot.showAura, true),
+                auraColor: asString(mascot.auraColor, palette.accent),
+                idleBobPx: Math.max(0, asNumber(mascot.idleBobPx, 4)),
+                idleBobMs: Math.max(400, asNumber(mascot.idleBobMs, 1400)),
+                tapBounceScale: Math.max(1.01, asNumber(mascot.tapBounceScale, 1.09)),
+                autoCollapseMs: Math.max(0, asNumber(mascot.autoCollapseMs, 4500)),
+                tapSfxKey: asString(mascot.tapSfxKey, 'sfx_ui_tap'),
+                idleHintText: asString(mascot.idleHintText, '...'),
+                quotes
+            }
         },
         orderBoard: {
             enableOrderBoard: asBoolean(board.enableOrderBoard, true),
@@ -717,7 +814,7 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
         ui: {
             components: normalizeUiComponents(asRecord(rawUi.components), palette),
             icons: uiIcons,
-            layout: normalizeUiLayout(asRecord(rawUi.layout)),
+            layout: normalizeUiLayout(asRecord(rawUi.layout), asRecord(rawUi.copy), palette),
             copy: normalizeUiCopy(asRecord(rawUi.copy))
         },
         rules,

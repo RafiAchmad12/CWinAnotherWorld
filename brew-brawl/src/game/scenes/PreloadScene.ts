@@ -5,7 +5,7 @@ import {
     clearGeneratedFallbackTextures,
     ensureProceduralFallbacks
 } from '../graphics/ProceduralAssetGenerator';
-import { resolveFontFamily } from '../graphics/ThemedUI';
+import { fadeInScene, resolveFontFamily } from '../graphics/ThemedUI';
 import { emitGameOutput } from '../systems/EventBus';
 import { GameStore } from '../systems/GameStore';
 
@@ -42,6 +42,7 @@ export class PreloadScene extends Scene {
         const h = config.render.logicalHeight;
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
+        fadeInScene(this, config, 160);
         clearGeneratedFallbackTextures(this);
 
         const prevImageUrls =
@@ -68,11 +69,21 @@ export class PreloadScene extends Scene {
 
         const fill: GameObjects.Graphics = this.add.graphics();
         const titleTxt = this.add
-            .text(w / 2, barY - 48, config.meta.gameTitle, {
+            .text(w / 2, barY - 58, config.meta.gameTitle, {
                 fontFamily: resolveFontFamily(config),
-                fontSize: '28px',
+                fontSize: '34px',
                 fontStyle: 'bold',
-                color: p.accent
+                color: p.accent,
+                stroke: p.ink,
+                strokeThickness: 6
+            })
+            .setOrigin(0.5);
+        const brandTxt = this.add
+            .text(w / 2, barY - 24, config.meta.brandName.trim(), {
+                fontFamily: resolveFontFamily(config),
+                fontSize: '15px',
+                fontStyle: 'bold',
+                color: p.textLight
             })
             .setOrigin(0.5);
 
@@ -176,6 +187,7 @@ export class PreloadScene extends Scene {
         this.registry.set(LOADED_AUDIO_URLS_KEY, nextAudioUrls);
 
         this.events.once('shutdown', () => {
+            brandTxt.destroy();
             titleTxt.destroy();
             fill.destroy();
             box.destroy();
@@ -239,16 +251,20 @@ export class PreloadScene extends Scene {
                 this.textures.get(key).setFilter(Textures.FilterMode.NEAREST);
             }
             if (!sheet.animations) continue;
+            const tex = this.textures.get(key);
+            const maxFrameIdx = Math.max(0, tex.frameTotal - 2);
             for (const [animName, anim] of Object.entries(sheet.animations)) {
                 const fullKey = `${key}:${animName}`;
                 if (this.anims.exists(fullKey)) {
                     this.anims.remove(fullKey);
                 }
+                const safeStart = Math.min(Math.max(0, anim.start), maxFrameIdx);
+                const safeEnd = Math.min(Math.max(safeStart, anim.end), maxFrameIdx);
                 this.anims.create({
                     key: fullKey,
                     frames: this.anims.generateFrameNumbers(key, {
-                        start: anim.start,
-                        end: anim.end
+                        start: safeStart,
+                        end: safeEnd
                     }),
                     frameRate: anim.frameRate,
                     repeat: anim.repeat

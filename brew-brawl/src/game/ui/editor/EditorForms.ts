@@ -441,6 +441,27 @@ export class NonItEditorController {
                         })
                 ),
                 createToggleSwitchField(
+                    'Maskot Interaktif di Layar Awal',
+                    cfg.ui.layout.title.mascot.interactive,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            const t = this.ensureObj(lay, 'title');
+                            this.ensureObj(t, 'mascot').interactive = val;
+                        }),
+                    'Bubble chat hanya muncul penuh saat maskot ditekan (idle tampil "...")'
+                ),
+                createToggleSwitchField(
+                    'Aura Dinamis Maskot Layar Awal',
+                    cfg.ui.layout.title.mascot.showAura,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            const t = this.ensureObj(lay, 'title');
+                            this.ensureObj(t, 'mascot').showAura = val;
+                        })
+                ),
+                createToggleSwitchField(
                     'Papan Daftar Pesanan (Order Board)',
                     cfg.ui.layout.orderBoard.enableOrderBoard,
                     (val) =>
@@ -580,11 +601,21 @@ export class NonItEditorController {
             for (const f of grp.fields) {
                 const val = c[f.key];
                 if (typeof val !== 'string') continue;
-                grid.appendChild(
+                    grid.appendChild(
                     createTextField(f.label, val, (next) =>
                         this.cb.commitMutation((d) => {
                             const ui = this.ensureObj(d, 'ui');
                             this.ensureObj(ui, 'copy')[f.key] = next;
+                            if (f.key === 'portalInviteQuote') {
+                                const lay = this.ensureObj(ui, 'layout');
+                                const t = this.ensureObj(lay, 'title');
+                                const m = this.ensureObj(t, 'mascot');
+                                const prevQuotes = Array.isArray(m.quotes) ? [...(m.quotes as string[])] : [];
+                                if (next.trim()) {
+                                    prevQuotes[0] = next;
+                                    m.quotes = prevQuotes;
+                                }
+                            }
                         })
                     )
                 );

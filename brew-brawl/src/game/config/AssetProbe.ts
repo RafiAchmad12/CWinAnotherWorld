@@ -10,8 +10,9 @@ async function isRealAssetAvailable(url: string): Promise<boolean> {
     if (!url || typeof fetch === 'undefined') return false;
     if (url.startsWith('blob:') || url.startsWith('data:')) return true;
 
+    const isRemoteHttp = url.startsWith('http://') || url.startsWith('https://');
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 4000);
+    const timer = window.setTimeout(() => controller.abort(), 1500);
 
     try {
         let res = await fetch(url, { method: 'HEAD', signal: controller.signal });
@@ -28,6 +29,10 @@ async function isRealAssetAvailable(url: string): Promise<boolean> {
         return true;
     } catch {
         window.clearTimeout(timer);
+        // Allow external CDN URLs to attempt Phaser load (CORS on HEAD may fail while <img> succeeds)
+        if (isRemoteHttp && /\.(png|jpe?g|webp|gif|svg|mp3|wav|ogg|m4a)(\?|$)/i.test(url)) {
+            return true;
+        }
         return false;
     }
 }

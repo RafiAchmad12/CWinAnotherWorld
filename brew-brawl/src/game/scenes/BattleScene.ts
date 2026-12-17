@@ -4,6 +4,7 @@ import {
     createEntityDisplay,
     createNineSliceButton,
     createPanel,
+    fadeInScene,
     playEntityAnim,
     resolveFontFamily,
     ThemedButtonHandle
@@ -22,8 +23,10 @@ interface BattleSceneInitData {
 }
 
 interface FanCardEntry {
-    container: GameObjects.Container;
+    container: GameObjects.RenderTexture | GameObjects.Container;
     handIndex: number;
+    cardName: string;
+    cardDesc: string;
     baseX: number;
     baseY: number;
     baseAngle: number;
@@ -40,6 +43,20 @@ interface ActiveCardGesture {
     wasInspectedOnDown: boolean;
     isDragging: boolean;
     canAfford: boolean;
+}
+
+interface AmbientMote {
+    sprite: GameObjects.Image;
+    vx: number;
+    vy: number;
+    phase: number;
+    baseAlpha: number;
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+    pulseSpeed: number;
+    spinSpeed: number;
 }
 
 export class BattleScene extends Scene {
@@ -74,6 +91,8 @@ export class BattleScene extends Scene {
     private heroHpText!: GameObjects.Text;
     private heroShieldBadge!: GameObjects.Container;
     private heroShieldText!: GameObjects.Text;
+    private heroBuffBadge!: GameObjects.Container;
+    private heroBuffText!: GameObjects.Text;
 
     private enemyContainer!: GameObjects.Container;
     private enemySprite!: GameObjects.Sprite;
@@ -95,14 +114,22 @@ export class BattleScene extends Scene {
     private intentTooltipText!: GameObjects.Text;
     private tooltipHideTimer?: Phaser.Time.TimerEvent;
 
-    // Hand
+    // Hand & Modals
     private handContainer!: GameObjects.Container;
     private fxLayer!: GameObjects.Container;
+    private dropZoneOverlay!: GameObjects.Container;
+    private dropZoneBg!: GameObjects.Rectangle;
+    private dropZoneLabelBg!: GameObjects.Rectangle;
+    private exitConfirmOverlay?: GameObjects.Container;
+    private pileModalOverlay?: GameObjects.Container;
     private drawPileText!: GameObjects.Text;
     private discardPileText!: GameObjects.Text;
     private handCardEntries: FanCardEntry[] = [];
     private inspectedHandIndex: number | null = null;
     private activeCardGesture: ActiveCardGesture | null = null;
+    private lastDropZoneInPlay: boolean | null = null;
+    private ambientMotes: AmbientMote[] = [];
+    private lastHandSignature = '';
 
     constructor() {
         super('BattleScene');
@@ -138,6 +165,8 @@ export class BattleScene extends Scene {
         }
         const task = this.engine.getState().task;
         this.isAnimating = false;
+        this.ambientMotes = [];
+        this.lastHandSignature = '';
 
         const w = config.render.logicalWidth;
         const h = config.render.logicalHeight;
@@ -152,6 +181,7 @@ export class BattleScene extends Scene {
         this.handHeight = h - this.handTopY;
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
+        fadeInScene(this, config, 180);
 
         const bgmKey = task.stageOverride?.bgmKey ?? 'bgm_battle';
         AudioManager.startBgm(this, bgmKey, config);
@@ -172,13 +202,36 @@ export class BattleScene extends Scene {
         this.buildStage(w, task);
         this.buildActionStrip(w, stripH);
         this.buildHandZone(w);
+        this.buildDropZoneOverlay(w);
 
         this.fxLayer = this.add.container(0, 0).setDepth(30);
         this.setupHandGestureListeners();
 
-        this.refreshAllUI();
+        this.refreshAllUI(true);
         if (!isLiveSyncRestore) {
             this.showTurnBanner(config.ui.copy.turnBannerPlayer, config.theme.palette.accent);
+        }
+    }
+
+    public update(time: number, delta: number): void {
+        if (this.ambientMotes.length === 0) return;
+        const dt = Math.min(0.05, delta * 0.001);
+        const t = time * 0.001;
+        for (let i = 0; i < this.ambientMotes.length; i++) {
+            const m = this.ambientMotes[i];
+            const s = m.sprite;
+            s.x += m.vx * dt;
+            s.y += m.vy * dt;
+            if (m.spinSpeed !== 0) {
+                s.angle += m.spinSpeed * dt;
+            }
+            if (m.pulseSpeed > 0) {
+                s.alpha = m.baseAlpha * (0.45 + 0.55 * Math.sin(t * m.pulseSpeed + m.phase));
+            }
+            if (s.x < m.minX) s.x = m.maxX;
+            else if (s.x > m.maxX) s.x = m.minX;
+            if (s.y < m.minY) s.y = m.maxY;
+            else if (s.y > m.maxY) s.y = m.minY;
         }
     }
 
@@ -229,8 +282,13 @@ export class BattleScene extends Scene {
             iconKey: config.ui.icons.back,
             iconSize: 28,
             onClick: () => {
-                if (this.isAnimating) return;
+                if (this.isAnimating || this.exitConfirmOverlay) return;
                 AudioManager.playSfx(this, 'sfx_ui_tap');
+                const state = this.engine.getState();
+                if (state.status === 'PLAYER_TURN' && (state.turn > 1 || state.heroHp < state.heroMaxHp || state.energy < state.maxEnergy)) {
+                    this.openExitConfirmModal();
+                    return;
+                }
                 if (config.ui.layout.orderBoard.enableOrderBoard) {
                     this.scene.start('OrderBoardScene');
                 } else {
@@ -345,9 +403,10 @@ export class BattleScene extends Scene {
         this.heroBaseY = unitBottomY - 88;
         this.enemyBaseY = unitBottomY - 88;
 
-        // Hero Unit
+        // Hero Unit + Ground Shadow
         this.heroContainer = this.add.container(this.heroBaseX, this.heroBaseY).setDepth(6);
         const heroScale = config.ui.layout.battle.heroScale;
+        const heroGroundShadow = this.add.ellipse(0, 72, 134 * heroScale, 28, hexToNumber(p.ink), 0.36);
         this.heroSprite = createEntityDisplay(
             this,
             0,
@@ -356,7 +415,7 @@ export class BattleScene extends Scene {
             156 * heroScale,
             156 * heroScale
         );
-        this.heroContainer.add(this.heroSprite);
+        this.heroContainer.add([heroGroundShadow, this.heroSprite]);
 
         this.tweens.add({
             targets: this.heroSprite,
@@ -367,6 +426,23 @@ export class BattleScene extends Scene {
             ease: 'Stepped',
             easeParams: [2]
         });
+
+        // Hero Buff Aura Badge (Visible when Next Attack Multiplier > 1)
+        this.heroBuffBadge = this.add.container(-58, -78).setDepth(8).setVisible(false);
+        const hBuffBg = this.add
+            .rectangle(0, 0, 96, 32, hexToNumber(p.cardBuff))
+            .setStrokeStyle(3, hexToNumber(p.ink));
+        const hBuffIcon = this.add.image(-28, 0, config.ui.icons.buff).setDisplaySize(20, 20);
+        this.heroBuffText = this.add
+            .text(12, 0, '2x', {
+                fontFamily: font,
+                fontSize: '14px',
+                fontStyle: 'bold',
+                color: p.ink
+            })
+            .setOrigin(0.5);
+        this.heroBuffBadge.add([hBuffBg, hBuffIcon, this.heroBuffText]);
+        this.heroContainer.add(this.heroBuffBadge);
 
         // Hero Shield Badge
         this.heroShieldBadge = this.add.container(64, 42).setDepth(8).setVisible(false);
@@ -419,9 +495,10 @@ export class BattleScene extends Scene {
             .setOrigin(0.5)
             .setDepth(8);
 
-        // Enemy Unit
+        // Enemy Unit + Ground Shadow
         this.enemyContainer = this.add.container(this.enemyBaseX, this.enemyBaseY).setDepth(6);
         const enemyScale = config.ui.layout.battle.enemyScale;
+        const enemyGroundShadow = this.add.ellipse(0, 72, 134 * enemyScale, 28, hexToNumber(p.ink), 0.36);
         this.enemySprite = createEntityDisplay(
             this,
             0,
@@ -430,7 +507,7 @@ export class BattleScene extends Scene {
             156 * enemyScale,
             156 * enemyScale
         );
-        this.enemyContainer.add(this.enemySprite);
+        this.enemyContainer.add([enemyGroundShadow, this.enemySprite]);
 
         this.tweens.add({
             targets: this.enemySprite,
@@ -475,30 +552,46 @@ export class BattleScene extends Scene {
                 strokeThickness: 3
             })
             .setOrigin(0.5);
-        this.intentContainer.add([this.intentBg, this.intentIcon, this.intentValueText]);
+        const intentHintDot = this.add
+            .rectangle(54, -18, 22, 22, hexToNumber(p.accent))
+            .setStrokeStyle(2, hexToNumber(p.ink));
+        const intentHintTxt = this.add
+            .text(54, -18, '?', {
+                fontFamily: font,
+                fontSize: '13px',
+                fontStyle: 'bold',
+                color: p.ink
+            })
+            .setOrigin(0.5);
+        this.intentContainer.add([this.intentBg, this.intentIcon, this.intentValueText, intentHintDot, intentHintTxt]);
         this.intentContainer.setSize(136, 60);
         this.intentContainer.setInteractive({ useHandCursor: true });
         this.intentContainer.on('pointerup', () => {
             AudioManager.playSfx(this, 'sfx_ui_tap');
-            this.showIntentTooltip();
+            if (this.intentTooltipContainer.visible) {
+                this.intentTooltipContainer.setVisible(false);
+                if (this.tooltipHideTimer) this.tooltipHideTimer.remove(false);
+            } else {
+                this.showIntentTooltip();
+            }
         });
 
         // Intent Tooltip
         this.intentTooltipContainer = this.add
-            .container(this.enemyBaseX - 30, this.enemyBaseY - 178)
+            .container(this.enemyBaseX - 36, this.enemyBaseY - 184)
             .setDepth(25)
             .setVisible(false);
         const ttBg = this.add
-            .rectangle(0, 0, 320, 62, hexToNumber(p.ink), 0.94)
+            .rectangle(0, 0, 360, 78, hexToNumber(p.ink), 0.94)
             .setStrokeStyle(3, hexToNumber(p.accent));
         this.intentTooltipText = this.add
             .text(0, 0, '', {
                 fontFamily: font,
-                fontSize: '13px',
+                fontSize: '16px',
                 fontStyle: 'bold',
                 color: p.textLight,
                 align: 'center',
-                wordWrap: { width: 298 }
+                wordWrap: { width: 332 }
             })
             .setOrigin(0.5);
         this.intentTooltipContainer.add([ttBg, this.intentTooltipText]);
@@ -570,166 +663,71 @@ export class BattleScene extends Scene {
         const p = GameStore.getConfig().theme.palette;
         const stageTop = this.stageTopY;
         const stageH = this.stageHeight;
+        const minY = stageTop + 28;
+        const maxY = stageTop + Math.round(stageH * 0.72);
         const ambientLayer = this.add.container(0, 0).setDepth(3);
+        const moteCount = 6;
 
-        if (mode === 'fireflies') {
-            const runeGlow = this.add.ellipse(w / 2, stageTop + stageH * 0.48, 86, 124, hexToNumber(p.shieldBar), 0.18);
-            ambientLayer.add(runeGlow);
-            this.tweens.add({
-                targets: runeGlow,
-                alpha: 0.36,
-                scaleX: 1.15,
-                scaleY: 1.1,
-                duration: 1500,
-                yoyo: true,
-                repeat: -1,
-                ease: 'Sine.easeInOut'
-            });
-            for (let i = 0; i < 12; i++) {
-                const fx = 34 + ((i * 63) % (w - 68));
-                const fy = stageTop + 42 + ((i * 47) % Math.round(stageH * 0.68));
-                const col = i % 3 === 0 ? hexToNumber(p.textLight) : i % 2 === 0 ? hexToNumber(p.shieldBar) : hexToNumber(p.cardUtility);
-                const halo = this.add.circle(fx, fy, 9, col, 0.22);
-                const dot = this.add.rectangle(fx, fy, 6, 6, col);
-                ambientLayer.add([halo, dot]);
-                this.tweens.add({
-                    targets: [halo, dot],
-                    x: fx + (i % 2 === 0 ? 22 : -22),
-                    y: fy - 18 - (i % 3) * 8,
-                    alpha: 0.25,
-                    duration: 1600 + (i % 4) * 380,
-                    yoyo: true,
-                    repeat: -1,
-                    ease: 'Sine.easeInOut',
-                    delay: i * 170
-                });
-            }
-            return;
-        }
+        for (let i = 0; i < moteCount; i++) {
+            const x = 48 + ((i * 112) % (w - 96));
+            const y = minY + ((i * 67) % Math.max(40, maxY - minY));
+            let color = hexToNumber(p.secondary);
+            let scale = 1.6;
+            let vx = 0;
+            let vy = -18;
+            let baseAlpha = 0.4;
+            let pulseSpeed = 2.2;
+            let spinSpeed = 0;
 
-        if (mode === 'dust') {
-            const sunHaze = this.add.ellipse(w / 2, stageTop + stageH * 0.38, 170, 90, hexToNumber(p.accent), 0.14);
-            ambientLayer.add(sunHaze);
-            this.tweens.add({
-                targets: sunHaze,
-                alpha: 0.28,
-                scaleX: 1.18,
-                duration: 1800,
-                yoyo: true,
-                repeat: -1,
-                ease: 'Sine.easeInOut'
-            });
-            for (let i = 0; i < 10; i++) {
-                const startX = -20 - (i % 3) * 40;
-                const sy = stageTop + 70 + ((i * 49) % Math.round(stageH * 0.65));
-                const dust = this.add.rectangle(startX, sy, 14 + (i % 3) * 8, 4, hexToNumber(i % 2 === 0 ? p.accent : p.primary), 0.42);
-                ambientLayer.add(dust);
-                this.tweens.add({
-                    targets: dust,
-                    x: w + 40,
-                    y: sy + (i % 2 === 0 ? -12 : 10),
-                    alpha: 0.08,
-                    duration: 2100 + (i % 4) * 450,
-                    repeat: -1,
-                    delay: i * 240
-                });
+            if (mode === 'fireflies') {
+                color = hexToNumber(i % 2 === 0 ? p.shieldBar : p.cardUtility);
+                scale = 2.0;
+                vx = i % 2 === 0 ? 12 : -12;
+                vy = -8;
+                baseAlpha = 0.75;
+                pulseSpeed = 2.6;
+            } else if (mode === 'dust') {
+                color = hexToNumber(i % 2 === 0 ? p.accent : p.primary);
+                scale = 1.5;
+                vx = 36 + (i % 3) * 10;
+                vy = -4;
+                baseAlpha = 0.45;
+                pulseSpeed = 1.5;
+            } else if (mode === 'breeze') {
+                color = hexToNumber(i % 2 === 0 ? p.hpBarHero : p.accent);
+                scale = 1.7;
+                vx = -(38 + (i % 3) * 12);
+                vy = 18;
+                baseAlpha = 0.72;
+                pulseSpeed = 0;
+                spinSpeed = 65;
+            } else if (mode === 'embers') {
+                color = hexToNumber(i % 2 === 0 ? p.accent : p.hpBarEnemy);
+                scale = i % 2 === 0 ? 1.8 : 1.3;
+                vx = i % 2 === 0 ? 10 : -10;
+                vy = -(28 + (i % 3) * 10);
+                baseAlpha = 0.85;
+                pulseSpeed = 3.2;
             }
-            return;
-        }
 
-        if (mode === 'breeze') {
-            for (let cIdx = 0; cIdx < 3; cIdx++) {
-                const cy = stageTop + 42 + cIdx * 36;
-                const startX = 60 + cIdx * 210;
-                const wisp = this.add.rectangle(startX, cy, 88 + cIdx * 22, 14, hexToNumber(p.textLight), 0.24);
-                ambientLayer.add(wisp);
-                this.tweens.add({
-                    targets: wisp,
-                    x: w + 90,
-                    duration: 9000 + cIdx * 1800,
-                    repeat: -1,
-                    onRepeat: () => {
-                        wisp.x = -90;
-                    }
-                });
-            }
-            for (let i = 0; i < 10; i++) {
-                const sx = w + 16 + (i % 4) * 32;
-                const sy = stageTop + 36 + ((i * 53) % Math.round(stageH * 0.56));
-                const leaf = this.add
-                    .rectangle(sx, sy, 7, 5, hexToNumber(i % 2 === 0 ? p.hpBarHero : p.accent), 0.78)
-                    .setAngle(25);
-                ambientLayer.add(leaf);
-                this.tweens.add({
-                    targets: leaf,
-                    x: -30,
-                    y: sy + 95,
-                    angle: 190,
-                    duration: 3200 + (i % 4) * 520,
-                    repeat: -1,
-                    delay: i * 310
-                });
-            }
-            return;
-        }
-
-        if (mode === 'embers') {
-            const magmaGlow = this.add.rectangle(w / 2, stageTop + stageH * 0.62, w, 96, hexToNumber(p.hpBarEnemy), 0.14);
-            ambientLayer.add(magmaGlow);
-            this.tweens.add({
-                targets: magmaGlow,
-                alpha: 0.3,
-                duration: 1100,
-                yoyo: true,
-                repeat: -1,
-                ease: 'Sine.easeInOut'
-            });
-            for (let i = 0; i < 14; i++) {
-                const ex = 28 + ((i * 51) % (w - 56));
-                const startY = stageTop + Math.round(stageH * 0.68) + (i % 3) * 14;
-                const col = i % 3 === 0 ? hexToNumber(p.accent) : i % 2 === 0 ? hexToNumber(p.primary) : hexToNumber(p.hpBarEnemy);
-                const ember = this.add.rectangle(ex, startY, i % 3 === 0 ? 7 : 5, i % 3 === 0 ? 7 : 5, col, 0.92);
-                ambientLayer.add(ember);
-                this.tweens.add({
-                    targets: ember,
-                    x: ex + (i % 2 === 0 ? 28 : -28),
-                    y: stageTop + 26 + (i % 4) * 24,
-                    alpha: 0.08,
-                    scale: 0.4,
-                    duration: 1700 + (i % 5) * 340,
-                    repeat: -1,
-                    ease: 'Quad.easeOut',
-                    delay: i * 160
-                });
-            }
-            return;
-        }
-
-        // Default Café cozy warm steam & lamp flicker
-        for (const lx of [236, 484]) {
-            const lampHalo = this.add.circle(lx, stageTop + 56, 36, hexToNumber(p.accent), 0.14);
-            ambientLayer.add(lampHalo);
-            this.tweens.add({
-                targets: lampHalo,
-                alpha: 0.26,
-                scale: 1.12,
-                duration: 1400,
-                yoyo: true,
-                repeat: -1
-            });
-        }
-        for (let i = 0; i < 6; i++) {
-            const sx = 240 + i * 48;
-            const sy = stageTop + Math.round(stageH * 0.56);
-            const steam = this.add.rectangle(sx, sy, 8, 8, hexToNumber(p.secondary), 0.3);
-            ambientLayer.add(steam);
-            this.tweens.add({
-                targets: steam,
-                y: sy - 64,
-                alpha: 0,
-                duration: 2100 + i * 240,
-                repeat: -1,
-                delay: i * 320
+            const sprite = this.add
+                .image(x, y, 'fx_pixel_particle')
+                .setTint(color)
+                .setScale(scale)
+                .setAlpha(baseAlpha);
+            ambientLayer.add(sprite);
+            this.ambientMotes.push({
+                sprite,
+                vx,
+                vy,
+                phase: i * 1.1,
+                baseAlpha,
+                minX: -16,
+                maxX: w + 16,
+                minY,
+                maxY,
+                pulseSpeed,
+                spinSpeed
             });
         }
     }
@@ -813,35 +811,46 @@ export class BattleScene extends Scene {
         });
 
         // Subtle arched felt groove behind the card fan
-        const archShadow = this.add
+        this.add
             .ellipse(w / 2, this.handTopY + this.handHeight - 40, w * 0.92, 160, hexToNumber(p.bgDark), 0.14)
             .setDepth(2);
-        void archShadow;
 
-        // Compact Draw & Discard pile pills in lower corners (clear of arched cards)
+        // Compact Draw & Discard pile pills in lower corners (tappable to peek cards)
         const pileY = this.handTopY + this.handHeight - 24;
-        this.add
-            .rectangle(76, pileY, 118, 30, hexToNumber(p.panelBg), 0.92)
+        const drawPileBtn = this.add
+            .rectangle(82, pileY, 132, 34, hexToNumber(p.panelBg), 0.92)
             .setStrokeStyle(3, hexToNumber(p.ink))
-            .setDepth(4);
+            .setDepth(4)
+            .setInteractive({ useHandCursor: true });
+        drawPileBtn.on('pointerup', () => {
+            if (this.isAnimating || this.activeCardGesture?.isDragging) return;
+            AudioManager.playSfx(this, 'sfx_ui_tap');
+            this.openPileModal('draw');
+        });
         this.drawPileText = this.add
-            .text(76, pileY, '', {
+            .text(82, pileY, '', {
                 fontFamily: font,
-                fontSize: '12px',
+                fontSize: '14px',
                 fontStyle: 'bold',
                 color: p.textPrimary
             })
             .setOrigin(0.5)
             .setDepth(5);
 
-        this.add
-            .rectangle(w - 76, pileY, 118, 30, hexToNumber(p.panelBg), 0.92)
+        const discardPileBtn = this.add
+            .rectangle(w - 82, pileY, 132, 34, hexToNumber(p.panelBg), 0.92)
             .setStrokeStyle(3, hexToNumber(p.ink))
-            .setDepth(4);
+            .setDepth(4)
+            .setInteractive({ useHandCursor: true });
+        discardPileBtn.on('pointerup', () => {
+            if (this.isAnimating || this.activeCardGesture?.isDragging) return;
+            AudioManager.playSfx(this, 'sfx_ui_tap');
+            this.openPileModal('discard');
+        });
         this.discardPileText = this.add
-            .text(w - 76, pileY, '', {
+            .text(w - 82, pileY, '', {
                 fontFamily: font,
-                fontSize: '12px',
+                fontSize: '14px',
                 fontStyle: 'bold',
                 color: p.textMuted
             })
@@ -851,7 +860,34 @@ export class BattleScene extends Scene {
         this.handContainer = this.add.container(0, 0).setDepth(15);
     }
 
-    private refreshAllUI(): void {
+    private buildDropZoneOverlay(w: number): void {
+        const config = GameStore.getConfig();
+        const p = config.theme.palette;
+        const font = resolveFontFamily(config);
+        const zoneY = this.stageTopY + this.stageHeight / 2;
+        const zoneH = Math.max(180, this.stageHeight - 24);
+
+        this.dropZoneOverlay = this.add.container(w / 2, zoneY).setDepth(28).setVisible(false);
+        this.dropZoneBg = this.add
+            .rectangle(0, 0, w - 28, zoneH, hexToNumber(p.accent), 0.08)
+            .setStrokeStyle(5, hexToNumber(p.accent), 0.85);
+        this.dropZoneLabelBg = this.add
+            .rectangle(0, -zoneH / 2 + 34, 420, 44, hexToNumber(p.ink), 0.92)
+            .setStrokeStyle(3, hexToNumber(p.accent));
+        const labelTxt = this.add
+            .text(0, -zoneH / 2 + 34, config.ui.copy.dragPlayHint, {
+                fontFamily: font,
+                fontSize: '16px',
+                fontStyle: 'bold',
+                color: p.accent,
+                align: 'center'
+            })
+            .setOrigin(0.5);
+
+        this.dropZoneOverlay.add([this.dropZoneBg, this.dropZoneLabelBg, labelTxt]);
+    }
+
+    private refreshAllUI(rebuildHand = false): void {
         const config = GameStore.getConfig();
         const state = this.engine.getState();
         const p = config.theme.palette;
@@ -935,14 +971,16 @@ export class BattleScene extends Scene {
         });
 
         if (state.nextAttackMultiplier > 1) {
+            const multText = formatCopy(config.ui.copy.buffActiveBadge, {
+                multiplier: state.nextAttackMultiplier
+            });
             this.buffPillContainer.setVisible(true);
-            this.buffPillText.setText(
-                formatCopy(config.ui.copy.buffActiveBadge, {
-                    multiplier: state.nextAttackMultiplier
-                })
-            );
+            this.buffPillText.setText(multText);
+            this.heroBuffBadge.setVisible(true);
+            this.heroBuffText.setText(multText);
         } else {
             this.buffPillContainer.setVisible(false);
+            this.heroBuffBadge.setVisible(false);
         }
 
         // End Turn Ready Pulse
@@ -984,7 +1022,9 @@ export class BattleScene extends Scene {
             this.updateDefaultHelperText();
         }
 
-        this.renderHand();
+        if (rebuildHand) {
+            this.renderHand();
+        }
     }
 
     private getCardAccentHex(category: CardCategory, hasBuffEffect: boolean): string {
@@ -1018,13 +1058,20 @@ export class BattleScene extends Scene {
     }
 
     private renderHand(): void {
+        const config = GameStore.getConfig();
+        const state = this.engine.getState();
+        const nextSig = `${this.isAnimating ? 1 : 0}|${state.energy}|${state.hand
+            .map((c) => c.uid)
+            .join(',')}`;
+        if (nextSig === this.lastHandSignature && this.handCardEntries.length === state.hand.length) {
+            return;
+        }
+        this.lastHandSignature = nextSig;
+
         this.handContainer.removeAll(true);
         this.handCardEntries = [];
         this.inspectedHandIndex = null;
         this.activeCardGesture = null;
-
-        const config = GameStore.getConfig();
-        const state = this.engine.getState();
         const p = config.theme.palette;
         const font = resolveFontFamily(config);
         const layout = config.ui.layout.battle;
@@ -1114,10 +1161,26 @@ export class BattleScene extends Scene {
             if (g.isDragging) {
                 g.entry.container.setPosition(g.entry.baseX + dx, g.entry.baseY + dy - 22);
                 g.entry.container.setAngle(PhaserMath.Clamp(dx * 0.04, -12, 12));
+
+                if (g.canAfford) {
+                    const inPlayZone = pointer.y < this.handTopY + 32 || dy < -95;
+                    if (this.lastDropZoneInPlay !== inPlayZone) {
+                        this.lastDropZoneInPlay = inPlayZone;
+                        const p = GameStore.getConfig().theme.palette;
+                        const activeCol = hexToNumber(inPlayZone ? p.success : p.accent);
+                        this.dropZoneOverlay.setVisible(true);
+                        this.dropZoneBg
+                            .setFillStyle(activeCol, inPlayZone ? 0.16 : 0.06)
+                            .setStrokeStyle(5, activeCol, inPlayZone ? 1 : 0.65);
+                        this.dropZoneLabelBg.setStrokeStyle(3, activeCol);
+                    }
+                }
             }
         };
 
         const onPointerUp = (pointer: Input.Pointer) => {
+            this.dropZoneOverlay.setVisible(false);
+            this.lastDropZoneInPlay = null;
             const g = this.activeCardGesture;
             if (!g) return;
             this.activeCardGesture = null;
@@ -1160,6 +1223,8 @@ export class BattleScene extends Scene {
         };
 
         const cancelGesture = () => {
+            this.dropZoneOverlay.setVisible(false);
+            this.lastDropZoneInPlay = null;
             if (!this.activeCardGesture) return;
             this.activeCardGesture = null;
             this.setInspectedCard(null);
@@ -1239,8 +1304,12 @@ export class BattleScene extends Scene {
 
         if (this.helperText && !this.isAnimating) {
             const inspectedEntry = this.handCardEntries.find((e) => e.handIndex === targetIndex);
-            if (inspectedEntry && inspectedEntry.canAfford) {
-                this.helperText.setText(config.ui.copy.helperCardInspect);
+            if (inspectedEntry) {
+                const formatted = formatCopy(config.ui.copy.helperCardInspectFormat, {
+                    cardName: inspectedEntry.cardName,
+                    description: inspectedEntry.cardDesc
+                });
+                this.helperText.setText(formatted || config.ui.copy.helperCardInspect);
             } else {
                 this.updateDefaultHelperText();
             }
@@ -1272,7 +1341,7 @@ export class BattleScene extends Scene {
         const stripeHex = this.getCardAccentHex(cardInstance.def.category, isBuffCard);
         const isPortraitFan = cardH > cardW;
 
-        const container = this.add.container(cx, cy).setAngle(baseAngle).setDepth(baseDepth);
+        const container = this.add.container(0, 0);
         const cardShadow = this.add.rectangle(4, 6, cardW, cardH, hexToNumber(inkHex), 0.35);
         container.add(cardShadow);
 
@@ -1306,14 +1375,14 @@ export class BattleScene extends Scene {
 
             // 1. Top-Left Energy Cost Orb (Always exposed in overlapping fan)
             const orbX = -halfW + 24;
-            const orbY = -halfH + 25;
+            const orbY = -halfH + 24;
             const costBox = this.add
                 .rectangle(orbX, orbY, 34, 34, hexToNumber(canAfford ? p.energyOrb : p.bgDark))
                 .setStrokeStyle(3, hexToNumber(inkHex));
             const costTxt = this.add
                 .text(orbX, orbY, String(cardInstance.def.cost), {
                     fontFamily: font,
-                    fontSize: '17px',
+                    fontSize: '19px',
                     fontStyle: 'bold',
                     color: canAfford ? p.ink : p.danger
                 })
@@ -1322,36 +1391,35 @@ export class BattleScene extends Scene {
 
             // 2. Top Card Name Header (Always visible along top edge)
             const nameTxt = this.add
-                .text(17, -halfH + 26, cardInstance.def.name, {
+                .text(17, -halfH + 25, cardInstance.def.name, {
                     fontFamily: font,
-                    fontSize: '11px',
+                    fontSize: '14px',
                     fontStyle: 'bold',
                     color: p.textLight,
                     stroke: p.ink,
                     strokeThickness: 4,
                     align: 'center',
-                    wordWrap: { width: cardW - 62, useAdvancedWrap: true }
+                    wordWrap: { width: cardW - 58, useAdvancedWrap: true }
                 })
                 .setOrigin(0.5);
             container.add(nameTxt);
 
-            // 3. Framed Pixel Icon Pedestal
-            const iconY = -22;
+            // 3. Translucent Pixel Icon Pedestal (lets card frame texture breathe)
+            const iconY = -28;
             const iconBox = this.add
-                .rectangle(0, iconY, 74, 74, hexToNumber(p.panelBg), 0.94)
-                .setStrokeStyle(3, hexToNumber(inkHex));
-            const iconTrim = this.add
-                .rectangle(0, iconY + 34, 70, 6, hexToNumber(stripeHex));
+                .rectangle(0, iconY, 64, 64, hexToNumber(p.panelBg), 0.72)
+                .setStrokeStyle(2, hexToNumber(inkHex));
+            const iconTrim = this.add.rectangle(0, iconY + 30, 60, 5, hexToNumber(stripeHex));
             const iconImg = this.add
-                .image(0, iconY - 2, cardInstance.def.iconKey)
-                .setDisplaySize(54, 54);
+                .image(0, iconY - 1, cardInstance.def.iconKey)
+                .setDisplaySize(50, 50);
             container.add([iconBox, iconTrim, iconImg]);
 
             // 4. Effect Value Badge
-            const pillY = 38;
+            const pillY = 26;
             const previewLabel = this.engine.getCardPreviewLabel(cardInstance.def);
             const pillBg = this.add
-                .rectangle(0, pillY, cardW - 28, 30, hexToNumber(stripeHex))
+                .rectangle(0, pillY, cardW - 34, 28, hexToNumber(stripeHex))
                 .setStrokeStyle(3, hexToNumber(inkHex));
             const pillTxt = this.add
                 .text(0, pillY, previewLabel, {
@@ -1365,18 +1433,20 @@ export class BattleScene extends Scene {
                 .setOrigin(0.5);
             container.add([pillBg, pillTxt]);
 
-            // 5. High-contrast description plate
-            const descY = 82;
+            // 5. Breathing Description Plate (62px tall so 3-line Indonesian copy fits cleanly)
+            const descY = 78;
             const descPlate = this.add
-                .rectangle(0, descY, cardW - 22, 50, hexToNumber(p.panelBg), 0.92)
+                .rectangle(0, descY, cardW - 24, 62, hexToNumber(p.panelBg), 0.86)
                 .setStrokeStyle(2, hexToNumber(inkHex));
             const descTxt = this.add
                 .text(0, descY, cardInstance.def.description, {
                     fontFamily: config.theme.typography.bodyFontFamily || font,
-                    fontSize: '11px',
+                    fontSize: '13px',
+                    fontStyle: 'bold',
                     color: p.textPrimary,
                     align: 'center',
-                    wordWrap: { width: cardW - 42, useAdvancedWrap: true }
+                    lineSpacing: -1,
+                    wordWrap: { width: cardW - 32, useAdvancedWrap: true }
                 })
                 .setOrigin(0.5);
             container.add([descPlate, descTxt]);
@@ -1445,13 +1515,27 @@ export class BattleScene extends Scene {
             container.add(descTxt);
         }
 
+        // Bake multi-layer card widget into a single GPU RenderTexture quad for 60fps dragging
+        const texW = cardW + 12;
+        const texH = cardH + 14;
+        const bakedCard = this.add
+            .renderTexture(cx, cy, texW, texH)
+            .setOrigin(0.5)
+            .setAngle(baseAngle)
+            .setDepth(baseDepth);
+        bakedCard.draw(container, cardW / 2 + 2, cardH / 2 + 2);
+        bakedCard.render();
+        container.destroy(true);
+
         if (!canAfford) {
-            container.setAlpha(Math.max(0.55, frameComp.states.disabledAlpha));
+            bakedCard.setAlpha(Math.max(0.55, frameComp.states.disabledAlpha));
         }
 
         const entry: FanCardEntry = {
-            container,
+            container: bakedCard,
             handIndex,
+            cardName: cardInstance.def.name,
+            cardDesc: cardInstance.def.description,
             baseX: cx,
             baseY: cy,
             baseAngle,
@@ -1460,16 +1544,16 @@ export class BattleScene extends Scene {
             canAfford
         };
 
-        container.setSize(cardW, cardH);
-        container.setInteractive({ useHandCursor: canAfford });
+        bakedCard.setSize(cardW, cardH);
+        bakedCard.setInteractive({ useHandCursor: canAfford });
 
-        container.on('pointerover', (pointer: Input.Pointer) => {
+        bakedCard.on('pointerover', (pointer: Input.Pointer) => {
             if (!pointer.wasTouch && !this.isAnimating && !this.activeCardGesture) {
                 this.setInspectedCard(handIndex);
             }
         });
 
-        container.on('pointerout', (pointer: Input.Pointer) => {
+        bakedCard.on('pointerout', (pointer: Input.Pointer) => {
             if (
                 !pointer.wasTouch &&
                 !this.isAnimating &&
@@ -1480,7 +1564,7 @@ export class BattleScene extends Scene {
             }
         });
 
-        container.on('pointerdown', (pointer: Input.Pointer) => {
+        bakedCard.on('pointerdown', (pointer: Input.Pointer) => {
             if (this.isAnimating || this.engine.getState().status !== 'PLAYER_TURN') return;
 
             const wasInspected = this.inspectedHandIndex === handIndex;
@@ -1514,9 +1598,199 @@ export class BattleScene extends Scene {
         if (this.tooltipHideTimer) {
             this.tooltipHideTimer.remove(false);
         }
-        this.tooltipHideTimer = this.time.delayedCall(2000, () => {
+        this.tooltipHideTimer = this.time.delayedCall(3200, () => {
             this.intentTooltipContainer.setVisible(false);
         });
+    }
+
+    private openExitConfirmModal(): void {
+        if (this.exitConfirmOverlay) return;
+        const config = GameStore.getConfig();
+        const p = config.theme.palette;
+        const w = config.render.logicalWidth;
+        const h = config.render.logicalHeight;
+        const font = resolveFontFamily(config);
+
+        const overlay = this.add.container(0, 0).setDepth(60);
+        const dim = this.add
+            .rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0.82)
+            .setInteractive();
+        const box = createPanel(this, w / 2, h / 2, 560, 340, config.ui.components.panel);
+
+        const titleTxt = this.add
+            .text(w / 2, h / 2 - 96, config.ui.copy.exitConfirmTitle, {
+                fontFamily: font,
+                fontSize: '24px',
+                fontStyle: 'bold',
+                color: p.primaryDark,
+                align: 'center',
+                wordWrap: { width: 500 }
+            })
+            .setOrigin(0.5);
+
+        const bodyTxt = this.add
+            .text(w / 2, h / 2 - 26, config.ui.copy.exitConfirmBody, {
+                fontFamily: font,
+                fontSize: '18px',
+                color: p.textPrimary,
+                align: 'center',
+                wordWrap: { width: 480 }
+            })
+            .setOrigin(0.5);
+
+        const closeModal = () => {
+            overlay.destroy(true);
+            this.exitConfirmOverlay = undefined;
+        };
+
+        const cancelBtn = createNineSliceButton({
+            scene: this,
+            x: w / 2 - 128,
+            y: h / 2 + 86,
+            width: 224,
+            height: 68,
+            component: config.ui.components.secondaryButton,
+            label: config.ui.copy.exitConfirmNo,
+            fontFamily: font,
+            fontSize: 18,
+            onClick: () => {
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                closeModal();
+            }
+        });
+
+        const confirmBtn = createNineSliceButton({
+            scene: this,
+            x: w / 2 + 128,
+            y: h / 2 + 86,
+            width: 224,
+            height: 68,
+            component: config.ui.components.primaryButton,
+            label: config.ui.copy.exitConfirmYes,
+            fontFamily: font,
+            fontSize: 18,
+            onClick: () => {
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                closeModal();
+                if (config.ui.layout.orderBoard.enableOrderBoard) {
+                    this.scene.start('OrderBoardScene');
+                } else {
+                    this.scene.start('TitleScene');
+                }
+            }
+        });
+
+        overlay.add([dim, box, titleTxt, bodyTxt, cancelBtn.container, confirmBtn.container]);
+        this.exitConfirmOverlay = overlay;
+    }
+
+    private openPileModal(kind: 'draw' | 'discard'): void {
+        if (this.pileModalOverlay || this.exitConfirmOverlay) return;
+        const config = GameStore.getConfig();
+        const p = config.theme.palette;
+        const w = config.render.logicalWidth;
+        const h = config.render.logicalHeight;
+        const font = resolveFontFamily(config);
+        const state = this.engine.getState();
+        const pile = kind === 'draw' ? state.drawPile : state.discardPile;
+        const titleStr = kind === 'draw' ? config.ui.copy.deckModalTitle : config.ui.copy.discardModalTitle;
+
+        const counts = new Map<string, { name: string; cost: number; count: number; iconKey: string }>();
+        for (const inst of pile) {
+            const existing = counts.get(inst.def.id);
+            if (existing) {
+                existing.count += 1;
+            } else {
+                counts.set(inst.def.id, {
+                    name: inst.def.name,
+                    cost: inst.def.cost,
+                    count: 1,
+                    iconKey: inst.def.iconKey
+                });
+            }
+        }
+        const entries = [...counts.values()].sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
+
+        const overlay = this.add.container(0, 0).setDepth(58);
+        const closeModal = () => {
+            overlay.destroy(true);
+            this.pileModalOverlay = undefined;
+        };
+
+        const dim = this.add
+            .rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0.78)
+            .setInteractive();
+        dim.on('pointerup', closeModal);
+
+        const modalH = Math.max(240, Math.min(620, 148 + entries.length * 64));
+        const box = createPanel(this, w / 2, h / 2, 580, modalH, config.ui.components.panel);
+        box.setInteractive();
+
+        const headerTxt = this.add
+            .text(w / 2, h / 2 - modalH / 2 + 48, `${titleStr} (${pile.length})`, {
+                fontFamily: font,
+                fontSize: '22px',
+                fontStyle: 'bold',
+                color: p.primaryDark
+            })
+            .setOrigin(0.5);
+
+        overlay.add([dim, box, headerTxt]);
+
+        if (entries.length === 0) {
+            const emptyTxt = this.add
+                .text(w / 2, h / 2, config.ui.copy.emptyPileText, {
+                    fontFamily: font,
+                    fontSize: '18px',
+                    color: p.textMuted
+                })
+                .setOrigin(0.5);
+            overlay.add(emptyTxt);
+        } else {
+            let rowY = h / 2 - modalH / 2 + 114;
+            for (const item of entries.slice(0, 7)) {
+                const rowBg = this.add
+                    .rectangle(w / 2, rowY, 504, 52, hexToNumber(p.secondary), 0.85)
+                    .setStrokeStyle(2, hexToNumber(p.ink));
+                const icon = this.add.image(w / 2 - 220, rowY, item.iconKey).setDisplaySize(36, 36);
+                const label = this.add
+                    .text(w / 2 - 186, rowY, `${item.name}`, {
+                        fontFamily: font,
+                        fontSize: '16px',
+                        fontStyle: 'bold',
+                        color: p.textPrimary
+                    })
+                    .setOrigin(0, 0.5);
+                const badge = this.add
+                    .text(w / 2 + 232, rowY, `${item.count}x`, {
+                        fontFamily: font,
+                        fontSize: '18px',
+                        fontStyle: 'bold',
+                        color: p.primaryDark
+                    })
+                    .setOrigin(1, 0.5);
+                overlay.add([rowBg, icon, label, badge]);
+                rowY += 60;
+            }
+        }
+
+        const closeBtn = createNineSliceButton({
+            scene: this,
+            x: w / 2 + 236,
+            y: h / 2 - modalH / 2 + 48,
+            width: 56,
+            height: 48,
+            component: config.ui.components.hudButton,
+            label: 'X',
+            fontFamily: font,
+            fontSize: 18,
+            onClick: () => {
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                closeModal();
+            }
+        });
+        overlay.add(closeBtn.container);
+        this.pileModalOverlay = overlay;
     }
 
     private showTurnBanner(text: string, bgHex: string): void {
@@ -1579,7 +1853,7 @@ export class BattleScene extends Scene {
         });
     }
 
-    private spawnPixelParticles(x: number, y: number, colorHex: string, count = 8): void {
+    private spawnPixelParticles(x: number, y: number, colorHex: string, count = 6): void {
         const tint = hexToNumber(colorHex);
         for (let i = 0; i < count; i++) {
             const angle = ((Math.PI * 2) / count) * i + Math.random() * 0.35;
@@ -1600,7 +1874,10 @@ export class BattleScene extends Scene {
         }
     }
 
-    private handlePlayCard(handIndex: number, cardContainer: GameObjects.Container): void {
+    private handlePlayCard(
+        handIndex: number,
+        cardContainer: GameObjects.RenderTexture | GameObjects.Container
+    ): void {
         if (this.isAnimating) return;
 
         const outcome = this.engine.playCard(handIndex);
@@ -1704,20 +1981,20 @@ export class BattleScene extends Scene {
     }
 
     private resolvePostCardEffects(outcome: { waveCleared: boolean; victory: boolean }): void {
-        this.refreshAllUI();
-
         if (outcome.victory) {
+            this.refreshAllUI(false);
             this.handleVictoryPayoff();
             return;
         }
 
         if (outcome.waveCleared) {
+            this.refreshAllUI(false);
             this.handleWaveTransition();
             return;
         }
 
         this.isAnimating = false;
-        this.refreshAllUI();
+        this.refreshAllUI(true);
     }
 
     private handleWaveTransition(): void {
@@ -1748,7 +2025,7 @@ export class BattleScene extends Scene {
                     }
 
                     this.isAnimating = false;
-                    this.refreshAllUI();
+                    this.refreshAllUI(true);
                 }
             });
         });
@@ -1762,7 +2039,7 @@ export class BattleScene extends Scene {
         AudioManager.playSfx(this, 'sfx_ui_tap');
         this.isAnimating = true;
         this.engine.beginEnemyTurn();
-        this.refreshAllUI();
+        this.refreshAllUI(false);
 
         const config = GameStore.getConfig();
         const p = config.theme.palette;
@@ -1832,7 +2109,7 @@ export class BattleScene extends Scene {
                         );
                         this.spawnPixelParticles(this.heroBaseX, this.heroBaseY, p.danger, 9);
                     }
-                    this.refreshAllUI();
+                    this.refreshAllUI(false);
                 },
                 onDone: () => {
                     if (enemyOutcome.defeat) {
@@ -1920,7 +2197,7 @@ export class BattleScene extends Scene {
         this.time.delayedCall(220, () => {
             this.engine.startNextPlayerTurn();
             this.isAnimating = false;
-            this.refreshAllUI();
+            this.refreshAllUI(true);
         });
     }
 
@@ -1971,22 +2248,26 @@ export class BattleScene extends Scene {
             ease: 'Back.easeOut'
         });
 
-        const dropChip = this.add
-            .rectangle(this.enemyBaseX, this.enemyBaseY - 20, 44, 44, hexToNumber(p.accent))
-            .setStrokeStyle(4, hexToNumber(p.ink))
-            .setDepth(31);
+        const dropBadge = this.add.container(this.enemyBaseX, this.enemyBaseY - 24).setDepth(31);
+        const dropFrame = this.add
+            .rectangle(0, 0, 62, 62, hexToNumber(p.accent))
+            .setStrokeStyle(4, hexToNumber(p.ink));
+        const dropSprite = this.add
+            .image(0, 0, state.wave.enemyDef.spriteKey)
+            .setDisplaySize(42, 42);
+        dropBadge.add([dropFrame, dropSprite]);
 
         const payoffText = this.add
             .text(
                 w / 2,
-                centerStageY + 112,
+                centerStageY + 116,
                 formatCopy(config.ui.copy.payoffDropFormat, {
                     dropItemName: state.wave.enemyDef.dropItemName || state.wave.enemyDef.name,
                     menuName: state.task.menuName
                 }),
                 {
                     fontFamily: font,
-                    fontSize: '16px',
+                    fontSize: '18px',
                     fontStyle: 'bold',
                     color: p.accent,
                     stroke: p.ink,
@@ -1996,21 +2277,41 @@ export class BattleScene extends Scene {
                 }
             )
             .setOrigin(0.5)
-            .setDepth(32);
-        void payoffText;
+            .setDepth(32)
+            .setAlpha(0);
 
         this.tweens.add({
-            targets: dropChip,
+            targets: dropBadge,
             x: w / 2,
             y: centerStageY,
-            scale: 0.4,
-            duration: 420,
+            scale: 0.45,
+            angle: 360,
+            duration: 440,
             ease: 'Quad.easeIn',
             onComplete: () => {
-                dropChip.destroy();
-                this.spawnPixelParticles(w / 2, centerStageY, p.accent, 14);
+                dropBadge.destroy(true);
+                const shockwave = this.add
+                    .circle(w / 2, centerStageY, 44, hexToNumber(p.accent), 0.35)
+                    .setStrokeStyle(5, hexToNumber(p.accent))
+                    .setDepth(30);
+                this.tweens.add({
+                    targets: shockwave,
+                    scale: 2.3,
+                    alpha: 0,
+                    duration: 360,
+                    ease: 'Cubic.easeOut',
+                    onComplete: () => shockwave.destroy()
+                });
+                this.tweens.add({
+                    targets: payoffText,
+                    alpha: 1,
+                    y: centerStageY + 108,
+                    duration: 200,
+                    ease: 'Back.easeOut'
+                });
+                this.spawnPixelParticles(w / 2, centerStageY, p.accent, 10);
                 AudioManager.playSfx(this, 'sfx_victory');
-                this.time.delayedCall(520, () => {
+                this.time.delayedCall(560, () => {
                     this.scene.start('ResultScene');
                 });
             }

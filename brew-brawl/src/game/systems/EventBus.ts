@@ -1,12 +1,4 @@
-import { Events } from 'phaser';
 import type { GameOutputEvent, GameOutputListener } from '../types/game';
-
-export const InternalEvents = new Events.EventEmitter();
-
-export const SCENE_EVENTS = {
-    CONFIG_CHANGED: 'brew-brawl:config-changed',
-    SOUND_TOGGLED: 'brew-brawl:sound-toggled'
-} as const;
 
 const outputListeners = new Set<GameOutputListener>();
 

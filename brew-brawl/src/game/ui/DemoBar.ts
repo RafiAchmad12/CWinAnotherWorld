@@ -318,7 +318,10 @@ export function initDemoBar(api: BrewBrawlApi, onLayoutResize?: () => void): () 
         if (editorPane) editorPane.style.display = isDevMode ? 'flex' : 'none';
         if (previewHeader) previewHeader.style.display = isDevMode ? 'flex' : 'none';
         if (btnBackToDev) {
-            btnBackToDev.style.display = cfg.meta.showDemoBar && prodPreviewHidden ? 'inline-flex' : 'none';
+            const allowBackToDev =
+                !isMobileTouchDevice || explicitDemoParam === '1' || explicitDemoParam === 'true';
+            btnBackToDev.style.display =
+                cfg.meta.showDemoBar && prodPreviewHidden && allowBackToDev ? 'inline-flex' : 'none';
         }
         if (configTitleEl) {
             configTitleEl.textContent = `${cfg.meta.brandName} • ${cfg.meta.gameTitle}`;

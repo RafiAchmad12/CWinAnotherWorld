@@ -11,9 +11,47 @@ class AudioManagerImpl {
     private activeBgmKey: string | null = null;
     private lastRequestedBgmKey: string | null = null;
     private bgmStep = 0;
+    private lifecycleBound = false;
+
+    private bindWebViewLifecycle(): void {
+        if (this.lifecycleBound || typeof document === 'undefined' || typeof window === 'undefined') {
+            return;
+        }
+        this.lifecycleBound = true;
+
+        const handleSuspend = () => {
+            if (this.ctx && this.ctx.state === 'running') {
+                this.ctx.suspend().catch(() => {});
+            }
+            if (this.activePhaserBgm && this.activePhaserBgm.isPlaying) {
+                this.activePhaserBgm.pause();
+            }
+        };
+
+        const handleResume = () => {
+            if (!GameStore.isSoundEnabled()) return;
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume().catch(() => {});
+            }
+            if (this.activePhaserBgm && this.activePhaserBgm.isPaused) {
+                this.activePhaserBgm.resume();
+            }
+        };
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                handleSuspend();
+            } else {
+                handleResume();
+            }
+        });
+        window.addEventListener('pagehide', handleSuspend);
+        window.addEventListener('pageshow', handleResume);
+    }
 
     private ensureContext(): AudioContext | null {
         if (typeof window === 'undefined') return null;
+        this.bindWebViewLifecycle();
         if (!this.ctx) {
             const Ctor =
                 window.AudioContext ||
@@ -127,6 +165,7 @@ class AudioManagerImpl {
     }
 
     public startBgm(scene: Scene, bgmKey: string, config: GameConfig): void {
+        this.bindWebViewLifecycle();
         this.lastRequestedBgmKey = bgmKey;
         if (this.activeBgmKey === bgmKey && (this.activePhaserBgm || this.bgmTimer !== null)) {
             return;

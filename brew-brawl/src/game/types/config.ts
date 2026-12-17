@@ -217,6 +217,7 @@ export interface UiCopy {
     taskWaveFormat: string;
     taskCtaPlay: string;
     taskCtaDone: string;
+    taskCtaReplay: string;
     taskCtaLocked: string;
     backToTitleButton: string;
     soundOnLabel: string;
@@ -237,9 +238,19 @@ export interface UiCopy {
     helperEnemyDefend: string;
     helperEnemyAct: string;
     helperCardInspect: string;
+    helperCardInspectFormat: string;
+    dragPlayHint: string;
+    exitConfirmTitle: string;
+    exitConfirmBody: string;
+    exitConfirmYes: string;
+    exitConfirmNo: string;
     deckPileLabel: string;
     discardPileLabel: string;
     portalInviteQuote: string;
+    portalTapHint: string;
+    deckModalTitle: string;
+    discardModalTitle: string;
+    emptyPileText: string;
     floatCritFormat: string;
     floatDamageFormat: string;
     floatBlockFormat: string;
@@ -251,11 +262,51 @@ export interface UiCopy {
     defeatTitle: string;
     receiptHeader: string;
     receiptFooter: string;
+    receiptStampVictory: string;
+    receiptStampDefeat: string;
     receiptLabels: ReceiptLabels;
     nextTaskButton: string;
+    nextOrderDirectButton: string;
     retryButton: string;
     backToBoardButton: string;
     intentTooltips: Record<EnemyIntentType, string>;
+    tutorialUi: {
+        headerTitle: string;
+        prevButton: string;
+        nextButton: string;
+        doneButton: string;
+        tipPrefix: string;
+        visualLabels: {
+            attack: string;
+            block: string;
+            heal: string;
+            buff: string;
+            intentAttack: string;
+            intentHeavy: string;
+            intentBlock: string;
+        };
+        slides: Array<{
+            title: string;
+            body: string;
+            tip: string;
+        }>;
+    };
+}
+
+export interface TitleMascotConfig {
+    enabled: boolean;
+    interactive: boolean;
+    assetMode: 'auto' | 'portrait' | 'spritesheet';
+    spriteKeyOverride: string;
+    showAura: boolean;
+    auraColor: string;
+    idleBobPx: number;
+    idleBobMs: number;
+    tapBounceScale: number;
+    autoCollapseMs: number;
+    tapSfxKey: string;
+    idleHintText: string;
+    quotes: string[];
 }
 
 export interface UiLayoutConfig {
@@ -268,6 +319,7 @@ export interface UiLayoutConfig {
         portalFrameHeight: number;
         portalFrameCount: number;
         portalGlowColor: string;
+        mascot: TitleMascotConfig;
     };
     orderBoard: {
         enableOrderBoard: boolean;

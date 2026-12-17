@@ -1,10 +1,11 @@
 import { Scene } from 'phaser';
-import { hexToNumber } from '../config/ConfigLoader';
+import { formatCopy, hexToNumber } from '../config/ConfigLoader';
 import {
     createEntityDisplay,
     createNineSliceButton,
     createPanel,
     createPixelSceneBackdrop,
+    fadeInScene,
     resolveFontFamily
 } from '../graphics/ThemedUI';
 import { AudioManager } from '../systems/AudioManager';
@@ -32,6 +33,7 @@ export class ResultScene extends Scene {
             config.enemies.find((e) => e.id === task.waves[0].enemyId) ?? config.enemies[0];
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
+        fadeInScene(this, config, 200);
 
         // Backdrop + dark dim overlay
         createPixelSceneBackdrop(this, 'bg_battle', config);
@@ -74,6 +76,46 @@ export class ResultScene extends Scene {
         const showcaseKey = result.victory ? task.menuIconKey : firstEnemy.spriteKey;
         const showcaseImg = createEntityDisplay(this, 0, showcaseY, showcaseKey, 92, 92, false);
         receiptContainer.add([iconBox, showcaseImg]);
+
+        // Shift Progress Pill (Top-Left of showcase) + Angled Receipt Stamp (Top-Right)
+        const doneCount = config.tasks.filter((t) => GameStore.isTaskCompleted(t.id)).length;
+        const progressStr = formatCopy(config.ui.copy.taskProgressFormat, {
+            done: doneCount,
+            total: config.tasks.length
+        });
+        const progBox = this.add
+            .rectangle(-receiptW / 2 + 114, showcaseY - 12, 146, 40, hexToNumber(p.accent))
+            .setStrokeStyle(3, hexToNumber(p.ink));
+        const progTxt = this.add
+            .text(-receiptW / 2 + 114, showcaseY - 12, progressStr, {
+                fontFamily: font,
+                fontSize: '14px',
+                fontStyle: 'bold',
+                color: p.ink
+            })
+            .setOrigin(0.5);
+        receiptContainer.add([progBox, progTxt]);
+
+        const stampLabel = result.victory
+            ? config.ui.copy.receiptStampVictory
+            : config.ui.copy.receiptStampDefeat;
+        const stampColor = result.victory ? p.success : p.danger;
+        const stampContainer = this.add
+            .container(receiptW / 2 - 114, showcaseY - 12)
+            .setAngle(-9);
+        const stampBorder = this.add
+            .rectangle(0, 0, 146, 42, hexToNumber(p.receiptBg), 0.92)
+            .setStrokeStyle(4, hexToNumber(stampColor));
+        const stampTxt = this.add
+            .text(0, 0, stampLabel, {
+                fontFamily: font,
+                fontSize: '15px',
+                fontStyle: 'bold',
+                color: stampColor
+            })
+            .setOrigin(0.5);
+        stampContainer.add([stampBorder, stampTxt]);
+        receiptContainer.add(stampContainer);
 
         // Headline
         const headlineStr = result.victory ? config.ui.copy.victoryTitle : config.ui.copy.defeatTitle;
@@ -127,7 +169,8 @@ export class ResultScene extends Scene {
                     fontSize: '19px',
                     fontStyle: 'bold',
                     color: p.textPrimary,
-                    align: 'right'
+                    align: 'right',
+                    wordWrap: { width: receiptW - 240 }
                 })
                 .setOrigin(1, 0.5);
             receiptContainer.add([left, right]);
@@ -176,12 +219,32 @@ export class ResultScene extends Scene {
             AudioManager.playSfx(this, 'sfx_ui_tap');
             this.scene.start('BattleScene', { taskId: result.taskId });
         };
+        const nextOrderTask = result.victory
+            ? config.tasks.find(
+                  (t, idx) =>
+                      t.id !== result.taskId &&
+                      !GameStore.isTaskCompleted(t.id) &&
+                      GameStore.isTaskUnlocked(t, idx)
+              )
+            : undefined;
+        const goNextOrder = () => {
+            AudioManager.playSfx(this, 'sfx_ui_tap');
+            if (nextOrderTask) {
+                this.scene.start('BattleScene', { taskId: nextOrderTask.id });
+            } else {
+                goBoard();
+            }
+        };
 
         const primaryLabel = result.victory
-            ? config.ui.copy.nextTaskButton
+            ? nextOrderTask
+                ? config.ui.copy.nextOrderDirectButton
+                : config.ui.copy.nextTaskButton
             : config.ui.copy.retryButton;
         const secondaryLabel = result.victory
-            ? config.ui.copy.retryButton
+            ? nextOrderTask
+                ? config.ui.copy.backToBoardButton
+                : config.ui.copy.retryButton
             : config.ui.copy.backToBoardButton;
 
         const primaryBtn = createNineSliceButton({
@@ -194,7 +257,7 @@ export class ResultScene extends Scene {
             label: primaryLabel,
             fontFamily: font,
             fontSize: 20,
-            onClick: result.victory ? goBoard : replayTask
+            onClick: result.victory ? (nextOrderTask ? goNextOrder : goBoard) : replayTask
         });
         receiptContainer.add(primaryBtn.container);
 
@@ -208,7 +271,7 @@ export class ResultScene extends Scene {
             label: secondaryLabel,
             fontFamily: font,
             fontSize: 18,
-            onClick: result.victory ? replayTask : goBoard
+            onClick: result.victory ? (nextOrderTask ? goBoard : replayTask) : goBoard
         });
         receiptContainer.add(secondaryBtn.container);
 

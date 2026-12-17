@@ -316,9 +316,9 @@
   "audioSettings": {
     "enabledByDefault": true,
     "bgmEnabled": true,
-    "bgmVolume": 0.35,
+    "bgmVolume": 1,
     "sfxVolume": 0.75,
-    "synthFallbackPreset": "lofi_cafe"
+    "synthFallbackPreset": "arcade_bright"
   },
   "ui": {
     "components": {
@@ -473,7 +473,26 @@
         "portalFrameWidth": 96,
         "portalFrameHeight": 96,
         "portalFrameCount": 6,
-        "portalGlowColor": "#4FA8F5"
+        "portalGlowColor": "#4FA8F5",
+        "mascot": {
+          "enabled": true,
+          "interactive": true,
+          "assetMode": "auto",
+          "spriteKeyOverride": "",
+          "showAura": true,
+          "auraColor": "#F2B705",
+          "idleBobPx": 4,
+          "idleBobMs": 1400,
+          "tapBounceScale": 1.09,
+          "autoCollapseMs": 4500,
+          "tapSfxKey": "sfx_ui_tap",
+          "idleHintText": "...",
+          "quotes": [
+            "Selamat datang di shift hari ini! Tap aku untuk tips, atau masuk portal!",
+            "Portal biru di sebelahku menuju dimensi bahan. Ayo berburu monster!",
+            "Pakai Energi tiap giliran: kartu Merah serang, Biru tahan, Emas 2x ATK!"
+          ]
+        }
       },
       "orderBoard": {
         "enableOrderBoard": true,
@@ -495,8 +514,8 @@
         "fanInspectLiftPx": 48,
         "fanInspectScale": 1.14,
         "showHelperStrip": true,
-        "heroScale": 1,
-        "enemyScale": 1
+        "heroScale": 1.15,
+        "enemyScale": 1.15
       }
     },
     "copy": {
@@ -525,6 +544,7 @@
       "taskWaveFormat": "{waves} Wave",
       "taskCtaPlay": "BURU!",
       "taskCtaDone": "SELESAI",
+      "taskCtaReplay": "ULANGI",
       "taskCtaLocked": "TERKUNCI",
       "backToTitleButton": "< PORTAL",
       "soundOnLabel": "SFX ON",
@@ -545,9 +565,19 @@
       "helperEnemyDefend": "{enemyName} sedang bertahan. Saatnya serang dengan kartu Merah!",
       "helperEnemyAct": "{enemyName} menggunakan {intentLabel}!",
       "helperCardInspect": "Tap kartu lagi atau geser ke atas untuk eksekusi!",
+      "helperCardInspectFormat": "{cardName}: {description}",
+      "dragPlayHint": "LEPAS DI SINI UNTUK MAINKAN!",
+      "exitConfirmTitle": "KELUAR PERTARUNGAN?",
+      "exitConfirmBody": "Progres shift yang sedang berjalan akan hilang.",
+      "exitConfirmYes": "KELUAR",
+      "exitConfirmNo": "LANJUT",
       "deckPileLabel": "Dek {count}",
       "discardPileLabel": "Buang {count}",
       "portalInviteQuote": "Portal bahan terbuka! Ayo masuk!",
+      "portalTapHint": "TAP PORTAL!",
+      "deckModalTitle": "SISA DEK KARTU",
+      "discardModalTitle": "TUMPUKAN BUANG",
+      "emptyPileText": "Belum ada kartu di tumpukan ini.",
       "floatCritFormat": "CRIT -{value}!",
       "floatDamageFormat": "-{value}",
       "floatBlockFormat": "+{value} BLK",
@@ -559,6 +589,8 @@
       "defeatTitle": "SHIFT GAGAL!",
       "receiptHeader": "STRUK PENYELESAIAN SHIFT",
       "receiptFooter": "Terima kasih telah bertahan hidup hari ini!",
+      "receiptStampVictory": "SIAP SAJI!",
+      "receiptStampDefeat": "BATAL",
       "receiptLabels": {
         "menu": "Menu",
         "monster": "Monster",
@@ -571,12 +603,51 @@
         "note": "Catatan"
       },
       "nextTaskButton": "AMBIL TASK LAIN",
+      "nextOrderDirectButton": "LANJUT ORDER BERIKUTNYA",
       "retryButton": "COBA LAGI",
       "backToBoardButton": "KEMBALI KE PAPAN",
       "intentTooltips": {
         "ATTACK": "Monster akan menyerang sebesar {value} DMG.",
         "HEAVY_ATTACK": "Serangan berat! Siapkan perisai ({value} DMG).",
         "BLOCK": "Monster memperkuat pertahanan (+{value} Shield)."
+      },
+      "tutorialUi": {
+        "headerTitle": "TUTORIAL GAMEPLAY",
+        "prevButton": "< SEBELUMNYA",
+        "nextButton": "LANJUT >",
+        "doneButton": "SELESAI",
+        "tipPrefix": "Tips: ",
+        "visualLabels": {
+          "attack": "Merah\nSerang",
+          "block": "Biru\nTahan",
+          "heal": "Hijau\nPulih",
+          "buff": "Emas\n2x ATK",
+          "intentAttack": "Serang\nPasang Block",
+          "intentHeavy": "Kuat!\nFokus Tahan",
+          "intentBlock": "Bertahan\nSaatnya Serang"
+        },
+        "slides": [
+          {
+            "title": "1. PILIH ORDER DI PAPAN PESANAN",
+            "body": "Setiap shift punya daftar pesanan kafe. Pilih order yang tersedia untuk berburu monster bahannya di arena!",
+            "tip": "Order dengan lebih banyak wave memberi skor lebih tinggi."
+          },
+          {
+            "title": "2. ENERGI & 4 JENIS KARTU",
+            "body": "Gunakan Energi tiap giliran untuk memainkan kartu. Tap kartu untuk cek efek, lalu tap lagi atau geser ke atas untuk eksekusi!",
+            "tip": "Energi otomatis terisi penuh di awal setiap giliranmu."
+          },
+          {
+            "title": "3. BACA NIAT MONSTER & GILIRAN",
+            "body": "Cek ikon niat (Intent) di atas monster sebelum bertindak. Saat energi habis, tekan AKHIRI GILIRAN di kanan bawah.",
+            "tip": "Block akan menahan serangan monster sebelum mengenai HP!"
+          },
+          {
+            "title": "4. TUNTASKAN WAVE & SAJIKAN!",
+            "body": "Kalahkan semua wave monster untuk menyelesaikan order dan menerima Struk Shift beserta skor & rank terbaikmu.",
+            "tip": "Kamu bisa membuka ulang tutorial ini kapan saja dari layar judul."
+          }
+        ]
       }
     }
   },

@@ -31,6 +31,15 @@ export class BrewBrawlGameController {
             pixelArt: config.render.pixelArt,
             smoothPixelArt: config.render.smoothPixelArt,
             roundPixels: config.render.roundPixels,
+            powerPreference: 'high-performance',
+            fps: {
+                target: 60,
+                smoothStep: true
+            },
+            render: {
+                antialias: !config.render.pixelArt,
+                powerPreference: 'high-performance'
+            },
             scale: {
                 mode: Scale.FIT,
                 autoCenter: Scale.CENTER_BOTH
@@ -120,6 +129,12 @@ export class BrewBrawlGameController {
         const requiredKeys = [
             nextConfig.hero.spriteKey,
             ...(nextConfig.hero.portraitKey ? [nextConfig.hero.portraitKey] : []),
+            ...(nextConfig.ui.layout.title.mascot.spriteKeyOverride
+                ? [nextConfig.ui.layout.title.mascot.spriteKeyOverride]
+                : []),
+            ...(nextConfig.ui.layout.title.portalSheetKey
+                ? [nextConfig.ui.layout.title.portalSheetKey]
+                : []),
             ...nextConfig.enemies.map((e) => e.spriteKey),
             ...nextConfig.cards.map((c) => c.iconKey),
             ...nextConfig.tasks.map((t) => t.menuIconKey),

@@ -2,6 +2,14 @@ import { GameObjects, Scene } from 'phaser';
 import type { GameConfig, UiComponentConfig } from '../types/config';
 import { hexToNumber } from '../config/ConfigLoader';
 
+export function fadeInScene(scene: Scene, config: GameConfig, duration = 200): void {
+    const bg = hexToNumber(config.render.backgroundColor, 0x231917);
+    const r = (bg >> 16) & 0xff;
+    const g = (bg >> 8) & 0xff;
+    const b = bg & 0xff;
+    scene.cameras.main.fadeIn(duration, r, g, b);
+}
+
 export function resolveFontFamily(config: GameConfig): string {
     const primary = config.theme.typography.fontFamily;
     const fallback = config.theme.typography.fallbackFont || 'monospace';

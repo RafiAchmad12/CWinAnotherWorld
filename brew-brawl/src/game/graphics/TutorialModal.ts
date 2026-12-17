@@ -53,21 +53,22 @@ function addIconOrBadge(
     }
 }
 
-function buildTutorialSlides(): TutorialSlide[] {
+function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
+    const tutSlides = config.ui.copy.tutorialUi.slides;
     return [
         {
-            title: '1. PILIH ORDER DI PAPAN PESANAN',
-            body: 'Setiap shift punya daftar pesanan kafe. Pilih order yang tersedia untuk berburu monster bahannya di arena!',
-            tip: 'Order dengan lebih banyak wave memberi skor lebih tinggi.',
-            renderVisual: (scene, container, config, font) => {
-                const p = config.theme.palette;
-                const task = config.tasks[0];
-                const enemy = config.enemies[0];
+            title: tutSlides[0]?.title ?? '1. SELECT AN ORDER',
+            body: tutSlides[0]?.body ?? '',
+            tip: tutSlides[0]?.tip ?? '',
+            renderVisual: (scene, container, cfg, font) => {
+                const p = cfg.theme.palette;
+                const task = cfg.tasks[0];
+                const enemy = cfg.enemies[0];
 
                 const heroBox = scene.add
                     .rectangle(-145, 0, 128, 128, hexToNumber(p.bgStage))
                     .setStrokeStyle(4, hexToNumber(p.ink));
-                const heroSprite = createEntityDisplay(scene, -145, -4, config.hero.spriteKey, 86, 86, true);
+                const heroSprite = createEntityDisplay(scene, -145, -4, cfg.hero.spriteKey, 86, 86, true);
 
                 const arrowTxt = scene.add
                     .text(-46, 0, 'VS', {
@@ -87,7 +88,7 @@ function buildTutorialSlides(): TutorialSlide[] {
                     scene,
                     52,
                     -4,
-                    enemy?.spriteKey ?? config.hero.spriteKey,
+                    enemy?.spriteKey ?? cfg.hero.spriteKey,
                     86,
                     86,
                     true
@@ -121,17 +122,24 @@ function buildTutorialSlides(): TutorialSlide[] {
             }
         },
         {
-            title: '2. ENERGI & 4 JENIS KARTU',
-            body: 'Gunakan Energi tiap giliran untuk memainkan kartu. Tap kartu untuk cek efek, lalu tap lagi atau geser ke atas untuk eksekusi!',
-            tip: 'Energi otomatis terisi penuh di awal setiap giliranmu.',
-            renderVisual: (scene, container, config, font) => {
-                const p = config.theme.palette;
-                const icons = config.ui.icons;
+            title: tutSlides[1]?.title ?? '2. ENERGY & CARDS',
+            body: tutSlides[1]?.body ?? '',
+            tip: tutSlides[1]?.tip ?? '',
+            renderVisual: (scene, container, cfg, font) => {
+                const p = cfg.theme.palette;
+                const icons = cfg.ui.icons;
+                const vLabels = cfg.ui.copy.tutorialUi.visualLabels;
+                const atkCard = cfg.cards.find((c) => c.category === 'ATTACK');
+                const defCard = cfg.cards.find((c) => c.category === 'DEFEND');
+                const healCard = cfg.cards.find((c) => c.effects.some((e) => e.type === 'HEAL'));
+                const buffCard = cfg.cards.find((c) =>
+                    c.effects.some((e) => e.type === 'BUFF_NEXT_ATTACK_MULTIPLIER')
+                );
                 const items: Array<{ x: number; key: string; code: string; label: string; color: string }> = [
-                    { x: -186, key: icons.energy, code: 'ATK', label: 'Merah\nSerang', color: p.cardAttack },
-                    { x: -62, key: icons.shield, code: 'BLK', label: 'Biru\nTahan', color: p.cardDefend },
-                    { x: 62, key: icons.energy, code: 'HEAL', label: 'Hijau\nPulih', color: p.cardUtility },
-                    { x: 186, key: icons.buff, code: 'BUFF', label: 'Emas\n2x ATK', color: p.cardBuff }
+                    { x: -186, key: atkCard?.iconKey ?? icons.energy, code: 'ATK', label: vLabels.attack, color: p.cardAttack },
+                    { x: -62, key: defCard?.iconKey ?? icons.shield, code: 'BLK', label: vLabels.block, color: p.cardDefend },
+                    { x: 62, key: healCard?.iconKey ?? icons.energy, code: 'HEAL', label: vLabels.heal, color: p.cardUtility },
+                    { x: 186, key: buffCard?.iconKey ?? icons.buff, code: 'BUFF', label: vLabels.buff, color: p.cardBuff }
                 ];
 
                 for (const item of items) {
@@ -150,16 +158,17 @@ function buildTutorialSlides(): TutorialSlide[] {
             }
         },
         {
-            title: '3. BACA NIAT MONSTER & GILIRAN',
-            body: 'Cek ikon niat (Intent) di atas monster sebelum bertindak. Saat energi habis, tekan AKHIRI GILIRAN di kanan bawah.',
-            tip: 'Block akan menahan serangan monster sebelum mengenai HP!',
-            renderVisual: (scene, container, config, font) => {
-                const p = config.theme.palette;
-                const icons = config.ui.icons;
+            title: tutSlides[2]?.title ?? '3. READ INTENT & END TURN',
+            body: tutSlides[2]?.body ?? '',
+            tip: tutSlides[2]?.tip ?? '',
+            renderVisual: (scene, container, cfg, font) => {
+                const p = cfg.theme.palette;
+                const icons = cfg.ui.icons;
+                const vLabels = cfg.ui.copy.tutorialUi.visualLabels;
                 const intents: Array<{ x: number; key: string; code: string; label: string; color: string }> = [
-                    { x: -160, key: icons.intentAttack, code: 'ATK', label: 'Serang\nPasang Block', color: p.danger },
-                    { x: 0, key: icons.intentHeavy, code: 'CRIT', label: 'Serangan Kuat\nFokus Tahan!', color: p.accent },
-                    { x: 160, key: icons.intentBlock, code: 'DEF', label: 'Bertahan\nSaatnya Serang', color: p.shieldBar }
+                    { x: -160, key: icons.intentAttack, code: 'ATK', label: vLabels.intentAttack, color: p.danger },
+                    { x: 0, key: icons.intentHeavy, code: 'CRIT', label: vLabels.intentHeavy, color: p.accent },
+                    { x: 160, key: icons.intentBlock, code: 'DEF', label: vLabels.intentBlock, color: p.shieldBar }
                 ];
 
                 for (const intent of intents) {
@@ -189,12 +198,12 @@ function buildTutorialSlides(): TutorialSlide[] {
             }
         },
         {
-            title: '4. TUNTASKAN WAVE & SAJIKAN!',
-            body: 'Kalahkan semua wave monster untuk menyelesaikan order dan menerima Struk Shift beserta skor & rank terbaikmu.',
-            tip: 'Kamu bisa membuka ulang tutorial ini kapan saja dari layar judul.',
-            renderVisual: (scene, container, config, font) => {
-                const p = config.theme.palette;
-                const icons = config.ui.icons;
+            title: tutSlides[3]?.title ?? '4. CLEAR WAVES & SERVE!',
+            body: tutSlides[3]?.body ?? '',
+            tip: tutSlides[3]?.tip ?? '',
+            renderVisual: (scene, container, cfg, font) => {
+                const p = cfg.theme.palette;
+                const icons = cfg.ui.icons;
                 addIconOrBadge(scene, container, -120, -10, icons.starFilled, 64, 'RANK', p.accent, font, p.ink);
                 addIconOrBadge(scene, container, 0, -10, icons.check, 64, 'OK', p.success, font, p.ink);
                 addIconOrBadge(
@@ -202,18 +211,18 @@ function buildTutorialSlides(): TutorialSlide[] {
                     container,
                     120,
                     -10,
-                    config.tasks[0]?.menuIconKey ?? '',
+                    cfg.tasks[0]?.menuIconKey ?? '',
                     64,
-                    'SAJI',
+                    'SERVE',
                     p.secondary,
                     font,
                     p.ink
                 );
 
                 const caption = scene.add
-                    .text(0, 58, 'Selesaikan semua order untuk menuntaskan shift!', {
+                    .text(0, 58, cfg.meta.gameTitle, {
                         fontFamily: font,
-                        fontSize: '16px',
+                        fontSize: '17px',
                         fontStyle: 'bold',
                         color: p.primary
                     })
@@ -233,7 +242,8 @@ export function openTutorialModal(
     const w = config.render.logicalWidth;
     const h = config.render.logicalHeight;
     const font = resolveFontFamily(config);
-    const slides = buildTutorialSlides();
+    const tutUi = config.ui.copy.tutorialUi;
+    const slides = buildTutorialSlides(config);
 
     let currentIdx = 0;
     let closed = false;
@@ -257,7 +267,7 @@ export function openTutorialModal(
     // Header
     const headerY = modalY - modalH / 2 + 54;
     const headerTitle = scene.add
-        .text(modalX - modalW / 2 + 36, headerY, 'TUTORIAL GAMEPLAY', {
+        .text(modalX - modalW / 2 + 36, headerY, tutUi.headerTitle, {
             fontFamily: font,
             fontSize: '24px',
             fontStyle: 'bold',
@@ -358,7 +368,7 @@ export function openTutorialModal(
         width: 244,
         height: 68,
         component: config.ui.components.secondaryButton,
-        label: '< SEBELUMNYA',
+        label: tutUi.prevButton,
         fontFamily: font,
         fontSize: 18,
         onClick: () => {
@@ -377,7 +387,7 @@ export function openTutorialModal(
         width: 244,
         height: 68,
         component: config.ui.components.primaryButton,
-        label: 'LANJUT >',
+        label: tutUi.nextButton,
         fontFamily: font,
         fontSize: 18,
         onClick: () => {
@@ -414,7 +424,7 @@ export function openTutorialModal(
         stepText.setText(`${currentIdx + 1}/${slides.length}`);
         slideTitle.setText(slide.title);
         slideBody.setText(slide.body);
-        slideTip.setText(`Tips: ${slide.tip}`);
+        slideTip.setText(`${tutUi.tipPrefix}${slide.tip}`);
 
         visualContent.removeAll(true);
         slide.renderVisual(scene, visualContent, config, font);
@@ -425,8 +435,37 @@ export function openTutorialModal(
         });
 
         prevBtn.setEnabled(currentIdx > 0);
-        nextBtn.setLabel(currentIdx >= slides.length - 1 ? 'SELESAI' : 'LANJUT >');
+        nextBtn.setLabel(currentIdx >= slides.length - 1 ? tutUi.doneButton : tutUi.nextButton);
     };
+
+    // Mobile horizontal swipe navigation
+    let swipeStartX = 0;
+    let swipeStartY = 0;
+    let isSwiping = false;
+    const onSwipeDown = (pointer: Phaser.Input.Pointer) => {
+        swipeStartX = pointer.x;
+        swipeStartY = pointer.y;
+        isSwiping = true;
+    };
+    const onSwipeUp = (pointer: Phaser.Input.Pointer) => {
+        if (!isSwiping) return;
+        isSwiping = false;
+        const dx = pointer.x - swipeStartX;
+        const dy = pointer.y - swipeStartY;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            if (dx < 0 && currentIdx < slides.length - 1) {
+                AudioManager.playSfx(scene, 'sfx_ui_tap');
+                currentIdx += 1;
+                renderSlide();
+            } else if (dx > 0 && currentIdx > 0) {
+                AudioManager.playSfx(scene, 'sfx_ui_tap');
+                currentIdx -= 1;
+                renderSlide();
+            }
+        }
+    };
+    scene.input.on('pointerdown', onSwipeDown);
+    scene.input.on('pointerup', onSwipeUp);
 
     const onKeyDown = (ev: KeyboardEvent): void => {
         if (ev.key === 'Escape') {
@@ -438,6 +477,8 @@ export function openTutorialModal(
     const close = (): void => {
         if (closed) return;
         closed = true;
+        scene.input.off('pointerdown', onSwipeDown);
+        scene.input.off('pointerup', onSwipeUp);
         scene.input.keyboard?.off('keydown', onKeyDown);
         root.destroy(true);
         onClose?.();

@@ -54,7 +54,7 @@
     "typography": {
       "fontFamily": "Silkscreen",
       "fontUrl": "./assets/fonts/Silkscreen-Regular.ttf",
-      "bodyFontFamily": "monospace",
+      "bodyFontFamily": "sans-serif",
       "bodyFontUrl": "",
       "fallbackFont": "monospace"
     }

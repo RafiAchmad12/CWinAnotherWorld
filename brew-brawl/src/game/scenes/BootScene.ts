@@ -3,25 +3,33 @@ import { probeAvailableAssets } from '../config/AssetProbe';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
 
+async function loadFontFace(fontFamily: string, url: string, weight: string): Promise<void> {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 1400);
+    const res = await fetch(url, { signal: controller.signal });
+    window.clearTimeout(timer);
+    if (!res.ok) return;
+
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('text/html')) return;
+
+    const buffer = await res.arrayBuffer();
+    const face = new FontFace(fontFamily, buffer, { weight });
+    const loaded = await face.load();
+    document.fonts.add(loaded);
+}
+
 async function tryLoadCustomFont(fontFamily: string, fontUrl: string): Promise<void> {
     if (!fontUrl || typeof FontFace === 'undefined' || typeof document === 'undefined') {
         return;
     }
 
     try {
-        const controller = new AbortController();
-        const timer = window.setTimeout(() => controller.abort(), 1200);
-        const res = await fetch(fontUrl, { signal: controller.signal });
-        window.clearTimeout(timer);
-        if (!res.ok) return;
-
-        const ct = (res.headers.get('content-type') || '').toLowerCase();
-        if (ct.includes('text/html')) return;
-
-        const buffer = await res.arrayBuffer();
-        const face = new FontFace(fontFamily, buffer);
-        const loaded = await face.load();
-        document.fonts.add(loaded);
+        await loadFontFace(fontFamily, fontUrl, '400');
+        if (fontUrl.includes('-Regular.ttf')) {
+            const boldUrl = fontUrl.replace('-Regular.ttf', '-Bold.ttf');
+            await loadFontFace(fontFamily, boldUrl, '700').catch(() => {});
+        }
     } catch {
         // Gracefully fall back to typography.fallbackFont when offline or font file absent
     }

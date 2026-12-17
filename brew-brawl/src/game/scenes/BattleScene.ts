@@ -7,6 +7,7 @@ import {
     fadeInScene,
     playEntityAnim,
     resolveFontFamily,
+    setInteractiveWithMinHitArea,
     ThemedButtonHandle
 } from '../graphics/ThemedUI';
 import { AudioManager } from '../systems/AudioManager';
@@ -565,7 +566,7 @@ export class BattleScene extends Scene {
             .setOrigin(0.5);
         this.intentContainer.add([this.intentBg, this.intentIcon, this.intentValueText, intentHintDot, intentHintTxt]);
         this.intentContainer.setSize(136, 60);
-        this.intentContainer.setInteractive({ useHandCursor: true });
+        setInteractiveWithMinHitArea(this.intentContainer, 136, 60);
         this.intentContainer.on('pointerup', () => {
             AudioManager.playSfx(this, 'sfx_ui_tap');
             if (this.intentTooltipContainer.visible) {
@@ -784,7 +785,7 @@ export class BattleScene extends Scene {
             x: w - 150,
             y: cy,
             width: 264,
-            height: 78,
+            height: 84,
             component: config.ui.components.endTurnButton,
             label: config.ui.copy.endTurnButton,
             fontFamily: font,
@@ -820,8 +821,8 @@ export class BattleScene extends Scene {
         const drawPileBtn = this.add
             .rectangle(82, pileY, 132, 34, hexToNumber(p.panelBg), 0.92)
             .setStrokeStyle(3, hexToNumber(p.ink))
-            .setDepth(4)
-            .setInteractive({ useHandCursor: true });
+            .setDepth(4);
+        setInteractiveWithMinHitArea(drawPileBtn, 132, 34);
         drawPileBtn.on('pointerup', () => {
             if (this.isAnimating || this.activeCardGesture?.isDragging) return;
             AudioManager.playSfx(this, 'sfx_ui_tap');
@@ -840,8 +841,8 @@ export class BattleScene extends Scene {
         const discardPileBtn = this.add
             .rectangle(w - 82, pileY, 132, 34, hexToNumber(p.panelBg), 0.92)
             .setStrokeStyle(3, hexToNumber(p.ink))
-            .setDepth(4)
-            .setInteractive({ useHandCursor: true });
+            .setDepth(4);
+        setInteractiveWithMinHitArea(discardPileBtn, 132, 34);
         discardPileBtn.on('pointerup', () => {
             if (this.isAnimating || this.activeCardGesture?.isDragging) return;
             AudioManager.playSfx(this, 'sfx_ui_tap');

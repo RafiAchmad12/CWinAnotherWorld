@@ -224,7 +224,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                         fontFamily: font,
                         fontSize: '17px',
                         fontStyle: 'bold',
-                        color: p.primary
+                        color: p.primaryDark
                     })
                     .setOrigin(0.5);
                 container.add(caption);
@@ -271,7 +271,7 @@ export function openTutorialModal(
             fontFamily: font,
             fontSize: '24px',
             fontStyle: 'bold',
-            color: p.primary
+            color: p.primaryDark
         })
         .setOrigin(0, 0.5);
 
@@ -366,7 +366,7 @@ export function openTutorialModal(
         x: modalX - 150,
         y: footerY,
         width: 244,
-        height: 68,
+        height: 76,
         component: config.ui.components.secondaryButton,
         label: tutUi.prevButton,
         fontFamily: font,
@@ -385,7 +385,7 @@ export function openTutorialModal(
         x: modalX + 150,
         y: footerY,
         width: 244,
-        height: 68,
+        height: 76,
         component: config.ui.components.primaryButton,
         label: tutUi.nextButton,
         fontFamily: font,

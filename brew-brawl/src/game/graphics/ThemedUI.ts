@@ -1,6 +1,27 @@
-import { GameObjects, Scene } from 'phaser';
+import { GameObjects, Geom, Scene } from 'phaser';
 import type { GameConfig, UiComponentConfig } from '../types/config';
 import { hexToNumber } from '../config/ConfigLoader';
+
+export const MIN_LOGICAL_TOUCH_TARGET = 88;
+
+export function setInteractiveWithMinHitArea(
+    obj: GameObjects.GameObject,
+    visualW: number,
+    visualH: number,
+    minSize = MIN_LOGICAL_TOUCH_TARGET
+): void {
+    const hitW = Math.max(minSize, visualW);
+    const hitH = Math.max(minSize, visualH);
+    if (hitW === visualW && hitH === visualH) {
+        obj.setInteractive({ useHandCursor: true });
+        return;
+    }
+    obj.setInteractive({
+        hitArea: new Geom.Rectangle((visualW - hitW) / 2, (visualH - hitH) / 2, hitW, hitH),
+        hitAreaCallback: Geom.Rectangle.Contains,
+        useHandCursor: true
+    });
+}
 
 export function fadeInScene(scene: Scene, config: GameConfig, duration = 200): void {
     const bg = hexToNumber(config.render.backgroundColor, 0x231917);
@@ -87,7 +108,7 @@ export function createNineSliceButton(opts: NineSliceButtonOptions): ThemedButto
     }
 
     container.setSize(width, height);
-    container.setInteractive({ useHandCursor: true });
+    setInteractiveWithMinHitArea(container, width, height);
 
     const resetVisual = () => {
         isPressed = false;

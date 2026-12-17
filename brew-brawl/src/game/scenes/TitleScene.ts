@@ -6,7 +6,8 @@ import {
     createPixelSceneBackdrop,
     fadeInScene,
     playEntityAnim,
-    resolveFontFamily
+    resolveFontFamily,
+    setInteractiveWithMinHitArea
 } from '../graphics/ThemedUI';
 import { openTutorialModal, type TutorialModalHandle } from '../graphics/TutorialModal';
 import { AudioManager } from '../systems/AudioManager';
@@ -533,7 +534,8 @@ export class TitleScene extends Scene {
                     .setInteractive({ useHandCursor: true });
                 mascotHit.on('pointerup', onMascotTap);
 
-                idleBubble.setSize(96, 46).setInteractive({ useHandCursor: true });
+                idleBubble.setSize(96, 46);
+                setInteractiveWithMinHitArea(idleBubble, 96, 46);
                 idleBubble.on('pointerup', onMascotTap);
 
                 expBubble.setSize(328, 96).setInteractive({ useHandCursor: true });
@@ -594,7 +596,7 @@ export class TitleScene extends Scene {
             x: w / 2,
             y: tutorialY,
             width: titleLayout.showMicroGuide ? 300 : 340,
-            height: titleLayout.showMicroGuide ? 60 : 68,
+            height: titleLayout.showMicroGuide ? 68 : 78,
             component: config.ui.components.secondaryButton,
             label: config.ui.copy.tutorialButton,
             fontFamily: font,

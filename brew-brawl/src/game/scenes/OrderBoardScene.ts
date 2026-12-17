@@ -69,7 +69,7 @@ export class OrderBoardScene extends Scene {
                 fontFamily: font,
                 fontSize: '23px',
                 fontStyle: 'bold',
-                color: p.primary,
+                color: p.primaryDark,
                 wordWrap: { width: 420 }
             })
             .setOrigin(0, 0.5)
@@ -118,7 +118,7 @@ export class OrderBoardScene extends Scene {
             x: 152,
             y: footerY,
             width: 240,
-            height: 68,
+            height: 76,
             component: config.ui.components.secondaryButton,
             label: config.ui.copy.backToTitleButton,
             fontFamily: font,
@@ -140,7 +140,7 @@ export class OrderBoardScene extends Scene {
             x: w - 152,
             y: footerY,
             width: 240,
-            height: 68,
+            height: 76,
             component: config.ui.components.secondaryButton,
             label: soundLabel(),
             fontFamily: font,
@@ -419,15 +419,15 @@ export class OrderBoardScene extends Scene {
 
         if (isDone) {
             const doneBadgeBg = this.add
-                .rectangle(238, -58, 128, 28, hexToNumber(p.panelBg))
-                .setStrokeStyle(2, hexToNumber(p.success));
-            const checkImg = this.add.image(192, -58, config.ui.icons.check).setDisplaySize(18, 18);
+                .rectangle(238, -58, 132, 28, hexToNumber(p.success))
+                .setStrokeStyle(2, hexToNumber(p.ink));
+            const checkImg = this.add.image(190, -58, config.ui.icons.check).setDisplaySize(18, 18);
             const doneBadgeTxt = this.add
                 .text(248, -58, config.ui.copy.taskCtaDone, {
                     fontFamily: font,
                     fontSize: '12px',
                     fontStyle: 'bold',
-                    color: p.success
+                    color: p.ink
                 })
                 .setOrigin(0.5);
             container.add([doneBadgeBg, checkImg, doneBadgeTxt]);

@@ -6,6 +6,7 @@ import {
     createPanel,
     createPixelSceneBackdrop,
     fadeInScene,
+    resolveBodyFontFamily,
     resolveFontFamily
 } from '../graphics/ThemedUI';
 import { AudioManager } from '../systems/AudioManager';
@@ -28,6 +29,7 @@ export class ResultScene extends Scene {
         const w = config.render.logicalWidth;
         const h = config.render.logicalHeight;
         const font = resolveFontFamily(config);
+        const bodyFont = resolveBodyFontFamily(config);
         const task = GameStore.getTaskById(result.taskId) ?? config.tasks[0];
         const firstEnemy =
             config.enemies.find((e) => e.id === task.waves[0].enemyId) ?? config.enemies[0];
@@ -214,7 +216,7 @@ export class ResultScene extends Scene {
                     rowY,
                     isScoreRow ? `0 ${labels.scoreUnit}` : val,
                     {
-                        fontFamily: font,
+                        fontFamily: isScoreRow ? font : bodyFont,
                         fontSize: '19px',
                         fontStyle: 'bold',
                         color: isScoreRow ? p.primaryDark : p.textPrimary,
@@ -265,10 +267,11 @@ export class ResultScene extends Scene {
         const commentStr = result.victory && result.receiptNote ? `${result.rankComment}\n"${result.receiptNote}"` : result.rankComment;
         const commentTxt = this.add
             .text(0, rankY + 56, commentStr, {
-                fontFamily: font,
+                fontFamily: bodyFont,
                 fontSize: '16px',
                 color: p.textMuted,
                 align: 'center',
+                lineSpacing: 3,
                 wordWrap: { width: receiptW - 80 }
             })
             .setOrigin(0.5);
@@ -320,11 +323,11 @@ export class ResultScene extends Scene {
             x: 0,
             y: receiptH / 2 - 178,
             width: 500,
-            height: 76,
+            height: 78,
             component: config.ui.components.primaryButton,
             label: primaryLabel,
             fontFamily: font,
-            fontSize: 20,
+            fontSize: Math.max(16, config.ui.components.primaryButton.fontSize - 4),
             onClick: result.victory ? (nextOrderTask ? goNextOrder : goBoard) : replayTask
         });
         receiptContainer.add(primaryBtn.container);
@@ -334,11 +337,11 @@ export class ResultScene extends Scene {
             x: 0,
             y: receiptH / 2 - 86,
             width: 500,
-            height: 68,
+            height: 74,
             component: config.ui.components.secondaryButton,
             label: secondaryLabel,
             fontFamily: font,
-            fontSize: 18,
+            fontSize: Math.max(15, config.ui.components.secondaryButton.fontSize - 1),
             onClick: result.victory ? (nextOrderTask ? goBoard : replayTask) : goBoard
         });
         receiptContainer.add(secondaryBtn.container);
@@ -347,7 +350,7 @@ export class ResultScene extends Scene {
         if (config.ui.copy.receiptFooter) {
             this.add
                 .text(w / 2, h - 42, config.ui.copy.receiptFooter, {
-                    fontFamily: font,
+                    fontFamily: bodyFont,
                     fontSize: '14px',
                     color: p.textLight,
                     align: 'center',

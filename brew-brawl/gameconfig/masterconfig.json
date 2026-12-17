@@ -318,7 +318,7 @@
     "bgmEnabled": true,
     "bgmVolume": 1,
     "sfxVolume": 0.75,
-    "synthFallbackPreset": "arcade_bright"
+    "synthFallbackPreset": "taiko_dojo"
   },
   "ui": {
     "components": {
@@ -479,7 +479,7 @@
           "interactive": true,
           "assetMode": "auto",
           "spriteKeyOverride": "",
-          "showAura": true,
+          "showAura": false,
           "auraColor": "#F2B705",
           "idleBobPx": 4,
           "idleBobMs": 1400,

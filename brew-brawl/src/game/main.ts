@@ -109,7 +109,8 @@ export class BrewBrawlGameController {
             JSON.stringify(prevConfig.assets.spritesheets) !==
                 JSON.stringify(nextConfig.assets.spritesheets) ||
             JSON.stringify(prevConfig.assets.audio) !== JSON.stringify(nextConfig.assets.audio) ||
-            prevConfig.theme.typography.fontUrl !== nextConfig.theme.typography.fontUrl;
+            prevConfig.theme.typography.fontUrl !== nextConfig.theme.typography.fontUrl ||
+            prevConfig.theme.typography.bodyFontUrl !== nextConfig.theme.typography.bodyFontUrl;
 
         if (assetUrlsChanged) {
             AudioManager.stopBgm(true);

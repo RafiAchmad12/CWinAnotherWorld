@@ -63,8 +63,12 @@ export class BootScene extends Scene {
 
         void Promise.all([
             tryLoadCustomFont(config.theme.typography.fontFamily, config.theme.typography.fontUrl),
+            tryLoadCustomFont(
+                config.theme.typography.bodyFontFamily,
+                config.theme.typography.bodyFontUrl
+            ),
             probeAvailableAssets(config)
-        ]).then(([, availableAssets]) => {
+        ]).then(([, , availableAssets]) => {
             this.scene.start('PreloadScene', {
                 availableAssets,
                 returnScene: this.returnScene,

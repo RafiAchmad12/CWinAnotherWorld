@@ -6,6 +6,7 @@ import {
     createPanel,
     createPixelSceneBackdrop,
     fadeInScene,
+    resolveBodyFontFamily,
     resolveFontFamily
 } from '../graphics/ThemedUI';
 import { AudioManager } from '../systems/AudioManager';
@@ -40,6 +41,7 @@ export class OrderBoardScene extends Scene {
         const w = config.render.logicalWidth;
         const h = config.render.logicalHeight;
         const font = resolveFontFamily(config);
+        const bodyFont = resolveBodyFontFamily(config);
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 180);
@@ -77,7 +79,7 @@ export class OrderBoardScene extends Scene {
 
         this.add
             .text(56, headerY + 20, config.ui.copy.taskBoardHint, {
-                fontFamily: font,
+                fontFamily: bodyFont,
                 fontSize: '17px',
                 color: p.textMuted,
                 wordWrap: { width: 430 }
@@ -122,7 +124,7 @@ export class OrderBoardScene extends Scene {
             component: config.ui.components.secondaryButton,
             label: config.ui.copy.backToTitleButton,
             fontFamily: font,
-            fontSize: 17,
+            fontSize: Math.max(14, config.ui.components.secondaryButton.fontSize - 2),
             onClick: () => {
                 AudioManager.playSfx(this, 'sfx_ui_tap');
                 this.scene.start('TitleScene');
@@ -144,7 +146,7 @@ export class OrderBoardScene extends Scene {
             component: config.ui.components.secondaryButton,
             label: soundLabel(),
             fontFamily: font,
-            fontSize: 17,
+            fontSize: Math.max(14, config.ui.components.secondaryButton.fontSize - 2),
             iconKey: soundIconKey(),
             iconSize: 24,
             onClick: () => {
@@ -289,6 +291,7 @@ export class OrderBoardScene extends Scene {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
         const font = resolveFontFamily(config);
+        const bodyFont = resolveBodyFontFamily(config);
         const isDone = GameStore.isTaskCompleted(task.id);
         const isUnlocked = GameStore.isTaskUnlocked(task, index);
 
@@ -340,7 +343,7 @@ export class OrderBoardScene extends Scene {
                     : '';
             const enemyTxt = this.add
                 .text(-132, -10, `${enemyLabel}${waveSuffix}`, {
-                    fontFamily: font,
+                    fontFamily: bodyFont,
                     fontSize: '16px',
                     fontStyle: 'bold',
                     color: p.textMuted,
@@ -384,7 +387,7 @@ export class OrderBoardScene extends Scene {
         if (task.flavorText) {
             const flavorTxt = this.add
                 .text(-174, 66, task.flavorText, {
-                    fontFamily: font,
+                    fontFamily: bodyFont,
                     fontSize: '15px',
                     color: p.textMuted,
                     wordWrap: { width: 334 }
@@ -411,7 +414,7 @@ export class OrderBoardScene extends Scene {
                 : config.ui.components.primaryButton,
             label: ctaLabel,
             fontFamily: font,
-            fontSize: 17,
+            fontSize: Math.max(14, (isDone || !isUnlocked ? config.ui.components.secondaryButton.fontSize : config.ui.components.primaryButton.fontSize) - (isDone || !isUnlocked ? 2 : 5)),
             onClick: () => {
                 if (!isUnlocked || this.dragDistance > 12) return;
                 const ptr = this.input.activePointer;

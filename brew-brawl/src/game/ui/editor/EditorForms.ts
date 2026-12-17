@@ -92,6 +92,61 @@ function slugifyId(prefix: string, name: string): string {
     return `${prefix}_${clean || Date.now().toString(36)}`;
 }
 
+const FRIENDLY_ASSET_LABELS: Record<string, string> = {
+    brand_logo: 'Logo Brand Utama',
+    bg_title: 'Latar Layar Judul (Portal)',
+    bg_board: 'Latar Papan Pesanan',
+    bg_battle: 'Latar Arena Default',
+    bg_battle_forest: 'Latar Biome Hutan Matcha',
+    bg_battle_barren: 'Latar Biome Gurun Sangrai',
+    bg_battle_meadow: 'Latar Biome Padang Rumput',
+    bg_battle_volcano: 'Latar Biome Gunung Berapi',
+    ui_btn_primary: 'Tekstur Tombol Utama',
+    ui_btn_secondary: 'Tekstur Tombol Sekunder',
+    ui_btn_endturn: 'Tekstur Tombol Akhiri Giliran',
+    ui_btn_hud: 'Tekstur Tombol Ikon Atas (HUD)',
+    ui_panel: 'Tekstur Panel & Kartu',
+    ui_card_frame: 'Bingkai Kartu Fallback',
+    ui_card_sheet: 'Sheet Frame Kartu (8 Gaya)',
+    ui_receipt_paper: 'Tekstur Kertas Struk',
+    portal_isekai: 'Animasi Portal Isekai',
+    hero_barista: 'Sprite Tempur Hero',
+    hero_barista_portrait: 'Maskot Hero di Meja Counter',
+    icon_energy: 'Ikon Energi',
+    icon_shield: 'Ikon Perisai (Block)',
+    icon_buff: 'Ikon Buff 2x ATK',
+    icon_sound_on: 'Ikon Suara Aktif',
+    icon_sound_off: 'Ikon Suara Mati',
+    icon_back: 'Ikon Tombol Kembali',
+    icon_star_filled: 'Ikon Bintang Penuh',
+    icon_star_empty: 'Ikon Bintang Kosong',
+    icon_check: 'Ikon Centang Selesai',
+    intent_attack: 'Ikon Niat Serang',
+    intent_heavy: 'Ikon Niat Serangan Kuat',
+    intent_block: 'Ikon Niat Bertahan',
+    bgm_title: 'Musik Layar Judul',
+    bgm_board: 'Musik Papan Pesanan',
+    bgm_battle: 'Musik Pertarungan',
+    sfx_ui_tap: 'Suara Ketuk Tombol',
+    sfx_card_play: 'Suara Main Kartu',
+    sfx_hit: 'Suara Serangan Hero',
+    sfx_enemy_hit: 'Suara Serangan Monster',
+    sfx_block: 'Suara Pasang Perisai',
+    sfx_buff: 'Suara Aktifkan Buff',
+    sfx_heal: 'Suara Pulih HP',
+    sfx_serve: 'Suara Sajikan Menu',
+    sfx_victory: 'Suara Menang Shift',
+    sfx_defeat: 'Suara Gagal Shift'
+};
+
+function getFriendlyAssetName(key: string): string {
+    if (FRIENDLY_ASSET_LABELS[key]) return FRIENDLY_ASSET_LABELS[key];
+    return key
+        .replace(/^(bg_|ui_|icon_|menu_|enemy_|hero_|bgm_|sfx_)/, '')
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 export interface EditorWorkbenchCallbacks {
     getEditableRoot: () => Record<string, unknown>;
     getNormalized: () => GameConfig;
@@ -555,7 +610,7 @@ export class NonItEditorController {
                 title: 'Layar Awal (Portal)',
                 fields: [
                     { key: 'tagline', label: 'Tagline Utama' },
-                    { key: 'portalInviteQuote', label: 'Ajakan Karakter di Portal' },
+                    { key: 'portalTapHint', label: 'Petunjuk Tap Portal' },
                     { key: 'startButton', label: 'Teks Tombol Mulai' },
                     { key: 'tutorialButton', label: 'Teks Tombol Tutorial' }
                 ]
@@ -566,6 +621,7 @@ export class NonItEditorController {
                     { key: 'taskBoardTitle', label: 'Judul Papan' },
                     { key: 'taskBoardHint', label: 'Subjudul Petunjuk' },
                     { key: 'taskCtaPlay', label: 'Tombol Main' },
+                    { key: 'taskCtaReplay', label: 'Tombol Ulangi' },
                     { key: 'taskCtaDone', label: 'Label Selesai' },
                     { key: 'taskCtaLocked', label: 'Label Terkunci' },
                     { key: 'backToTitleButton', label: 'Tombol Kembali' }
@@ -587,8 +643,11 @@ export class NonItEditorController {
                 fields: [
                     { key: 'victoryTitle', label: 'Judul Menang' },
                     { key: 'defeatTitle', label: 'Judul Kalah' },
+                    { key: 'receiptStampVictory', label: 'Stempel Struk Menang' },
+                    { key: 'receiptStampDefeat', label: 'Stempel Struk Kalah' },
                     { key: 'receiptHeader', label: 'Header Struk' },
                     { key: 'receiptFooter', label: 'Ucapan Penutup Struk' },
+                    { key: 'nextOrderDirectButton', label: 'Tombol Order Berikutnya' },
                     { key: 'nextTaskButton', label: 'Tombol Ambil Order Lain' },
                     { key: 'retryButton', label: 'Tombol Coba Lagi' }
                 ]
@@ -623,6 +682,83 @@ export class NonItEditorController {
             box.appendChild(grid);
             this.centerPane.appendChild(box);
         }
+
+        // Mascot Interactive Bubble Quotes Editor (Non-IT friendly list)
+        const mascotCfg = cfg.ui.layout.title.mascot;
+        const mascotBox = createGroupCard('Dialog Interaktif Maskot (Saat Ditekan)');
+        const mMetaGrid = el('div', 'form-grid');
+        mMetaGrid.append(
+            createTextField('Teks Bubble Saat Diam (Idle)', mascotCfg.idleHintText, (val) =>
+                this.cb.commitMutation((d) => {
+                    const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                    const t = this.ensureObj(lay, 'title');
+                    this.ensureObj(t, 'mascot').idleHintText = val || '...';
+                })
+            ),
+            createNumberStepperField(
+                'Tutup Otomatis Setelah (Detik)',
+                Number((mascotCfg.autoCollapseMs / 1000).toFixed(1)),
+                0,
+                15,
+                0.5,
+                (sec) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        const t = this.ensureObj(lay, 'title');
+                        this.ensureObj(t, 'mascot').autoCollapseMs = Math.max(0, Math.round(sec * 1000));
+                    }),
+                'Isi 0 agar dialog tetap terbuka sampai ditekan lagi'
+            )
+        );
+        const quoteList = el('div', 'subitem-list');
+        mascotCfg.quotes.forEach((qText, qIdx) => {
+            const row = el('div', 'subitem-row');
+            const input = el('input', 'field-input');
+            input.type = 'text';
+            input.value = qText;
+            input.placeholder = `Dialog sapaan / tips #${qIdx + 1}`;
+            input.addEventListener('input', () =>
+                this.cb.commitMutation((d) => {
+                    const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                    const t = this.ensureObj(lay, 'title');
+                    const m = this.ensureObj(t, 'mascot');
+                    const arr = Array.isArray(m.quotes) ? [...(m.quotes as string[])] : [...mascotCfg.quotes];
+                    arr[qIdx] = input.value;
+                    m.quotes = arr;
+                })
+            );
+            const del = createDangerButton('Hapus', () => {
+                if (mascotCfg.quotes.length <= 1) return;
+                this.cb.commitMutation((d) => {
+                    const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                    const t = this.ensureObj(lay, 'title');
+                    const m = this.ensureObj(t, 'mascot');
+                    const arr = Array.isArray(m.quotes) ? [...(m.quotes as string[])] : [...mascotCfg.quotes];
+                    arr.splice(qIdx, 1);
+                    m.quotes = arr;
+                });
+                this.render();
+            });
+            del.disabled = mascotCfg.quotes.length <= 1;
+            row.append(el('span', 'rank-index-badge', `#${qIdx + 1}`), input, del);
+            quoteList.appendChild(row);
+        });
+        mascotBox.append(
+            mMetaGrid,
+            quoteList,
+            createAddRowButton('Tambah Dialog Maskot', () => {
+                this.cb.commitMutation((d) => {
+                    const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                    const t = this.ensureObj(lay, 'title');
+                    const m = this.ensureObj(t, 'mascot');
+                    const arr = Array.isArray(m.quotes) ? [...(m.quotes as string[])] : [...mascotCfg.quotes];
+                    arr.push('Ayo pilih order di papan dan racik menu terbaikmu!');
+                    m.quotes = arr;
+                });
+                this.render();
+            })
+        );
+        this.centerPane.appendChild(mascotBox);
     }
 
     // --- 2. TEMA & WARNA ---
@@ -686,24 +822,167 @@ export class NonItEditorController {
         this.liveThemeSwatchHost = swatchWrap;
         this.populateThemeSwatch(swatchWrap, cfg);
 
-        const fontGrid = el('div', 'form-grid');
-        fontGrid.append(
-            createTextField('Nama Font Game', cfg.theme.typography.fontFamily, (val) =>
+        // Tier 2: Non-IT Typography Selector (Display/Hero Font vs Body/Description Font)
+        const typoGroup = createGroupCard('Tipografi Game (Judul vs Deskripsi)');
+        const displayOptions = [
+            { value: 'Silkscreen', label: 'Silkscreen — Pixel Retro (Cocok untuk Judul & Angka)' },
+            { value: 'sans-serif', label: 'Sans-Serif OS — Modern Bersih' },
+            { value: 'serif', label: 'Serif — Editorial Klasik' },
+            { value: 'monospace', label: 'Monospace — Gaya Terminal' }
+        ];
+        if (!displayOptions.some((o) => o.value === cfg.theme.typography.fontFamily)) {
+            displayOptions.unshift({
+                value: cfg.theme.typography.fontFamily,
+                label: `${cfg.theme.typography.fontFamily} (Custom)`
+            });
+        }
+        const bodyOptions = [
+            { value: 'sans-serif', label: 'Sans-Serif — Bersih & Mudah Dibaca (Disarankan)' },
+            { value: 'serif', label: 'Serif — Klasik Hangat' },
+            { value: 'monospace', label: 'Monospace — Teknis' },
+            { value: 'Silkscreen', label: 'Silkscreen — Pixel (Hanya untuk teks sangat singkat)' }
+        ];
+        if (cfg.theme.typography.bodyFontFamily && !bodyOptions.some((o) => o.value === cfg.theme.typography.bodyFontFamily)) {
+            bodyOptions.unshift({
+                value: cfg.theme.typography.bodyFontFamily,
+                label: `${cfg.theme.typography.bodyFontFamily} (Custom)`
+            });
+        }
+
+        const typoSelectGrid = el('div', 'form-grid');
+        typoSelectGrid.append(
+            createSelectField('Font Judul, Angka & Tombol', cfg.theme.typography.fontFamily, displayOptions, (val) =>
+                this.cb.commitMutation((d) => {
+                    const theme = this.ensureObj(d, 'theme');
+                    const typo = this.ensureObj(theme, 'typography');
+                    typo.fontFamily = val;
+                    if (val !== 'Silkscreen') {
+                        typo.fontUrl = '';
+                    } else if (!typo.fontUrl) {
+                        typo.fontUrl = './assets/fonts/Silkscreen-Regular.ttf';
+                    }
+                })
+            ),
+            createSelectField(
+                'Font Deskripsi, Tips & Dialog',
+                cfg.theme.typography.bodyFontFamily || 'sans-serif',
+                bodyOptions,
+                (val) =>
+                    this.cb.commitMutation((d) => {
+                        const theme = this.ensureObj(d, 'theme');
+                        this.ensureObj(theme, 'typography').bodyFontFamily = val;
+                    })
+            )
+        );
+        typoGroup.append(
+            typoSelectGrid,
+            el(
+                'div',
+                'field-hint',
+                'Tips: Gunakan Silkscreen untuk Judul/Tombol dan Sans-Serif untuk deskripsi agar nyaman dibaca di HP.'
+            )
+        );
+
+        // Tier 2: Dynamic Button Style & Sizing Controls
+        const btnGroup = createGroupCard('Gaya & Ukuran Tombol Game');
+        const comps = cfg.ui.components;
+        const btnGrid = el('div', 'form-grid');
+        btnGrid.append(
+            createColorCardField('Warna Dasar Tombol Utama', comps.primaryButton.states.idleTint, (hex) =>
+                this.cb.commitMutation((d) => {
+                    const ui = this.ensureObj(d, 'ui');
+                    const c = this.ensureObj(this.ensureObj(ui, 'components'), 'primaryButton');
+                    this.ensureObj(c, 'states').idleTint = hex;
+                })
+            ),
+            createColorCardField('Warna Teks Tombol Utama', comps.primaryButton.textColor, (hex) =>
+                this.cb.commitMutation((d) => {
+                    const ui = this.ensureObj(d, 'ui');
+                    this.ensureObj(this.ensureObj(ui, 'components'), 'primaryButton').textColor = hex;
+                })
+            ),
+            createNumberStepperField('Ukuran Teks Tombol Utama', comps.primaryButton.fontSize, 14, 34, 1, (val) =>
+                this.cb.commitMutation((d) => {
+                    const ui = this.ensureObj(d, 'ui');
+                    this.ensureObj(this.ensureObj(ui, 'components'), 'primaryButton').fontSize = Math.round(val);
+                })
+            ),
+            createColorCardField('Warna Dasar Tombol Sekunder', comps.secondaryButton.states.idleTint, (hex) =>
+                this.cb.commitMutation((d) => {
+                    const ui = this.ensureObj(d, 'ui');
+                    const c = this.ensureObj(this.ensureObj(ui, 'components'), 'secondaryButton');
+                    this.ensureObj(c, 'states').idleTint = hex;
+                })
+            ),
+            createColorCardField('Warna Teks Tombol Sekunder', comps.secondaryButton.textColor, (hex) =>
+                this.cb.commitMutation((d) => {
+                    const ui = this.ensureObj(d, 'ui');
+                    this.ensureObj(this.ensureObj(ui, 'components'), 'secondaryButton').textColor = hex;
+                })
+            ),
+            createNumberStepperField('Ukuran Teks Tombol Sekunder', comps.secondaryButton.fontSize, 14, 28, 1, (val) =>
+                this.cb.commitMutation((d) => {
+                    const ui = this.ensureObj(d, 'ui');
+                    this.ensureObj(this.ensureObj(ui, 'components'), 'secondaryButton').fontSize = Math.round(val);
+                })
+            ),
+            createColorCardField('Tombol Akhiri Giliran (Normal)', comps.endTurnButton.states.idleTint, (hex) =>
+                this.cb.commitMutation((d) => {
+                    const ui = this.ensureObj(d, 'ui');
+                    const c = this.ensureObj(this.ensureObj(ui, 'components'), 'endTurnButton');
+                    this.ensureObj(c, 'states').idleTint = hex;
+                })
+            ),
+            createColorCardField(
+                'Tombol Akhiri Giliran (Siap/Energi Habis)',
+                comps.endTurnButton.readyBgTint || cfg.theme.palette.success,
+                (hex) =>
+                    this.cb.commitMutation((d) => {
+                        const ui = this.ensureObj(d, 'ui');
+                        this.ensureObj(this.ensureObj(ui, 'components'), 'endTurnButton').readyBgTint = hex;
+                    })
+            ),
+            createNumberStepperField('Ukuran Teks Akhiri Giliran', comps.endTurnButton.fontSize, 14, 26, 1, (val) =>
+                this.cb.commitMutation((d) => {
+                    const ui = this.ensureObj(d, 'ui');
+                    this.ensureObj(this.ensureObj(ui, 'components'), 'endTurnButton').fontSize = Math.round(val);
+                })
+            )
+        );
+        btnGroup.appendChild(btnGrid);
+
+        const fontAdvGrid = el('div', 'form-grid');
+        fontAdvGrid.append(
+            createTextField('Custom Nama Font Judul', cfg.theme.typography.fontFamily, (val) =>
                 this.cb.commitMutation((d) => {
                     const theme = this.ensureObj(d, 'theme');
                     this.ensureObj(theme, 'typography').fontFamily = val;
                 })
             ),
-            createTextField('Path File Font (.ttf/.woff2)', cfg.theme.typography.fontUrl, (val) =>
+            createTextField('Path File Font Judul (.ttf/.woff2)', cfg.theme.typography.fontUrl, (val) =>
                 this.cb.commitMutation((d) => {
                     const theme = this.ensureObj(d, 'theme');
                     this.ensureObj(theme, 'typography').fontUrl = val;
+                }), { mono: true }
+            ),
+            createTextField('Custom Font Deskripsi', cfg.theme.typography.bodyFontFamily, (val) =>
+                this.cb.commitMutation((d) => {
+                    const theme = this.ensureObj(d, 'theme');
+                    this.ensureObj(theme, 'typography').bodyFontFamily = val;
+                })
+            ),
+            createTextField('Path File Font Deskripsi (.ttf/.woff2)', cfg.theme.typography.bodyFontUrl, (val) =>
+                this.cb.commitMutation((d) => {
+                    const theme = this.ensureObj(d, 'theme');
+                    this.ensureObj(theme, 'typography').bodyFontUrl = val;
                 }), { mono: true }
             )
         );
         rightCol.append(
             swatchWrap,
-            createCollapsibleAdvanced('Tipografi Custom Dalam Canvas Game', [fontGrid])
+            typoGroup,
+            btnGroup,
+            createCollapsibleAdvanced('Tipografi Custom Lanjutan (File Font Lokal/CDN)', [fontAdvGrid])
         );
 
         split.append(leftCol, rightCol);
@@ -712,6 +991,12 @@ export class NonItEditorController {
 
     private populateThemeSwatch(container: HTMLElement, cfg: GameConfig): void {
         const p = cfg.theme.palette;
+        const comps = cfg.ui.components;
+        const displayFont = cfg.theme.typography.fontFamily
+            ? `"${cfg.theme.typography.fontFamily}", ${cfg.theme.typography.fallbackFont || 'monospace'}`
+            : 'monospace';
+        const bodyFont = cfg.theme.typography.bodyFontFamily || 'sans-serif';
+
         container.innerHTML = '';
         const box = el('div', 'theme-live-swatch-box');
         box.style.background = `linear-gradient(180deg, ${p.bgStageTop}, ${p.bgStageBottom})`;
@@ -723,23 +1008,40 @@ export class NonItEditorController {
         ticket.style.color = p.textPrimary;
 
         const top = el('div', 'swatch-ticket-top');
+        const menuTitleEl = el('span', undefined, cfg.tasks[0]?.menuName ?? 'Pesanan 1');
+        menuTitleEl.style.fontFamily = displayFont;
         const scoreUnit = cfg.ui.copy.receiptLabels.scoreUnit || 'PTS';
         const pts = el('span', 'swatch-pts-badge', `+${cfg.tasks[0]?.rewardPoints ?? 150} ${scoreUnit}`);
         pts.style.backgroundColor = p.accent;
         pts.style.color = p.ink;
-        top.append(el('span', undefined, cfg.tasks[0]?.menuName ?? 'Pesanan 1'), pts);
+        pts.style.fontFamily = displayFont;
+        top.append(menuTitleEl, pts);
+
+        const bodySample = el('div', 'field-hint', cfg.tasks[0]?.flavorText || 'Contoh deskripsi pesanan yang bersih dan mudah dibaca.');
+        bodySample.style.fontFamily = bodyFont;
+        bodySample.style.color = p.textMuted;
 
         const hpTrack = el('div', 'swatch-hp-track');
         const hpFill = el('div', 'swatch-hp-fill');
         hpFill.style.backgroundColor = p.hpBarHero;
         hpTrack.appendChild(hpFill);
-        ticket.append(top, hpTrack);
+        ticket.append(top, bodySample, hpTrack);
 
         const btn = el('div', 'swatch-cta-preview', cfg.ui.copy.startButton || 'MULAI');
-        btn.style.backgroundColor = p.primary;
-        btn.style.color = p.textLight;
+        btn.style.backgroundColor = comps.primaryButton.states.idleTint !== '#FFFFFF'
+            ? comps.primaryButton.states.idleTint
+            : p.primary;
+        btn.style.color = comps.primaryButton.textColor || p.textLight;
+        btn.style.fontFamily = displayFont;
 
-        box.append(ticket, btn);
+        const secBtn = el('div', 'swatch-cta-preview', cfg.ui.copy.tutorialButton || 'TUTORIAL');
+        secBtn.style.backgroundColor = comps.secondaryButton.states.idleTint !== '#FFFFFF'
+            ? comps.secondaryButton.states.idleTint
+            : p.secondary;
+        secBtn.style.color = comps.secondaryButton.textColor || p.textPrimary;
+        secBtn.style.fontFamily = displayFont;
+
+        box.append(ticket, btn, secBtn);
         container.appendChild(box);
     }
 
@@ -1851,7 +2153,12 @@ export class NonItEditorController {
             uploadBtn.append(makeLucideIcon(Upload, 13), el('span', undefined, 'Ganti Gambar'));
             uploadBtn.addEventListener('click', () => this.cb.requestImageUpload(key));
 
-            card.append(thumb, el('div', 'asset-card-key', key), uploadBtn);
+            card.append(
+                thumb,
+                el('div', 'tile-name', getFriendlyAssetName(key)),
+                el('div', 'asset-card-key', key),
+                uploadBtn
+            );
             galleryGrid.appendChild(card);
         }
         galleryGrp.appendChild(galleryGrid);
@@ -1904,7 +2211,7 @@ export class NonItEditorController {
             const item = el('div', 'audio-row-card');
             const top = el('div', 'audio-row-top');
             const left = el('div', 'demo-brand-group');
-            left.append(makeLucideIcon(Volume2, 14), el('span', 'asset-card-key', aKey));
+            left.append(makeLucideIcon(Volume2, 14), el('span', 'tile-name', getFriendlyAssetName(aKey)));
 
             const playBtn = el('button', 'demo-btn primary-btn');
             playBtn.type = 'button';
@@ -1912,7 +2219,7 @@ export class NonItEditorController {
             playBtn.addEventListener('click', () => this.cb.previewAudio(aKey));
 
             top.append(left, playBtn);
-            item.append(top, el('div', 'field-hint mono-input', aUrl));
+            item.append(top, el('div', 'field-hint mono-input', `${aKey} • ${aUrl}`));
             audioCards.appendChild(item);
         }
         audioGrp.appendChild(audioCards);
@@ -2033,6 +2340,15 @@ export class NonItEditorController {
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'rules').discardRemainingHandOnEndTurn = val;
                 })
+            ),
+            createToggleSwitchField(
+                'Getar Haptic Mobile Saat Bertarung',
+                cfg.rules.juice.hapticsEnabled,
+                (val) =>
+                    this.cb.commitMutation((d) => {
+                        this.ensureObj(this.ensureObj(d, 'rules'), 'juice').hapticsEnabled = val;
+                    }),
+                'Memberikan efek getar ringan di Android WebView saat kartu dimainkan & hit'
             )
         );
 

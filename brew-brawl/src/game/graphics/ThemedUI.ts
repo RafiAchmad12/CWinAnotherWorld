@@ -50,6 +50,14 @@ export function resolveFontFamily(config: GameConfig): string {
     return `"${primary}", ${fallback}`;
 }
 
+export function resolveBodyFontFamily(config: GameConfig): string {
+    const body = config.theme.typography.bodyFontFamily;
+    if (body && body.trim().length > 0) {
+        return body;
+    }
+    return config.theme.typography.fallbackFont || 'sans-serif';
+}
+
 export interface NineSliceButtonOptions {
     scene: Scene;
     x: number;

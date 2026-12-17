@@ -6,6 +6,7 @@ import {
     createPanel,
     fadeInScene,
     playEntityAnim,
+    resolveBodyFontFamily,
     resolveFontFamily,
     setInteractiveWithMinHitArea,
     ThemedButtonHandle,
@@ -317,7 +318,7 @@ export class BattleScene extends Scene {
             .setDepth(11);
         this.targetPillText = this.add
             .text(292, cy, '', {
-                fontFamily: font,
+                fontFamily: resolveBodyFontFamily(config),
                 fontSize: '18px',
                 fontStyle: 'bold',
                 color: p.textPrimary,
@@ -601,7 +602,7 @@ export class BattleScene extends Scene {
             .setStrokeStyle(3, hexToNumber(p.accent));
         this.intentTooltipText = this.add
             .text(0, 0, '', {
-                fontFamily: font,
+                fontFamily: resolveBodyFontFamily(config),
                 fontSize: '16px',
                 fontStyle: 'bold',
                 color: p.textLight,
@@ -674,7 +675,7 @@ export class BattleScene extends Scene {
                 .setDepth(7);
             this.helperText = this.add
                 .text(w / 2, stripY, config.ui.copy.helperDefault, {
-                    fontFamily: font,
+                    fontFamily: resolveBodyFontFamily(config),
                     fontSize: '16px',
                     fontStyle: 'bold',
                     color: p.textLight,
@@ -832,7 +833,7 @@ export class BattleScene extends Scene {
             component: config.ui.components.endTurnButton,
             label: config.ui.copy.endTurnButton,
             fontFamily: font,
-            fontSize: 19,
+            fontSize: config.ui.components.endTurnButton.fontSize,
             onClick: () => {
                 this.handleEndTurn();
             }
@@ -1555,7 +1556,7 @@ export class BattleScene extends Scene {
                 .setStrokeStyle(2, hexToNumber(inkHex));
             const descTxt = this.add
                 .text(0, descY, cardInstance.def.description, {
-                    fontFamily: config.theme.typography.bodyFontFamily || font,
+                    fontFamily: resolveBodyFontFamily(config),
                     fontSize: '13px',
                     fontStyle: 'bold',
                     color: p.textPrimary,
@@ -1620,7 +1621,7 @@ export class BattleScene extends Scene {
 
             const descTxt = this.add
                 .text(pillX, iconY + 26, cardInstance.def.description, {
-                    fontFamily: font,
+                    fontFamily: resolveBodyFontFamily(config),
                     fontSize: '14px',
                     color: p.textMuted,
                     align: 'center',
@@ -1745,7 +1746,7 @@ export class BattleScene extends Scene {
 
         const bodyTxt = this.add
             .text(w / 2, h / 2 - 26, config.ui.copy.exitConfirmBody, {
-                fontFamily: font,
+                fontFamily: resolveBodyFontFamily(config),
                 fontSize: '18px',
                 color: p.textPrimary,
                 align: 'center',
@@ -1763,11 +1764,11 @@ export class BattleScene extends Scene {
             x: w / 2 - 128,
             y: h / 2 + 86,
             width: 224,
-            height: 68,
+            height: 76,
             component: config.ui.components.secondaryButton,
             label: config.ui.copy.exitConfirmNo,
             fontFamily: font,
-            fontSize: 18,
+            fontSize: Math.max(15, config.ui.components.secondaryButton.fontSize - 1),
             onClick: () => {
                 AudioManager.playSfx(this, 'sfx_ui_tap');
                 closeModal();
@@ -1779,11 +1780,11 @@ export class BattleScene extends Scene {
             x: w / 2 + 128,
             y: h / 2 + 86,
             width: 224,
-            height: 68,
+            height: 76,
             component: config.ui.components.primaryButton,
             label: config.ui.copy.exitConfirmYes,
             fontFamily: font,
-            fontSize: 18,
+            fontSize: Math.max(15, config.ui.components.primaryButton.fontSize - 6),
             onClick: () => {
                 AudioManager.playSfx(this, 'sfx_ui_tap');
                 closeModal();
@@ -1870,8 +1871,8 @@ export class BattleScene extends Scene {
                 const icon = this.add.image(w / 2 - 220, rowY, item.iconKey).setDisplaySize(36, 36);
                 const label = this.add
                     .text(w / 2 - 186, rowY, `${item.name}`, {
-                        fontFamily: font,
-                        fontSize: '16px',
+                        fontFamily: resolveBodyFontFamily(config),
+                        fontSize: '17px',
                         fontStyle: 'bold',
                         color: p.textPrimary
                     })

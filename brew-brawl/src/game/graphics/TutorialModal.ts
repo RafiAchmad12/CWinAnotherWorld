@@ -6,6 +6,7 @@ import {
     createEntityDisplay,
     createNineSliceButton,
     createPanel,
+    resolveBodyFontFamily,
     resolveFontFamily
 } from './ThemedUI';
 
@@ -142,12 +143,13 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     { x: 186, key: buffCard?.iconKey ?? icons.buff, code: 'BUFF', label: vLabels.buff, color: p.cardBuff }
                 ];
 
+                const bodyFont = resolveBodyFontFamily(cfg);
                 items.forEach((item, idx) => {
                     const itemGroup = scene.add.container(item.x, 0);
                     addIconOrBadge(scene, itemGroup, 0, -26, item.key, 52, item.code, item.color, font, p.ink);
                     const lbl = scene.add
                         .text(0, 42, item.label, {
-                            fontFamily: font,
+                            fontFamily: bodyFont,
                             fontSize: '15px',
                             fontStyle: 'bold',
                             color: p.textPrimary,
@@ -182,6 +184,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     { x: 160, key: icons.intentBlock, code: 'DEF', label: vLabels.intentBlock, color: p.shieldBar }
                 ];
 
+                const bodyFont = resolveBodyFontFamily(cfg);
                 intents.forEach((intent, idx) => {
                     const intentGroup = scene.add.container(intent.x, 0);
                     addIconOrBadge(
@@ -198,7 +201,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     );
                     const lbl = scene.add
                         .text(0, 44, intent.label, {
-                            fontFamily: font,
+                            fontFamily: bodyFont,
                             fontSize: '15px',
                             fontStyle: 'bold',
                             color: p.textPrimary,
@@ -264,6 +267,7 @@ export function openTutorialModal(
     const w = config.render.logicalWidth;
     const h = config.render.logicalHeight;
     const font = resolveFontFamily(config);
+    const bodyFont = resolveBodyFontFamily(config);
     const tutUi = config.ui.copy.tutorialUi;
     const slides = buildTutorialSlides(config);
 
@@ -349,7 +353,7 @@ export function openTutorialModal(
 
     const slideBody = scene.add
         .text(modalX, modalY + 132, '', {
-            fontFamily: font,
+            fontFamily: bodyFont,
             fontSize: '21px',
             color: p.textPrimary,
             align: 'center',
@@ -363,7 +367,7 @@ export function openTutorialModal(
         .setStrokeStyle(2, hexToNumber(p.ink));
     const slideTip = scene.add
         .text(modalX, modalY + 236, '', {
-            fontFamily: font,
+            fontFamily: bodyFont,
             fontSize: '17px',
             fontStyle: 'bold',
             color: p.textMuted,
@@ -392,7 +396,7 @@ export function openTutorialModal(
         component: config.ui.components.secondaryButton,
         label: tutUi.prevButton,
         fontFamily: font,
-        fontSize: 18,
+        fontSize: Math.max(15, config.ui.components.secondaryButton.fontSize - 1),
         onClick: () => {
             if (currentIdx <= 0) return;
             AudioManager.unlock();
@@ -411,7 +415,7 @@ export function openTutorialModal(
         component: config.ui.components.primaryButton,
         label: tutUi.nextButton,
         fontFamily: font,
-        fontSize: 18,
+        fontSize: Math.max(15, config.ui.components.primaryButton.fontSize - 6),
         onClick: () => {
             AudioManager.unlock();
             AudioManager.playSfx(scene, 'sfx_ui_tap');

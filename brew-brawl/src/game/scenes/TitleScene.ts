@@ -6,6 +6,7 @@ import {
     createPixelSceneBackdrop,
     fadeInScene,
     playEntityAnim,
+    resolveBodyFontFamily,
     resolveFontFamily,
     setInteractiveWithMinHitArea
 } from '../graphics/ThemedUI';
@@ -23,6 +24,7 @@ export class TitleScene extends Scene {
         const p = config.theme.palette;
         const w = config.render.logicalWidth;
         const font = resolveFontFamily(config);
+        const bodyFont = resolveBodyFontFamily(config);
         const titleLayout = config.ui.layout.title;
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
@@ -114,8 +116,8 @@ export class TitleScene extends Scene {
         if (subLine) {
             this.add
                 .text(w / 2, titleCenterY + 68, subLine, {
-                    fontFamily: font,
-                    fontSize: '19px',
+                    fontFamily: bodyFont,
+                    fontSize: '20px',
                     fontStyle: 'bold',
                     color: p.textLight,
                     stroke: p.ink,
@@ -415,11 +417,12 @@ export class TitleScene extends Scene {
                 .setStrokeStyle(4, hexToNumber(p.ink));
             const expTxt = this.add
                 .text(0, -6, '', {
-                    fontFamily: font,
-                    fontSize: '15px',
+                    fontFamily: bodyFont,
+                    fontSize: '16px',
                     fontStyle: 'bold',
                     color: p.textPrimary,
                     align: 'center',
+                    lineSpacing: 3,
                     wordWrap: { width: 294 }
                 })
                 .setOrigin(0.5);
@@ -587,7 +590,7 @@ export class TitleScene extends Scene {
             .setDepth(5);
         this.add
             .text(534, 796, heroTag, {
-                fontFamily: font,
+                fontFamily: bodyFont,
                 fontSize: '17px',
                 fontStyle: 'bold',
                 color: p.textLight
@@ -606,7 +609,7 @@ export class TitleScene extends Scene {
             component: config.ui.components.primaryButton,
             label: config.ui.copy.startButton,
             fontFamily: font,
-            fontSize: 28,
+            fontSize: config.ui.components.primaryButton.fontSize + 4,
             onClick: enterAdventure
         });
         startBtn.container.setDepth(6).setAlpha(0);
@@ -630,7 +633,7 @@ export class TitleScene extends Scene {
             component: config.ui.components.secondaryButton,
             label: config.ui.copy.tutorialButton,
             fontFamily: font,
-            fontSize: titleLayout.showMicroGuide ? 20 : 22,
+            fontSize: config.ui.components.secondaryButton.fontSize + (titleLayout.showMicroGuide ? 1 : 3),
             onClick: () => {
                 if (activeTutorial) return;
                 AudioManager.unlock();
@@ -678,7 +681,7 @@ export class TitleScene extends Scene {
                     .setDepth(6);
                 this.add
                     .text(cx, guideY + 26, step.label, {
-                        fontFamily: font,
+                        fontFamily: bodyFont,
                         fontSize: '17px',
                         fontStyle: 'bold',
                         color: p.textLight,

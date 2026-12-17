@@ -195,6 +195,7 @@ export class ResultScene extends Scene {
             rows.push([labels.score, `${result.score} ${labels.scoreUnit}`]);
         }
 
+        let scoreValText: Phaser.GameObjects.Text | undefined;
         let rowY = rowsTopY + 34;
         const rowSpacing = rows.length > 5 ? 40 : 46;
         for (const [key, val] of rows) {
@@ -206,18 +207,42 @@ export class ResultScene extends Scene {
                     color: p.textMuted
                 })
                 .setOrigin(0, 0.5);
+            const isScoreRow = result.victory && key === labels.score;
             const right = this.add
-                .text(receiptW / 2 - 44, rowY, val, {
-                    fontFamily: font,
-                    fontSize: '19px',
-                    fontStyle: 'bold',
-                    color: p.textPrimary,
-                    align: 'right',
-                    wordWrap: { width: receiptW - 240 }
-                })
+                .text(
+                    receiptW / 2 - 44,
+                    rowY,
+                    isScoreRow ? `0 ${labels.scoreUnit}` : val,
+                    {
+                        fontFamily: font,
+                        fontSize: '19px',
+                        fontStyle: 'bold',
+                        color: isScoreRow ? p.primaryDark : p.textPrimary,
+                        align: 'right',
+                        wordWrap: { width: receiptW - 240 }
+                    }
+                )
                 .setOrigin(1, 0.5);
+            if (isScoreRow) {
+                scoreValText = right;
+            }
             receiptContainer.add([left, right]);
             rowY += rowSpacing;
+        }
+
+        if (scoreValText && result.score > 0) {
+            const targetScoreText = scoreValText;
+            this.tweens.addCounter({
+                from: 0,
+                to: result.score,
+                delay: 240,
+                duration: 540,
+                ease: 'Cubic.easeOut',
+                onUpdate: (tween) => {
+                    const current = Math.round(tween.getValue() ?? 0);
+                    targetScoreText.setText(`${current} ${labels.scoreUnit}`);
+                }
+            });
         }
 
         this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, rowY + 6, receiptW - 72, p.ink);

@@ -6,6 +6,7 @@ class GameStoreImpl {
     private rawSource: unknown = null;
     private isMaster = false;
     private presets: PresetDescriptor[] = [];
+    private bestTaskResults: Record<string, { score: number; rankTitle: string }> = {};
     private session: SessionState = {
         presetKey: 'cafe',
         completedTaskIds: [],
@@ -17,6 +18,7 @@ class GameStoreImpl {
         this.rawSource = bundle.rawSource;
         this.isMaster = bundle.isMaster;
         this.presets = [...bundle.presets];
+        this.bestTaskResults = {};
         this.session = {
             presetKey: bundle.activePresetKey,
             completedTaskIds: [],
@@ -32,6 +34,7 @@ class GameStoreImpl {
         if (resetProgress) {
             this.session.completedTaskIds = [];
             this.session.lastResult = undefined;
+            this.bestTaskResults = {};
         }
         this.session.presetKey = bundle.activePresetKey;
     }
@@ -84,6 +87,19 @@ class GameStoreImpl {
 
     public setLastResult(result: ShiftCompletedPayload): void {
         this.session.lastResult = result;
+        if (result.victory) {
+            const prev = this.bestTaskResults[result.taskId];
+            if (!prev || result.score >= prev.score) {
+                this.bestTaskResults[result.taskId] = {
+                    score: result.score,
+                    rankTitle: result.rankTitle
+                };
+            }
+        }
+    }
+
+    public getBestTaskResult(taskId: string): { score: number; rankTitle: string } | undefined {
+        return this.bestTaskResults[taskId];
     }
 
     public isTaskUnlocked(task: TaskDef, index: number): boolean {

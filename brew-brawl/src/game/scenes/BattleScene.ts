@@ -119,6 +119,9 @@ export class BattleScene extends Scene {
     private intentTooltipContainer!: GameObjects.Container;
     private intentTooltipText!: GameObjects.Text;
     private tooltipHideTimer?: Phaser.Time.TimerEvent;
+    private inspectPreviewBadge!: GameObjects.Container;
+    private inspectPreviewBg!: GameObjects.Rectangle;
+    private inspectPreviewText!: GameObjects.Text;
 
     // Hand & Modals
     private handContainer!: GameObjects.Container;
@@ -607,6 +610,23 @@ export class BattleScene extends Scene {
             })
             .setOrigin(0.5);
         this.intentTooltipContainer.add([ttBg, this.intentTooltipText]);
+
+        // Card Inspect Target Preview Badge (shows incoming DMG/BLK/HEAL above target unit)
+        this.inspectPreviewBadge = this.add.container(0, 0).setDepth(24).setVisible(false);
+        this.inspectPreviewBg = this.add
+            .rectangle(0, 0, 128, 38, hexToNumber(p.accent))
+            .setStrokeStyle(3, hexToNumber(p.ink));
+        this.inspectPreviewText = this.add
+            .text(0, 0, '', {
+                fontFamily: font,
+                fontSize: '16px',
+                fontStyle: 'bold',
+                color: p.textLight,
+                stroke: p.ink,
+                strokeThickness: 4
+            })
+            .setOrigin(0.5);
+        this.inspectPreviewBadge.add([this.inspectPreviewBg, this.inspectPreviewText]);
 
         // Enemy Name + HP Bar (Larger 38px bar + 18px legible readout)
         this.enemyNameText = this.add
@@ -1378,6 +1398,37 @@ export class BattleScene extends Scene {
                 this.updateDefaultHelperText();
             }
         }
+
+        // Update Stage Target Preview Badge when inspecting an affordable card
+        if (targetIndex === null || this.isAnimating) {
+            this.inspectPreviewBadge.setVisible(false);
+        } else {
+            const state = this.engine.getState();
+            const p = config.theme.palette;
+            const cardInst = state.hand[targetIndex];
+            if (cardInst && state.energy >= cardInst.def.cost) {
+                const previewLabel = this.engine.getCardPreviewLabel(cardInst.def);
+                const isAttack = cardInst.def.effects.some((e) => e.type === 'DAMAGE');
+                const isDefend = cardInst.def.effects.some((e) => e.type === 'BLOCK');
+                const isBuff = cardInst.def.effects.some((e) => e.type === 'BUFF_NEXT_ATTACK_MULTIPLIER');
+                const badgeColor = isAttack
+                    ? p.cardAttack
+                    : isDefend
+                      ? p.cardDefend
+                      : isBuff
+                        ? p.cardBuff
+                        : p.cardUtility;
+                const tx = isAttack ? this.enemyBaseX : this.heroBaseX;
+                const ty = isAttack ? this.enemyBaseY - 172 : this.heroBaseY - 142;
+
+                this.inspectPreviewBg.setFillStyle(hexToNumber(badgeColor));
+                this.inspectPreviewText.setText(previewLabel);
+                this.inspectPreviewBg.setSize(Math.max(108, Math.round(this.inspectPreviewText.width + 28)), 38);
+                this.inspectPreviewBadge.setPosition(tx, ty).setVisible(true);
+            } else {
+                this.inspectPreviewBadge.setVisible(false);
+            }
+        }
     }
 
     private createCardWidget(
@@ -1947,6 +1998,7 @@ export class BattleScene extends Scene {
         const outcome = this.engine.playCard(handIndex);
         if (!outcome) return;
 
+        this.inspectPreviewBadge.setVisible(false);
         this.isAnimating = true;
         const config = GameStore.getConfig();
         const p = config.theme.palette;

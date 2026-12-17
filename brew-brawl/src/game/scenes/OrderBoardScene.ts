@@ -364,10 +364,12 @@ export class OrderBoardScene extends Scene {
         }
 
         const hpStr = formatCopy(config.ui.copy.taskHpFormat, { maxHp: totalHp });
-        const ptsStr =
-            config.ui.layout.orderBoard.showRewardPoints && task.rewardPoints > 0
-                ? ` • ${task.rewardPoints} ${config.ui.copy.receiptLabels.scoreUnit}`
-                : '';
+        const bestRes = isDone ? GameStore.getBestTaskResult(task.id) : undefined;
+        const ptsStr = bestRes
+            ? ` • ${bestRes.score} ${config.ui.copy.receiptLabels.scoreUnit}`
+            : config.ui.layout.orderBoard.showRewardPoints && task.rewardPoints > 0
+              ? ` • ${task.rewardPoints} ${config.ui.copy.receiptLabels.scoreUnit}`
+              : '';
         const metaTxt = this.add
             .text(metaX, 30, `${hpStr}${ptsStr}`, {
                 fontFamily: font,

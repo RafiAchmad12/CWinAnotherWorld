@@ -142,10 +142,11 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     { x: 186, key: buffCard?.iconKey ?? icons.buff, code: 'BUFF', label: vLabels.buff, color: p.cardBuff }
                 ];
 
-                for (const item of items) {
-                    addIconOrBadge(scene, container, item.x, -26, item.key, 52, item.code, item.color, font, p.ink);
+                items.forEach((item, idx) => {
+                    const itemGroup = scene.add.container(item.x, 0);
+                    addIconOrBadge(scene, itemGroup, 0, -26, item.key, 52, item.code, item.color, font, p.ink);
                     const lbl = scene.add
-                        .text(item.x, 42, item.label, {
+                        .text(0, 42, item.label, {
                             fontFamily: font,
                             fontSize: '15px',
                             fontStyle: 'bold',
@@ -153,8 +154,18 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                             align: 'center'
                         })
                         .setOrigin(0.5);
-                    container.add(lbl);
-                }
+                    itemGroup.add(lbl);
+                    container.add(itemGroup);
+                    scene.tweens.add({
+                        targets: itemGroup,
+                        y: -6,
+                        duration: 750,
+                        yoyo: true,
+                        repeat: -1,
+                        ease: 'Sine.easeInOut',
+                        delay: idx * 140
+                    });
+                });
             }
         },
         {
@@ -171,11 +182,12 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     { x: 160, key: icons.intentBlock, code: 'DEF', label: vLabels.intentBlock, color: p.shieldBar }
                 ];
 
-                for (const intent of intents) {
+                intents.forEach((intent, idx) => {
+                    const intentGroup = scene.add.container(intent.x, 0);
                     addIconOrBadge(
                         scene,
-                        container,
-                        intent.x,
+                        intentGroup,
+                        0,
                         -26,
                         intent.key,
                         56,
@@ -185,7 +197,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                         p.ink
                     );
                     const lbl = scene.add
-                        .text(intent.x, 44, intent.label, {
+                        .text(0, 44, intent.label, {
                             fontFamily: font,
                             fontSize: '15px',
                             fontStyle: 'bold',
@@ -193,8 +205,18 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                             align: 'center'
                         })
                         .setOrigin(0.5);
-                    container.add(lbl);
-                }
+                    intentGroup.add(lbl);
+                    container.add(intentGroup);
+                    scene.tweens.add({
+                        targets: intentGroup,
+                        y: -5,
+                        duration: 820,
+                        yoyo: true,
+                        repeat: -1,
+                        ease: 'Sine.easeInOut',
+                        delay: idx * 170
+                    });
+                });
             }
         },
         {

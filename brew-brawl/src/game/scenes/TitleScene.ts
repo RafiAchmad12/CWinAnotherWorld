@@ -414,7 +414,7 @@ export class TitleScene extends Scene {
                 .rectangle(0, 0, 324, 72, hexToNumber(p.panelBg))
                 .setStrokeStyle(4, hexToNumber(p.ink));
             const expTxt = this.add
-                .text(0, 0, '', {
+                .text(0, -6, '', {
                     fontFamily: font,
                     fontSize: '15px',
                     fontStyle: 'bold',
@@ -423,7 +423,15 @@ export class TitleScene extends Scene {
                     wordWrap: { width: 294 }
                 })
                 .setOrigin(0.5);
-            expBubble.add([expShadow, expTail, expBg, expTxt]);
+            const expPageTxt = this.add
+                .text(146, 24, '', {
+                    fontFamily: font,
+                    fontSize: '11px',
+                    fontStyle: 'bold',
+                    color: p.textMuted
+                })
+                .setOrigin(1, 1);
+            expBubble.add([expShadow, expTail, expBg, expTxt, expPageTxt]);
 
             const collapseBubble = () => {
                 if (!expBubble.visible) return;
@@ -498,15 +506,18 @@ export class TitleScene extends Scene {
 
                 if (quotes.length === 0) return;
 
+                const currentNum = quoteIdx + 1;
                 const nextQuote = quotes[quoteIdx];
                 quoteIdx = (quoteIdx + 1) % quotes.length;
 
                 idleBubble.setVisible(false);
                 expTxt.setText(nextQuote);
-                const boxH = Math.max(66, Math.round(expTxt.height + 28));
+                const boxH = Math.max(74, Math.round(expTxt.height + 36));
                 expShadow.setSize(324, boxH);
                 expBg.setSize(324, boxH);
                 expTail.setY(Math.round(boxH / 2) + 2);
+                expPageTxt.setText(quotes.length > 1 ? `${currentNum}/${quotes.length}` : '');
+                expPageTxt.setPosition(148, Math.round(boxH / 2) - 6);
 
                 expBubble.setVisible(true);
                 this.tweens.killTweensOf(expBubble);
@@ -542,6 +553,25 @@ export class TitleScene extends Scene {
                 expBubble.on('pointerup', onMascotTap);
             } else {
                 idleBubble.setVisible(false);
+            }
+
+            if (mascotCfg.showAura) {
+                for (let i = 0; i < 2; i++) {
+                    const steam = this.add
+                        .image(664 + i * 8, 636, 'fx_pixel_particle')
+                        .setTint(hexToNumber(p.secondary))
+                        .setScale(1.1)
+                        .setAlpha(0.55)
+                        .setDepth(4);
+                    this.tweens.add({
+                        targets: steam,
+                        y: 598,
+                        alpha: 0,
+                        duration: 1700,
+                        repeat: -1,
+                        delay: i * 800
+                    });
+                }
             }
 
             this.events.once('shutdown', () => {

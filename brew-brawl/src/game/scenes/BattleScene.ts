@@ -2026,10 +2026,18 @@ export class BattleScene extends Scene {
         const enemyDef = this.engine.getState().wave.enemyDef;
 
         if (hasAttack) {
-            AudioManager.playSfx(this, customCardSfx || 'sfx_hit');
+            const fullyBlocked = outcome.blockedByEnemyShield > 0 && outcome.hpDamageDealt === 0;
+            if (fullyBlocked) {
+                AudioManager.playSfx(this, enemyDef.blockSfxKey || 'sfx_block');
+            } else {
+                if (outcome.blockedByEnemyShield > 0) {
+                    AudioManager.playSfx(this, enemyDef.blockSfxKey || 'sfx_block');
+                }
+                AudioManager.playSfx(this, customCardSfx || 'sfx_hit');
+            }
             const floatLabel = outcome.wasCrit
-                ? formatCopy(config.ui.copy.floatCritFormat, { value: outcome.damageDealt })
-                : formatCopy(config.ui.copy.floatDamageFormat, { value: outcome.damageDealt });
+                ? formatCopy(config.ui.copy.floatCritFormat, { value: outcome.hpDamageDealt })
+                : formatCopy(config.ui.copy.floatDamageFormat, { value: outcome.hpDamageDealt });
             this.playAttackImpactSequence({
                 attackerContainer: this.heroContainer,
                 attackerSprite: this.heroSprite,
@@ -2041,18 +2049,39 @@ export class BattleScene extends Scene {
                 defenderSprite: this.enemySprite,
                 defenderKey: enemyDef.spriteKey,
                 defenderBaseX: this.enemyBaseX,
-                knockbackDeltaX: juice.knockbackPx,
+                knockbackDeltaX: fullyBlocked ? Math.round(juice.knockbackPx * 0.45) : juice.knockbackPx,
                 returnDurationMs: 140,
                 onImpact: () => {
                     triggerHaptic(config, outcome.wasCrit ? [16, 18, 22] : 16);
-                    this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.accent, 6);
-                    this.spawnFloatingText(
-                        this.enemyBaseX,
-                        this.enemyBaseY - 76,
-                        floatLabel,
-                        outcome.wasCrit ? p.accent : p.hpBarEnemy,
-                        outcome.wasCrit ? 1.2 : 1
-                    );
+                    this.refreshAllUI(false);
+                    if (fullyBlocked) {
+                        this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.shieldBar, 9);
+                        this.spawnFloatingText(
+                            this.enemyBaseX,
+                            this.enemyBaseY - 76,
+                            config.ui.copy.floatBlockedText,
+                            p.shieldBar
+                        );
+                    } else {
+                        if (outcome.blockedByEnemyShield > 0) {
+                            this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.shieldBar, 6);
+                            this.spawnFloatingText(
+                                this.enemyBaseX,
+                                this.enemyBaseY - 114,
+                                config.ui.copy.floatBlockedText,
+                                p.shieldBar,
+                                0.9
+                            );
+                        }
+                        this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.accent, 6);
+                        this.spawnFloatingText(
+                            this.enemyBaseX,
+                            this.enemyBaseY - 76,
+                            floatLabel,
+                            outcome.wasCrit ? p.accent : p.hpBarEnemy,
+                            outcome.wasCrit ? 1.2 : 1
+                        );
+                    }
                 },
                 onDone: () => this.resolvePostCardEffects(outcome)
             });
@@ -2132,6 +2161,7 @@ export class BattleScene extends Scene {
                 duration: 240,
                 onComplete: () => {
                     const healed = this.engine.advanceToNextWave();
+                    const nextWaveState = this.engine.getState().wave;
                     this.enemyContainer.setAlpha(1).setScale(1);
 
                     if (healed > 0) {
@@ -2141,6 +2171,19 @@ export class BattleScene extends Scene {
                             formatCopy(config.ui.copy.floatHealFormat, { value: healed }),
                             p.success
                         );
+                    }
+
+                    if (nextWaveState.enemyShield > 0) {
+                        AudioManager.playSfx(this, nextWaveState.enemyDef.blockSfxKey || 'sfx_block');
+                        this.spawnFloatingText(
+                            this.enemyBaseX,
+                            this.enemyBaseY - 76,
+                            formatCopy(config.ui.copy.floatBlockFormat, {
+                                value: nextWaveState.enemyShield
+                            }),
+                            p.shieldBar
+                        );
+                        this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.shieldBar, 8);
                     }
 
                     this.isAnimating = false;
@@ -2163,33 +2206,41 @@ export class BattleScene extends Scene {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
         const juice = config.rules.juice;
-        const intent = this.engine.getState().wave.currentIntent;
+        const waveState = this.engine.getState().wave;
+        const intent = waveState.currentIntent;
+        const activeEnemyDef = waveState.enemyDef;
 
+        const enemyActLabel = formatCopy(config.ui.copy.helperEnemyAct, {
+            enemyName: activeEnemyDef.name,
+            intentLabel: intent.label
+        });
         if (this.helperText) {
-            this.helperText.setText(
-                formatCopy(config.ui.copy.helperEnemyAct, {
-                    enemyName: this.engine.getState().wave.enemyDef.name,
-                    intentLabel: intent.label
-                })
-            );
+            this.helperText.setText(enemyActLabel);
         }
-        this.showTurnBanner(config.ui.copy.turnBannerEnemy, p.danger);
+        this.showTurnBanner(
+            intent.type === 'BLOCK' ? enemyActLabel : config.ui.copy.turnBannerEnemy,
+            intent.type === 'BLOCK' ? p.shieldBar : p.danger
+        );
 
         this.time.delayedCall(juice.enemyTurnDelayMs, () => {
             const enemyOutcome = this.engine.resolveEnemyTurn();
             const currentEnemyDef = this.engine.getState().wave.enemyDef;
 
-            if (enemyOutcome.enemyShieldGained > 0) {
+            if (enemyOutcome.wasDefending || enemyOutcome.enemyShieldGained > 0) {
                 AudioManager.playSfx(this, currentEnemyDef.blockSfxKey || 'sfx_block');
-                this.spawnFloatingText(
-                    this.enemyBaseX,
-                    this.enemyBaseY - 76,
-                    formatCopy(config.ui.copy.floatBlockFormat, {
-                        value: enemyOutcome.enemyShieldGained
-                    }),
-                    p.shieldBar
-                );
-                this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.shieldBar, 8);
+                if (enemyOutcome.enemyShieldGained > 0) {
+                    this.spawnFloatingText(
+                        this.enemyBaseX,
+                        this.enemyBaseY - 76,
+                        formatCopy(config.ui.copy.floatBlockFormat, {
+                            value: enemyOutcome.enemyShieldGained
+                        }),
+                        p.shieldBar
+                    );
+                }
+                if (this.engine.getState().wave.enemyShield > 0) {
+                    this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.shieldBar, 6);
+                }
                 this.finishEnemyTurnCycle();
                 return;
             }
@@ -2314,9 +2365,24 @@ export class BattleScene extends Scene {
         });
 
         this.time.delayedCall(220, () => {
-            this.engine.startNextPlayerTurn();
+            const nextOutcome = this.engine.startNextPlayerTurn();
             this.isAnimating = false;
             this.refreshAllUI(true);
+            if (nextOutcome.enemyShieldGained > 0) {
+                const latestConfig = GameStore.getConfig();
+                const p = latestConfig.theme.palette;
+                const enemyDef = this.engine.getState().wave.enemyDef;
+                AudioManager.playSfx(this, enemyDef.blockSfxKey || 'sfx_block');
+                this.spawnFloatingText(
+                    this.enemyBaseX,
+                    this.enemyBaseY - 76,
+                    formatCopy(latestConfig.ui.copy.floatBlockFormat, {
+                        value: nextOutcome.enemyShieldGained
+                    }),
+                    p.shieldBar
+                );
+                this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.shieldBar, 8);
+            }
         });
     }
 

@@ -6,6 +6,7 @@ import type {
     CardInstance,
     CardPlayOutcome,
     EnemyTurnOutcome,
+    NextTurnOutcome,
     ShiftCompletedPayload
 } from '../types/game';
 
@@ -201,6 +202,7 @@ export class BattleEngine {
         const enemyMaxHp = Math.max(1, Math.round(enemyDef.maxHp * waveConfig.hpMultiplier));
         const intentIndex = 0;
         const currentIntent = this.buildScaledIntent(enemyDef, intentIndex, waveConfig);
+        const initialShield = currentIntent.type === 'BLOCK' ? Math.max(0, currentIntent.value) : 0;
 
         return {
             waveIndex,
@@ -209,7 +211,7 @@ export class BattleEngine {
             enemyDef,
             enemyHp: enemyMaxHp,
             enemyMaxHp,
-            enemyShield: 0,
+            enemyShield: initialShield,
             intentIndex,
             currentIntent
         };
@@ -282,6 +284,7 @@ export class BattleEngine {
         this.state.discardPile.push(card);
 
         let damageDealt = 0;
+        let hpDamageDealt = 0;
         let wasCrit = false;
         let blockedByEnemyShield = 0;
         let shieldGained = 0;
@@ -305,8 +308,9 @@ export class BattleEngine {
                     this.state.wave.enemyHp = Math.max(0, this.state.wave.enemyHp - hpLoss);
 
                     damageDealt += totalDmg;
+                    hpDamageDealt += hpLoss;
                     blockedByEnemyShield += absorbed;
-                    this.state.totalDamageDealt += totalDmg;
+                    this.state.totalDamageDealt += hpLoss;
                     break;
                 }
                 case 'BLOCK': {
@@ -352,6 +356,7 @@ export class BattleEngine {
         return {
             card,
             damageDealt,
+            hpDamageDealt,
             wasCrit,
             blockedByEnemyShield,
             shieldGained,
@@ -410,11 +415,13 @@ export class BattleEngine {
     public resolveEnemyTurn(): EnemyTurnOutcome {
         const intent = this.state.wave.currentIntent;
 
+        // BLOCK intent was raised proactively at the start of the enemy's guard turn;
+        // on End Turn the enemy holds its guard without attacking.
         if (intent.type === 'BLOCK') {
-            this.state.wave.enemyShield += intent.value;
             return {
                 intent,
-                enemyShieldGained: intent.value,
+                wasDefending: true,
+                enemyShieldGained: 0,
                 rawAttackDamage: 0,
                 blockedByHeroShield: 0,
                 hpDamageTaken: 0,
@@ -436,6 +443,7 @@ export class BattleEngine {
 
         return {
             intent,
+            wasDefending: false,
             enemyShieldGained: 0,
             rawAttackDamage: rawDmg,
             blockedByHeroShield: blocked,
@@ -444,12 +452,19 @@ export class BattleEngine {
         };
     }
 
-    public startNextPlayerTurn(): void {
+    public startNextPlayerTurn(): NextTurnOutcome {
         if (this.state.status === 'VICTORY' || this.state.status === 'DEFEAT') {
-            return;
+            return { enemyShieldGained: 0 };
         }
 
         this.state.turn += 1;
+
+        if (this.config.rules.resetBlockEachTurn) {
+            this.state.heroShield = 0;
+        }
+        if (this.config.rules.resetEnemyBlockEachTurn) {
+            this.state.wave.enemyShield = 0;
+        }
 
         const enemyDef = this.state.wave.enemyDef;
         const loopLen = enemyDef.intentLoop.length;
@@ -459,22 +474,24 @@ export class BattleEngine {
                 : (this.state.wave.intentIndex + 1) % loopLen;
 
         this.state.wave.intentIndex = nextIntentIdx;
-        this.state.wave.currentIntent = this.buildScaledIntent(
+        const nextIntent = this.buildScaledIntent(
             enemyDef,
             nextIntentIdx,
             this.state.wave.waveConfig
         );
+        this.state.wave.currentIntent = nextIntent;
 
-        if (this.config.rules.resetBlockEachTurn) {
-            this.state.heroShield = 0;
-        }
-        if (this.config.rules.resetEnemyBlockEachTurn) {
-            this.state.wave.enemyShield = 0;
+        let enemyShieldGained = 0;
+        if (nextIntent.type === 'BLOCK') {
+            enemyShieldGained = Math.max(0, nextIntent.value);
+            this.state.wave.enemyShield += enemyShieldGained;
         }
 
         this.state.energy = this.state.maxEnergy;
         this.drawCards(this.config.rules.handSize);
         this.state.status = 'PLAYER_TURN';
+
+        return { enemyShieldGained };
     }
 
     public buildShiftResult(completedTaskIds: string[]): ShiftCompletedPayload {

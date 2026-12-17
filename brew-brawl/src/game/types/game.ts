@@ -45,6 +45,7 @@ export interface SessionState {
 export interface CardPlayOutcome {
     card: CardInstance;
     damageDealt: number;
+    hpDamageDealt: number;
     wasCrit: boolean;
     blockedByEnemyShield: number;
     shieldGained: number;
@@ -57,11 +58,16 @@ export interface CardPlayOutcome {
 
 export interface EnemyTurnOutcome {
     intent: EnemyIntent;
+    wasDefending: boolean;
     enemyShieldGained: number;
     rawAttackDamage: number;
     blockedByHeroShield: number;
     hpDamageTaken: number;
     defeat: boolean;
+}
+
+export interface NextTurnOutcome {
+    enemyShieldGained: number;
 }
 
 export interface ShiftCompletedPayload {

@@ -52,9 +52,9 @@
       "ticketLockedTint": "#D0CBC6"
     },
     "typography": {
-      "fontFamily": "Silkscreen",
-      "fontUrl": "./assets/fonts/Silkscreen-Regular.ttf",
-      "bodyFontFamily": "sans-serif",
+      "fontFamily": "monospace",
+      "fontUrl": "",
+      "bodyFontFamily": "monospace",
       "bodyFontUrl": "",
       "fallbackFont": "monospace"
     }
@@ -479,8 +479,8 @@
           "interactive": true,
           "assetMode": "auto",
           "spriteKeyOverride": "",
-          "showAura": false,
-          "auraColor": "#F2B705",
+          "showAura": true,
+          "auraColor": "#FFBF00",
           "idleBobPx": 4,
           "idleBobMs": 1400,
           "tapBounceScale": 1.09,
@@ -609,7 +609,7 @@
       "intentTooltips": {
         "ATTACK": "Monster akan menyerang sebesar {value} DMG.",
         "HEAVY_ATTACK": "Serangan berat! Siapkan perisai ({value} DMG).",
-        "BLOCK": "Monster memperkuat pertahanan (+{value} Shield)."
+        "BLOCK": "Monster bertahan dengan {value} Shield aktif dan tidak menyerang giliran ini."
       },
       "tutorialUi": {
         "headerTitle": "TUTORIAL GAMEPLAY",

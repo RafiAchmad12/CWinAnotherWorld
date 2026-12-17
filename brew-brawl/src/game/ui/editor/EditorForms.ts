@@ -124,7 +124,7 @@ const FRIENDLY_ASSET_LABELS: Record<string, string> = {
     ui_card_frame: 'Bingkai Kartu Fallback',
     ui_card_sheet: 'Sheet Frame Kartu (8 Gaya)',
     ui_receipt_paper: 'Tekstur Kertas Struk',
-    portal_isekai: 'Animasi Portal Isekai',
+    portal_isekai: 'Animasi Portal',
     hero_barista: 'Sprite Tempur Hero',
     hero_barista_portrait: 'Maskot Hero di Meja Counter',
     icon_energy: 'Ikon Energi',
@@ -526,7 +526,7 @@ export class NonItEditorController {
             const mascotCfg = titleCfg.mascot;
 
             // 1. Portal Isekai Integrated Inspector
-            const portalGroup = createGroupCard('Komponen Portal Isekai (Layar Judul)');
+            const portalGroup = createGroupCard('Komponen Portal (Layar Judul)');
             const portalRow = el('div', 'unit-preview-row');
             const portalThumb = el('div', 'unit-thumb-stage');
             portalThumb.appendChild(createTextureCanvas(titleCfg.portalSheetKey || 'portal_isekai', 76));
@@ -593,7 +593,7 @@ export class NonItEditorController {
             );
 
             portalGroup.append(
-                createToggleSwitchField('Tampilkan Portal Isekai', titleCfg.showPortalRing, (val) =>
+                createToggleSwitchField('Tampilkan Portal', titleCfg.showPortalRing, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'title').showPortalRing = val;
@@ -2860,6 +2860,15 @@ export class NonItEditorController {
                 this.cb.commitMutation((d) => {
                     this.ensureObj(d, 'rules').resetBlockEachTurn = val;
                 })
+            ),
+            createToggleSwitchField(
+                'Reset Perisai Monster Tiap Giliran',
+                cfg.rules.resetEnemyBlockEachTurn,
+                (val) =>
+                    this.cb.commitMutation((d) => {
+                        this.ensureObj(d, 'rules').resetEnemyBlockEachTurn = val;
+                    }),
+                'Jika mati, sisa Block monster bertahan hingga ditembus serangan pemain'
             ),
             createToggleSwitchField('Buang Sisa Kartu Saat Akhiri Giliran', cfg.rules.discardRemainingHandOnEndTurn, (val) =>
                 this.cb.commitMutation((d) => {

@@ -1059,7 +1059,8 @@ export class BattleScene extends Scene {
             this.heroHpTrail.setDisplaySize(nextHeroW, 30);
         }
         this.lastHeroHpW = nextHeroW;
-        this.heroHpText.setText(`${config.ui.copy.hpPrefix} ${state.heroHp}/${state.heroMaxHp}`);
+        const hpPfx = config.ui.copy.hpPrefix ? `${config.ui.copy.hpPrefix} ` : '';
+        this.heroHpText.setText(`${hpPfx}${state.heroHp}/${state.heroMaxHp}`);
         this.heroShieldBadge.setVisible(state.heroShield > 0);
         this.heroShieldText.setText(String(state.heroShield));
 
@@ -1093,7 +1094,7 @@ export class BattleScene extends Scene {
             this.enemyHpTrail.setDisplaySize(nextEnemyW, 30);
         }
         this.lastEnemyHpW = nextEnemyW;
-        this.enemyHpText.setText(`${config.ui.copy.hpPrefix} ${state.wave.enemyHp}/${state.wave.enemyMaxHp}`);
+        this.enemyHpText.setText(`${hpPfx}${state.wave.enemyHp}/${state.wave.enemyMaxHp}`);
         this.enemyShieldBadge.setVisible(state.wave.enemyShield > 0);
         this.enemyShieldText.setText(String(state.wave.enemyShield));
 
@@ -1663,27 +1664,27 @@ export class BattleScene extends Scene {
                 .setOrigin(0.5);
             container.add(nameTxt);
 
-            // 3. Translucent Pixel Icon Pedestal (lets card frame texture breathe)
-            const iconY = -28;
+            // 3. Large Icon-First Focal Pedestal (Instant < 0.5s scannability; details via tap-to-inspect)
+            const iconY = -10;
             const iconBox = this.add
-                .rectangle(0, iconY, 64, 64, hexToNumber(p.panelBg), 0.72)
-                .setStrokeStyle(2, hexToNumber(inkHex));
-            const iconTrim = this.add.rectangle(0, iconY + 30, 60, 5, hexToNumber(stripeHex));
+                .rectangle(0, iconY, 88, 88, hexToNumber(p.panelBg), 0.78)
+                .setStrokeStyle(3, hexToNumber(inkHex));
+            const iconTrim = this.add.rectangle(0, iconY + 41, 82, 6, hexToNumber(stripeHex));
             const iconImg = this.add
-                .image(0, iconY - 1, cardInstance.def.iconKey)
-                .setDisplaySize(50, 50);
+                .image(0, iconY - 2, cardInstance.def.iconKey)
+                .setDisplaySize(68, 68);
             container.add([iconBox, iconTrim, iconImg]);
 
-            // 4. Effect Value Badge
-            const pillY = 26;
+            // 4. Bold Action Value Pill (Icon-Over-Text hierarchy, zero cramped paragraph)
+            const pillY = 64;
             const previewLabel = this.engine.getCardPreviewLabel(cardInstance.def);
             const pillBg = this.add
-                .rectangle(0, pillY, cardW - 34, 28, hexToNumber(stripeHex))
+                .rectangle(0, pillY, cardW - 26, 38, hexToNumber(stripeHex))
                 .setStrokeStyle(3, hexToNumber(inkHex));
             const pillTxt = this.add
                 .text(0, pillY, previewLabel, {
                     fontFamily: font,
-                    fontSize: '15px',
+                    fontSize: '16px',
                     fontStyle: 'bold',
                     color: p.textLight,
                     stroke: p.ink,
@@ -1691,24 +1692,6 @@ export class BattleScene extends Scene {
                 })
                 .setOrigin(0.5);
             container.add([pillBg, pillTxt]);
-
-            // 5. Breathing Description Plate (62px tall so 3-line Indonesian copy fits cleanly)
-            const descY = 78;
-            const descPlate = this.add
-                .rectangle(0, descY, cardW - 24, 62, hexToNumber(p.panelBg), 0.86)
-                .setStrokeStyle(2, hexToNumber(inkHex));
-            const descTxt = this.add
-                .text(0, descY, cardInstance.def.description, {
-                    fontFamily: resolveBodyFontFamily(config),
-                    fontSize: '13px',
-                    fontStyle: 'bold',
-                    color: p.textPrimary,
-                    align: 'center',
-                    lineSpacing: -1,
-                    wordWrap: { width: cardW - 32, useAdvancedWrap: true }
-                })
-                .setOrigin(0.5);
-            container.add([descPlate, descTxt]);
         } else {
             // Compact Grid card layout
             const nameTxt = this.add

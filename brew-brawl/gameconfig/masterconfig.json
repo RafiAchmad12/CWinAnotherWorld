@@ -4,8 +4,8 @@
     "configId": "brew-brawl-master-v1",
     "version": "1.1.0",
     "locale": "id-ID",
-    "brandName": "Dimensi Lain CW COFFE ",
-    "brandTag": "MINIGAME KAFE",
+    "brandName": "Dimensi Lain CW COFFE",
+    "brandTag": "GIM MINI KAFE",
     "gameTitle": "BREW BRAWL",
     "subtitle": "",
     "showDemoBar": true
@@ -488,9 +488,9 @@
           "tapSfxKey": "sfx_ui_tap",
           "idleHintText": "...",
           "quotes": [
-            "Selamat datang di shift hari ini! Tap aku untuk tips, atau masuk portal!",
-            "Portal biru di sebelahku menuju dimensi bahan. Ayo berburu monster!",
-            "Pakai Energi tiap giliran: kartu Merah serang, Biru tahan, Emas 2x ATK!"
+            "Selamat datang! Ketuk aku untuk tips, atau masuk gerbang!",
+            "Gerbang biru membawamu ke dunia bahan. Ayo berburu!",
+            "Gunakan Energi: Merah serang, Biru tahan, Emas 2x!"
           ]
         }
       },
@@ -520,147 +520,147 @@
     },
     "copy": {
       "tagline": "Pramusaji Terjebak di Dimensi Kafe!",
-      "startButton": "MULAI SHIFT",
-      "tutorialButton": "TUTORIAL",
+      "startButton": "MULAI MAIN",
+      "tutorialButton": "PANDUAN",
       "microGuide": [
         {
           "step": "1",
-          "label": "Pilih Order"
+          "label": "Pilih Menu"
         },
         {
           "step": "2",
-          "label": "Tap Kartu"
+          "label": "Main Kartu"
         },
         {
           "step": "3",
           "label": "Sajikan!"
         }
       ],
-      "taskBoardTitle": "PAPAN PESANAN HARIAN",
-      "taskBoardHint": "Pilih pesanan & buru monster bahannya!",
-      "taskProgressFormat": "Task: {done}/{total}",
-      "taskEnemyFormat": "vs {enemyName}",
-      "taskHpFormat": "HP {maxHp}",
-      "taskWaveFormat": "{waves} Wave",
+      "taskBoardTitle": "DAFTAR PESANAN",
+      "taskBoardHint": "Pilih menu untuk dibuat",
+      "taskProgressFormat": "{done}/{total}",
+      "taskEnemyFormat": "Lawan {enemyName}",
+      "taskHpFormat": "Nyawa {maxHp}",
+      "taskWaveFormat": "{waves} Ronde",
       "taskCtaPlay": "BURU!",
       "taskCtaDone": "SELESAI",
       "taskCtaReplay": "ULANGI",
       "taskCtaLocked": "TERKUNCI",
-      "backToTitleButton": "< PORTAL",
-      "soundOnLabel": "SFX ON",
-      "soundOffLabel": "SFX OFF",
-      "battleTargetFormat": "Target: {menuName}",
-      "turnFormat": "TURN {turn}",
+      "backToTitleButton": "< BERANDA",
+      "soundOnLabel": "SUARA ON",
+      "soundOffLabel": "SUARA OFF",
+      "battleTargetFormat": "{menuName}",
+      "turnFormat": "GILIRAN {turn}",
       "turnOwnerPlayer": "GILIRANMU",
-      "turnOwnerEnemy": "GILIRAN MUSUH",
-      "enemyTurnLockLabel": "GILIRAN MUSUH — MENUNGGU...",
-      "waveFormat": "WAVE {wave}/{totalWaves}",
-      "hpPrefix": "HP",
+      "turnOwnerEnemy": "MUSUH",
+      "enemyTurnLockLabel": "GILIRAN MUSUH — TUNGGU",
+      "waveFormat": "RONDE {wave}/{totalWaves}",
+      "hpPrefix": "",
       "energyLabel": "ENERGI",
       "energyValueFormat": "{energy}/{maxEnergy}",
-      "buffActiveBadge": "{multiplier}x ATK",
+      "buffActiveBadge": "{multiplier}x SERANG",
       "endTurnButton": "AKHIRI GILIRAN",
-      "endTurnConfirmLabel": "TAP LAGI: AKHIRI",
+      "endTurnConfirmLabel": "KETUK LAGI",
       "turnBannerPlayer": "GILIRANMU!",
-      "turnBannerEnemy": "MONSTER MENYERANG!",
-      "waveClearBanner": "WAVE SELESAI! LANJUT!",
-      "helperDefault": "Tap kartu di bawah untuk menyerang atau bertahan!",
-      "helperNoEnergy": "Energi habis! Tekan AKHIRI GILIRAN di kanan bawah.",
-      "helperEnemyAttack": "{enemyName} mau serang {value} DMG! Pakai kartu Biru untuk tahan.",
-      "helperEnemyDefend": "{enemyName} sedang bertahan. Saatnya serang dengan kartu Merah!",
-      "helperEnemyAct": "{enemyName} menggunakan {intentLabel}!",
-      "helperCardInspect": "Tap kartu lagi atau geser ke atas untuk eksekusi!",
+      "turnBannerEnemy": "MUSUH MENYERANG!",
+      "waveClearBanner": "RONDE SELESAI!",
+      "helperDefault": "Pilih kartu atau akhiri giliran",
+      "helperNoEnergy": "Energi habis — akhiri giliran",
+      "helperEnemyAttack": "{enemyName} serang {value} • Pasang Perisai!",
+      "helperEnemyDefend": "{enemyName} bertahan • Serang!",
+      "helperEnemyAct": "{enemyName}: {intentLabel}",
+      "helperCardInspect": "Ketuk lagi atau geser ke atas",
       "helperCardInspectFormat": "{cardName}: {description}",
-      "coachTurn1CardHint": "Tap kartu untuk cek & main!",
-      "coachTurn1EndHint": "Energi habis! Tap AKHIRI GILIRAN",
-      "dragPlayHint": "✓ LEPAS UNTUK MAINKAN!",
-      "dragHoldHint": "↑ GESER KE ATAS UNTUK MAIN",
-      "previewBlockedAll": "DITAHAN ({blocked})",
-      "previewShieldBreakHp": "BLK -{blocked} • HP -{hp}",
+      "coachTurn1CardHint": "Ketuk kartu untuk main!",
+      "coachTurn1EndHint": "Ketuk AKHIRI GILIRAN",
+      "dragPlayHint": "✓ LEPAS UNTUK MAIN!",
+      "dragHoldHint": "↑ GESER KE ATAS",
+      "previewBlockedAll": "TERTAHAN ({blocked})",
+      "previewShieldBreakHp": "PERISAI -{blocked} • -{hp}",
       "exitConfirmTitle": "KELUAR PERTARUNGAN?",
-      "exitConfirmBody": "Progres shift yang sedang berjalan akan hilang.",
+      "exitConfirmBody": "Progres pertarungan saat ini akan hilang.",
       "exitConfirmYes": "KELUAR",
       "exitConfirmNo": "LANJUT",
-      "deckPileLabel": "Dek {count}",
+      "deckPileLabel": "Sisa {count}",
       "discardPileLabel": "Buang {count}",
-      "portalInviteQuote": "Portal bahan terbuka! Ayo masuk!",
-      "portalTapHint": "TAP PORTAL!",
-      "deckModalTitle": "SISA DEK KARTU",
-      "discardModalTitle": "TUMPUKAN BUANG",
-      "emptyPileText": "Belum ada kartu di tumpukan ini.",
-      "floatCritFormat": "CRIT -{value}!",
+      "portalInviteQuote": "Gerbang terbuka! Ayo masuk!",
+      "portalTapHint": "MASUK!",
+      "deckModalTitle": "SISA KARTU",
+      "discardModalTitle": "KARTU DIBUANG",
+      "emptyPileText": "Belum ada kartu di tumpukan.",
+      "floatCritFormat": "TELAK -{value}!",
       "floatDamageFormat": "-{value}",
-      "floatBlockFormat": "+{value} BLK",
-      "floatHealFormat": "+{value} HP",
-      "floatBlockedText": "BLOCKED!",
-      "cardBoostedDamageFormat": "DMG {value}!",
+      "floatBlockFormat": "+{value} PERISAI",
+      "floatHealFormat": "+{value} NYAWA",
+      "floatBlockedText": "TERTAHAN!",
+      "cardBoostedDamageFormat": "SERANG {value}!",
       "payoffDropFormat": "{dropItemName} -> {menuName}!",
-      "victoryTitle": "PESANAN SIAP SAJI!",
-      "defeatTitle": "SHIFT GAGAL!",
-      "receiptHeader": "STRUK PENYELESAIAN SHIFT",
-      "receiptFooter": "Terima kasih telah bertahan hidup hari ini!",
-      "receiptStampVictory": "SIAP SAJI!",
+      "victoryTitle": "SIAP DISAJIKAN!",
+      "defeatTitle": "GAGAL SAJI!",
+      "receiptHeader": "STRUK PESANAN",
+      "receiptFooter": "Terima kasih telah bertugas hari ini!",
+      "receiptStampVictory": "SAJI!",
       "receiptStampDefeat": "BATAL",
       "receiptLabels": {
-        "menu": "Menu",
-        "monster": "Monster",
-        "waves": "Wave",
-        "turns": "Total Turn",
-        "turnUnit": "Turn",
-        "hpLeft": "Sisa HP",
-        "score": "Skor Shift",
-        "scoreUnit": "PTS",
+        "menu": "Pesanan",
+        "monster": "Lawan",
+        "waves": "Ronde",
+        "turns": "Giliran",
+        "turnUnit": "x",
+        "hpLeft": "Sisa Nyawa",
+        "score": "Skor",
+        "scoreUnit": "POIN",
         "note": "Catatan"
       },
-      "nextTaskButton": "AMBIL TASK LAIN",
-      "nextOrderDirectButton": "LANJUT ORDER BERIKUTNYA",
+      "nextTaskButton": "PESANAN LAIN",
+      "nextOrderDirectButton": "PESANAN BERIKUTNYA",
       "retryButton": "COBA LAGI",
-      "backToBoardButton": "KEMBALI KE PAPAN",
+      "backToBoardButton": "DAFTAR MENU",
       "intentTooltips": {
-        "ATTACK": "Monster akan menyerang sebesar {value} DMG.",
-        "HEAVY_ATTACK": "Serangan berat! Siapkan perisai ({value} DMG).",
-        "BLOCK": "Monster bertahan dengan {value} Shield aktif dan tidak menyerang giliran ini."
+        "ATTACK": "Musuh akan menyerang sebesar {value}.",
+        "HEAVY_ATTACK": "Serangan berat ({value})! Siapkan perisai.",
+        "BLOCK": "Musuh bertahan ({value} Perisai aktif) tanpa menyerang."
       },
       "intentShortTags": {
-        "ATTACK": "ATK",
-        "HEAVY_ATTACK": "HVY",
-        "BLOCK": "BLK"
+        "ATTACK": "SERANG",
+        "HEAVY_ATTACK": "BERAT",
+        "BLOCK": "PERISAI"
       },
       "tutorialUi": {
-        "headerTitle": "TUTORIAL GAMEPLAY",
-        "prevButton": "< SEBELUMNYA",
+        "headerTitle": "PANDUAN BERMAIN",
+        "prevButton": "< BALIK",
         "nextButton": "LANJUT >",
-        "doneButton": "SELESAI",
+        "doneButton": "PAHAM!",
         "tipPrefix": "Tips: ",
         "visualLabels": {
           "attack": "Merah\nSerang",
-          "block": "Biru\nTahan",
+          "block": "Biru\nPerisai",
           "heal": "Hijau\nPulih",
-          "buff": "Emas\n2x ATK",
-          "intentAttack": "Serang\nPasang Block",
-          "intentHeavy": "Kuat!\nFokus Tahan",
-          "intentBlock": "Bertahan\nSaatnya Serang"
+          "buff": "Emas\n2x Kuat",
+          "intentAttack": "Serang\nPasang Perisai",
+          "intentHeavy": "Berat!\nFokus Tahan",
+          "intentBlock": "Bertahan\nAyo Serang"
         },
         "slides": [
           {
-            "title": "1. PILIH ORDER DI PAPAN PESANAN",
-            "body": "Setiap shift punya daftar pesanan kafe. Pilih order yang tersedia untuk berburu monster bahannya di arena!",
-            "tip": "Order dengan lebih banyak wave memberi skor lebih tinggi."
+            "title": "1. PILIH PESANAN",
+            "body": "Pilih menu dari daftar pesanan untuk berburu bahan di arena.",
+            "tip": "Pesanan lebih sulit memberi skor lebih besar."
           },
           {
-            "title": "2. ENERGI & 4 JENIS KARTU",
-            "body": "Gunakan Energi tiap giliran untuk memainkan kartu. Tap kartu untuk cek efek, lalu tap lagi atau geser ke atas untuk eksekusi!",
-            "tip": "Energi otomatis terisi penuh di awal setiap giliranmu."
+            "title": "2. ENERGI & KARTU",
+            "body": "Ketuk kartu untuk cek efek, lalu ketuk lagi atau geser ke atas untuk main.",
+            "tip": "Energi terisi penuh setiap awal giliranmu."
           },
           {
-            "title": "3. BACA NIAT MONSTER & GILIRAN",
-            "body": "Cek ikon niat (Intent) di atas monster sebelum bertindak. Saat energi habis, tekan AKHIRI GILIRAN di kanan bawah.",
-            "tip": "Block akan menahan serangan monster sebelum mengenai HP!"
+            "title": "3. BACA NIAT LAWAN",
+            "body": "Lihat ikon niat di atas musuh. Bila energi habis, tekan AKHIRI GILIRAN.",
+            "tip": "Perisai menahan serangan sebelum mengurangi nyawa."
           },
           {
-            "title": "4. TUNTASKAN WAVE & SAJIKAN!",
-            "body": "Kalahkan semua wave monster untuk menyelesaikan order dan menerima Struk Shift beserta skor & rank terbaikmu.",
-            "tip": "Kamu bisa membuka ulang tutorial ini kapan saja dari layar judul."
+            "title": "4. SELESAIKAN & SAJIKAN!",
+            "body": "Kalahkan semua lawan untuk menyelesaikan pesanan dan meraih skor terbaik.",
+            "tip": "Panduan ini bisa dibuka ulang kapan saja dari beranda."
           }
         ]
       }
@@ -695,11 +695,11 @@
   "hero": {
     "id": "hero_pramusaji",
     "name": "Pramusaji",
-    "role": "Head Server",
+    "role": "Kepala Pelayan",
     "maxHp": 32,
     "spriteKey": "hero_barista",
     "portraitKey": "hero_barista_portrait",
-    "weaponName": "Portafilter Hammer",
+    "weaponName": "Palu Espresso",
     "startingDeck": [
       "card_portafilter_bash",
       "card_portafilter_bash",
@@ -714,12 +714,12 @@
   "cards": [
     {
       "id": "card_portafilter_bash",
-      "name": "Portafilter Bash",
+      "name": "Hantaman Besi",
       "category": "ATTACK",
       "cost": 1,
       "iconKey": "icon_portafilter",
-      "shortLabel": "DMG 6",
-      "description": "Pukul monster dengan portafilter besi.",
+      "shortLabel": "SERANG 6",
+      "description": "Pukul lawan dengan palu besi.",
       "effects": [
         {
           "type": "DAMAGE",
@@ -729,12 +729,12 @@
     },
     {
       "id": "card_boiling_steam",
-      "name": "Boiling Steam",
+      "name": "Uap Mendidih",
       "category": "ATTACK",
       "cost": 2,
       "iconKey": "icon_steam",
-      "shortLabel": "DMG 11",
-      "description": "Semburan uap mesin espresso bertekanan tinggi.",
+      "shortLabel": "SERANG 11",
+      "description": "Semburan uap panas bertekanan tinggi.",
       "effects": [
         {
           "type": "DAMAGE",
@@ -744,12 +744,12 @@
     },
     {
       "id": "card_tray_parry",
-      "name": "Tray Parry",
+      "name": "Tangkis Nampan",
       "category": "DEFEND",
       "cost": 1,
       "iconKey": "icon_tray",
-      "shortLabel": "BLOCK +6",
-      "description": "Tangkis cakaran monster dengan nampan baja.",
+      "shortLabel": "PERISAI +6",
+      "description": "Tangkis serangan dengan nampan baja.",
       "effects": [
         {
           "type": "BLOCK",
@@ -759,12 +759,12 @@
     },
     {
       "id": "card_apron_dodge",
-      "name": "Apron Step",
+      "name": "Elakan Celemek",
       "category": "DEFEND",
       "cost": 1,
       "iconKey": "icon_apron",
-      "shortLabel": "BLOCK +4",
-      "description": "Tangkis +4 dan ambil 1 kartu tambahan.",
+      "shortLabel": "PERISAI +4",
+      "description": "Tangkis +4 dan ambil 1 kartu.",
       "effects": [
         {
           "type": "BLOCK",
@@ -778,12 +778,12 @@
     },
     {
       "id": "card_double_shot",
-      "name": "Double Shot",
+      "name": "Takaran Ganda",
       "category": "UTILITY",
       "cost": 1,
       "iconKey": "icon_doubleshot",
-      "shortLabel": "NEXT 2X",
-      "description": "Serangan berikutnya menghasilkan 2x damage.",
+      "shortLabel": "2x SERANG",
+      "description": "Serangan berikutnya menjadi 2x lipat.",
       "effects": [
         {
           "type": "BUFF_NEXT_ATTACK_MULTIPLIER",
@@ -793,12 +793,12 @@
     },
     {
       "id": "card_quick_sip",
-      "name": "Quick Sip",
+      "name": "Seruput Cepat",
       "category": "UTILITY",
       "cost": 1,
       "iconKey": "icon_quicksip",
-      "shortLabel": "HEAL +6",
-      "description": "Seruput cepat untuk memulihkan 6 HP.",
+      "shortLabel": "PULIH +6",
+      "description": "Seruput cepat untuk memulihkan 6 nyawa.",
       "effects": [
         {
           "type": "HEAL",
@@ -810,12 +810,12 @@
   "enemies": [
     {
       "id": "enemy_bean_grizzly",
-      "name": "Bean Grizzly",
+      "name": "Beruang Sangrai",
       "title": "Beruang Biji Sangrai",
       "maxHp": 28,
       "spriteKey": "enemy_bean_grizzly",
       "dropItemId": "drop_dark_roast",
-      "dropItemName": "Biji Espresso Murni",
+      "dropItemName": "Biji Kopi Murni",
       "intentPattern": "SEQUENTIAL",
       "intentLoop": [
         {
@@ -834,18 +834,18 @@
           "type": "HEAVY_ATTACK",
           "value": 10,
           "iconKey": "intent_heavy",
-          "label": "Tindihan Kafein"
+          "label": "Tindihan Berat"
         }
       ]
     },
     {
       "id": "enemy_leaf_slime",
-      "name": "Matcha Slime",
+      "name": "Lendir Teh",
       "title": "Lendir Teh Hijau",
       "maxHp": 24,
       "spriteKey": "enemy_leaf_slime",
       "dropItemId": "drop_matcha_powder",
-      "dropItemName": "Bubuk Ceremonial Matcha",
+      "dropItemName": "Bubuk Teh Hijau",
       "intentPattern": "SEQUENTIAL",
       "intentLoop": [
         {
@@ -870,19 +870,19 @@
     },
     {
       "id": "enemy_butter_golem",
-      "name": "Butter Golem",
+      "name": "Golem Mentega",
       "title": "Raksasa Adonan Renyah",
       "maxHp": 36,
       "spriteKey": "enemy_butter_golem",
       "dropItemId": "drop_golden_dough",
-      "dropItemName": "Adonan Mentega Emas",
+      "dropItemName": "Adonan Mentega",
       "intentPattern": "SEQUENTIAL",
       "intentLoop": [
         {
           "type": "BLOCK",
           "value": 7,
           "iconKey": "intent_block",
-          "label": "Lapisan Pastry"
+          "label": "Lapisan Renyah"
         },
         {
           "type": "HEAVY_ATTACK",
@@ -900,12 +900,12 @@
     },
     {
       "id": "enemy_chashu_boar",
-      "name": "Chashu Boar",
+      "name": "Babi Panggang",
       "title": "Babi Hutan Panggang",
       "maxHp": 30,
       "spriteKey": "enemy_chashu_boar",
       "dropItemId": "drop_chashu_slice",
-      "dropItemName": "Irisan Chashu Empuk",
+      "dropItemName": "Irisan Daging Empuk",
       "intentPattern": "SEQUENTIAL",
       "intentLoop": [
         {
@@ -930,12 +930,12 @@
     },
     {
       "id": "enemy_nori_kraken",
-      "name": "Nori Kraken",
+      "name": "Gurita Nori",
       "title": "Gurita Rumput Laut",
       "maxHp": 26,
       "spriteKey": "enemy_nori_kraken",
       "dropItemId": "drop_shoyu_kelp",
-      "dropItemName": "Kaldu Shoyu Laut Dalam",
+      "dropItemName": "Kaldu Laut Dalam",
       "intentPattern": "SEQUENTIAL",
       "intentLoop": [
         {
@@ -948,7 +948,7 @@
           "type": "ATTACK",
           "value": 8,
           "iconKey": "intent_attack",
-          "label": "Tinta Shoyu"
+          "label": "Semburan Tinta"
         },
         {
           "type": "BLOCK",
@@ -963,11 +963,11 @@
     {
       "id": "task_americano",
       "levelNumber": 1,
-      "menuName": "Iced Americano",
+      "menuName": "Es Kopi Hitam",
       "menuIconKey": "menu_americano",
       "enemyId": "enemy_bean_grizzly",
       "difficulty": 1,
-      "flavorText": "Pelanggan butuh kafein darurat. Kalahkan Bean Grizzly!",
+      "flavorText": "Kalahkan Beruang Sangrai.",
       "rewardPoints": 150,
       "receiptNote": "Ekstraksi sempurna tanpa ampas.",
       "stageOverride": {
@@ -981,11 +981,11 @@
     {
       "id": "task_matcha_latte",
       "levelNumber": 2,
-      "menuName": "Matcha Latte",
+      "menuName": "Susu Teh Hijau",
       "menuIconKey": "menu_matcha",
       "enemyId": "enemy_leaf_slime",
       "difficulty": 2,
-      "flavorText": "Kumpulkan bubuk teh murni dari Matcha Slime.",
+      "flavorText": "Ambil bubuk teh dari Lendir Teh.",
       "rewardPoints": 200,
       "receiptNote": "Aroma teh hijau yang menenangkan.",
       "stageOverride": {
@@ -999,11 +999,11 @@
     {
       "id": "task_tonkotsu",
       "levelNumber": 3,
-      "menuName": "Tonkotsu Ramen",
+      "menuName": "Mi Kaldu Gurih",
       "menuIconKey": "menu_tonkotsu",
       "enemyId": "enemy_chashu_boar",
       "difficulty": 2,
-      "flavorText": "Menu spesial kafe! Kalahkan Chashu Boar untuk kuah gurih.",
+      "flavorText": "Kalahkan Babi Panggang untuk kuah gurih.",
       "rewardPoints": 220,
       "receiptNote": "Kuah kental dimasak 12 jam penuh.",
       "stageOverride": {
@@ -1017,11 +1017,11 @@
     {
       "id": "task_shoyu",
       "levelNumber": 4,
-      "menuName": "Shoyu Ramen",
+      "menuName": "Mi Kecap Laut",
       "menuIconKey": "menu_shoyu",
       "enemyId": "enemy_nori_kraken",
       "difficulty": 2,
-      "flavorText": "Rebut kaldu laut dalam dari Nori Kraken!",
+      "flavorText": "Rebut kaldu laut dari Gurita Nori.",
       "rewardPoints": 240,
       "receiptNote": "Gurih ringan dengan nori super renyah.",
       "stageOverride": {
@@ -1035,11 +1035,11 @@
     {
       "id": "task_croissant",
       "levelNumber": 5,
-      "menuName": "Butter Croissant",
+      "menuName": "Roti Mentega",
       "menuIconKey": "menu_croissant",
       "enemyId": "enemy_butter_golem",
       "difficulty": 3,
-      "flavorText": "Tumbangkan Butter Golem demi pastry paling renyah!",
+      "flavorText": "Tumbangkan Golem Mentega.",
       "rewardPoints": 300,
       "receiptNote": "Renyah di luar, lembut di dalam.",
       "stageOverride": {
@@ -1055,21 +1055,21 @@
     {
       "maxTurns": 4,
       "title": "BARISTA LEGENDA",
-      "comment": "Cepat, presisi, tanpa tumpah setetes pun!"
+      "comment": "Cepat, presisi, tanpa tumpah!"
     },
     {
       "maxTurns": 7,
       "title": "PRAMUSAJI ANDAL",
-      "comment": "Shift aman terkendali meski monster mengamuk."
+      "comment": "Pesanan aman terkendali."
     },
     {
       "maxTurns": 99,
-      "title": "SURVIVOR LEMBUR",
-      "comment": "Pesanan selesai tepat sebelum pelanggan pulang!"
+      "title": "PEJUANG LEMBUR",
+      "comment": "Selesai tepat waktu!"
     }
   ],
   "defeatRank": {
-    "title": "BUTUH ESPRESSO",
-    "comment": "Istirahat sebentar, racik ulang strategimu!"
+    "title": "BUTUH KOPI",
+    "comment": "Istirahat sejenak, atur ulang strategimu!"
   }
 }

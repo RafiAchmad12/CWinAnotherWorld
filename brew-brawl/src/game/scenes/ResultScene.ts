@@ -272,7 +272,7 @@ export class ResultScene extends Scene {
             .setStrokeStyle(4, hexToNumber(p.ink));
         receiptContainer.add([rankBox, rankTxt]);
 
-        const commentStr = result.victory && result.receiptNote ? `${result.rankComment}\n"${result.receiptNote}"` : result.rankComment;
+        const commentStr = result.rankComment;
         const commentTxt = this.add
             .text(0, rankY + 60, commentStr, {
                 fontFamily: bodyFont,

@@ -58,7 +58,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
     const tutSlides = config.ui.copy.tutorialUi.slides;
     return [
         {
-            title: tutSlides[0]?.title ?? '1. SELECT AN ORDER',
+            title: tutSlides[0]?.title ?? '1. PILIH PESANAN',
             body: tutSlides[0]?.body ?? '',
             tip: tutSlides[0]?.tip ?? '',
             renderVisual: (scene, container, cfg, font) => {
@@ -72,7 +72,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                 const heroSprite = createEntityDisplay(scene, -145, -4, cfg.hero.spriteKey, 86, 86, true);
 
                 const arrowTxt = scene.add
-                    .text(-46, 0, 'VS', {
+                    .text(-46, 0, 'vs', {
                         fontFamily: font,
                         fontSize: '24px',
                         fontStyle: 'bold',
@@ -123,7 +123,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
             }
         },
         {
-            title: tutSlides[1]?.title ?? '2. ENERGY & CARDS',
+            title: tutSlides[1]?.title ?? '2. ENERGI & KARTU',
             body: tutSlides[1]?.body ?? '',
             tip: tutSlides[1]?.tip ?? '',
             renderVisual: (scene, container, cfg, font) => {
@@ -137,10 +137,10 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     c.effects.some((e) => e.type === 'BUFF_NEXT_ATTACK_MULTIPLIER')
                 );
                 const items: Array<{ x: number; key: string; code: string; label: string; color: string }> = [
-                    { x: -186, key: atkCard?.iconKey ?? icons.energy, code: 'ATK', label: vLabels.attack, color: p.cardAttack },
-                    { x: -62, key: defCard?.iconKey ?? icons.shield, code: 'BLK', label: vLabels.block, color: p.cardDefend },
-                    { x: 62, key: healCard?.iconKey ?? icons.energy, code: 'HEAL', label: vLabels.heal, color: p.cardUtility },
-                    { x: 186, key: buffCard?.iconKey ?? icons.buff, code: 'BUFF', label: vLabels.buff, color: p.cardBuff }
+                    { x: -186, key: atkCard?.iconKey ?? icons.energy, code: 'SRG', label: vLabels.attack, color: p.cardAttack },
+                    { x: -62, key: defCard?.iconKey ?? icons.shield, code: 'PRS', label: vLabels.block, color: p.cardDefend },
+                    { x: 62, key: healCard?.iconKey ?? icons.energy, code: 'PLH', label: vLabels.heal, color: p.cardUtility },
+                    { x: 186, key: buffCard?.iconKey ?? icons.buff, code: '2x', label: vLabels.buff, color: p.cardBuff }
                 ];
 
                 const bodyFont = resolveBodyFontFamily(cfg);
@@ -171,7 +171,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
             }
         },
         {
-            title: tutSlides[2]?.title ?? '3. READ INTENT & END TURN',
+            title: tutSlides[2]?.title ?? '3. BACA NIAT LAWAN',
             body: tutSlides[2]?.body ?? '',
             tip: tutSlides[2]?.tip ?? '',
             renderVisual: (scene, container, cfg, font) => {
@@ -179,9 +179,9 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                 const icons = cfg.ui.icons;
                 const vLabels = cfg.ui.copy.tutorialUi.visualLabels;
                 const intents: Array<{ x: number; key: string; code: string; label: string; color: string }> = [
-                    { x: -160, key: icons.intentAttack, code: 'ATK', label: vLabels.intentAttack, color: p.danger },
-                    { x: 0, key: icons.intentHeavy, code: 'CRIT', label: vLabels.intentHeavy, color: p.accent },
-                    { x: 160, key: icons.intentBlock, code: 'DEF', label: vLabels.intentBlock, color: p.shieldBar }
+                    { x: -160, key: icons.intentAttack, code: 'SRG', label: vLabels.intentAttack, color: p.danger },
+                    { x: 0, key: icons.intentHeavy, code: 'BRT', label: vLabels.intentHeavy, color: p.accent },
+                    { x: 160, key: icons.intentBlock, code: 'PRS', label: vLabels.intentBlock, color: p.shieldBar }
                 ];
 
                 const bodyFont = resolveBodyFontFamily(cfg);
@@ -223,13 +223,13 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
             }
         },
         {
-            title: tutSlides[3]?.title ?? '4. CLEAR WAVES & SERVE!',
+            title: tutSlides[3]?.title ?? '4. SELESAIKAN & SAJIKAN!',
             body: tutSlides[3]?.body ?? '',
             tip: tutSlides[3]?.tip ?? '',
             renderVisual: (scene, container, cfg, font) => {
                 const p = cfg.theme.palette;
                 const icons = cfg.ui.icons;
-                addIconOrBadge(scene, container, -120, -10, icons.starFilled, 64, 'RANK', p.accent, font, p.ink);
+                addIconOrBadge(scene, container, -120, -10, icons.starFilled, 64, 'SKOR', p.accent, font, p.ink);
                 addIconOrBadge(scene, container, 0, -10, icons.check, 64, 'OK', p.success, font, p.ink);
                 addIconOrBadge(
                     scene,
@@ -238,7 +238,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     -10,
                     cfg.tasks[0]?.menuIconKey ?? '',
                     64,
-                    'SERVE',
+                    'SAJI',
                     p.secondary,
                     font,
                     p.ink

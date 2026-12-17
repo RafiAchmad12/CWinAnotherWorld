@@ -41,7 +41,6 @@ export class OrderBoardScene extends Scene {
         const w = config.render.logicalWidth;
         const h = config.render.logicalHeight;
         const font = resolveFontFamily(config);
-        const bodyFont = resolveBodyFontFamily(config);
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 180);
@@ -70,22 +69,12 @@ export class OrderBoardScene extends Scene {
         createPanel(this, w / 2, headerY, 668, 136, config.ui.components.panel).setDepth(20);
 
         this.add
-            .text(56, headerY - 30, config.ui.copy.taskBoardTitle, {
+            .text(56, headerY, config.ui.copy.taskBoardTitle, {
                 fontFamily: font,
-                fontSize: '23px',
+                fontSize: '26px',
                 fontStyle: 'bold',
                 color: p.primaryDark,
                 wordWrap: { width: 420 }
-            })
-            .setOrigin(0, 0.5)
-            .setDepth(21);
-
-        this.add
-            .text(56, headerY + 20, config.ui.copy.taskBoardHint, {
-                fontFamily: bodyFont,
-                fontSize: '17px',
-                color: p.textMuted,
-                wordWrap: { width: 430 }
             })
             .setOrigin(0, 0.5)
             .setDepth(21);
@@ -344,10 +333,10 @@ export class OrderBoardScene extends Scene {
         const menuSprite = this.add.image(-248, 0, task.menuIconKey).setDisplaySize(86, 86);
         container.add([iconBox, menuSprite]);
 
-        // Middle Info
+        // Middle Info (Balanced 3-line scannable hierarchy; zero verbose flavor paragraph)
         const titlePrefix = `#${task.levelNumber} `;
         const titleTxt = this.add
-            .text(-174, -56, `${titlePrefix}${task.menuName}`, {
+            .text(-174, -44, `${titlePrefix}${task.menuName}`, {
                 fontFamily: font,
                 fontSize: '22px',
                 fontStyle: 'bold',
@@ -358,14 +347,14 @@ export class OrderBoardScene extends Scene {
         container.add(titleTxt);
 
         if (config.ui.layout.orderBoard.showEnemyPreview) {
-            const previewSprite = createEntityDisplay(this, -158, -10, enemy.spriteKey, 34, 34, false);
+            const previewSprite = createEntityDisplay(this, -158, 2, enemy.spriteKey, 36, 36, false);
             const enemyLabel = formatCopy(config.ui.copy.taskEnemyFormat, { enemyName: enemy.name });
             const waveSuffix =
                 task.waves.length > 1
                     ? ` • ${formatCopy(config.ui.copy.taskWaveFormat, { waves: task.waves.length })}`
                     : '';
             const enemyTxt = this.add
-                .text(-132, -10, `${enemyLabel}${waveSuffix}`, {
+                .text(-132, 2, `${enemyLabel}${waveSuffix}`, {
                     fontFamily: bodyFont,
                     fontSize: '16px',
                     fontStyle: 'bold',
@@ -383,7 +372,7 @@ export class OrderBoardScene extends Scene {
             for (let s = 0; s < maxStars; s++) {
                 const starKey =
                     s < task.difficulty ? config.ui.icons.starFilled : config.ui.icons.starEmpty;
-                const starImg = this.add.image(metaX + 12 + s * 24, 30, starKey).setDisplaySize(22, 22);
+                const starImg = this.add.image(metaX + 12 + s * 24, 44, starKey).setDisplaySize(22, 22);
                 container.add(starImg);
             }
             metaX += maxStars * 24 + 10;
@@ -397,7 +386,7 @@ export class OrderBoardScene extends Scene {
               ? ` • ${task.rewardPoints} ${config.ui.copy.receiptLabels.scoreUnit}`
               : '';
         const metaTxt = this.add
-            .text(metaX, 30, `${hpStr}${ptsStr}`, {
+            .text(metaX, 44, `${hpStr}${ptsStr}`, {
                 fontFamily: font,
                 fontSize: '16px',
                 fontStyle: 'bold',
@@ -406,18 +395,6 @@ export class OrderBoardScene extends Scene {
             })
             .setOrigin(0, 0.5);
         container.add(metaTxt);
-
-        if (task.flavorText) {
-            const flavorTxt = this.add
-                .text(-174, 66, task.flavorText, {
-                    fontFamily: bodyFont,
-                    fontSize: '15px',
-                    color: p.textMuted,
-                    wordWrap: { width: 334 }
-                })
-                .setOrigin(0, 0.5);
-            container.add(flavorTxt);
-        }
 
         // Right CTA Pill (Unified 9-slice tactile button matching game-wide button language)
         const ctaLabel = !isUnlocked

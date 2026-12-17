@@ -581,21 +581,6 @@ export class TitleScene extends Scene {
             });
         }
 
-        const heroTag = [config.hero.name, config.hero.role].filter(Boolean).join(' — ');
-        this.add
-            .rectangle(534, 796, 344, 42, hexToNumber(p.ink), 0.92)
-            .setStrokeStyle(3, hexToNumber(p.accent))
-            .setDepth(5);
-        this.add
-            .text(534, 796, heroTag, {
-                fontFamily: bodyFont,
-                fontSize: '17px',
-                fontStyle: 'bold',
-                color: p.textLight
-            })
-            .setOrigin(0.5)
-            .setDepth(6);
-
         // 5. Primary CTA Button & Secondary Tutorial Button
         const ctaY = titleLayout.showMicroGuide ? 896 : 936;
         const startBtn = createNineSliceButton({

@@ -81,10 +81,11 @@ class AudioManagerImpl {
         const ctx = this.ensureContext();
         if (!ctx) return;
 
+        const masterVol = GameStore.getConfig().audioSettings.sfxVolume;
+        if (masterVol <= 0) return;
         const now = ctx.currentTime;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        const masterVol = GameStore.getConfig().audioSettings.sfxVolume;
         const finalVol = Math.max(0.005, volume * masterVol);
 
         osc.type = wave;
@@ -232,10 +233,13 @@ class AudioManagerImpl {
             this.bgmStep += 1;
             if (freq <= 0) return;
 
+            const bgmVol = GameStore.getConfig().audioSettings.bgmVolume;
+            if (bgmVol <= 0) return;
+
             const now = ctx.currentTime;
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
-            const vol = Math.max(0.005, 0.045 * GameStore.getConfig().audioSettings.bgmVolume);
+            const vol = Math.max(0.005, 0.045 * bgmVol);
             osc.type = wave;
             osc.frequency.setValueAtTime(freq, now);
             gain.gain.setValueAtTime(vol, now);

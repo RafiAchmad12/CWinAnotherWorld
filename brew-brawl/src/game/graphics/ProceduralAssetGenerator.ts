@@ -390,6 +390,9 @@ export function ensureProceduralFallbacks(scene: Scene, config: GameConfig, load
         ...Object.keys(config.assets.images),
         config.hero.spriteKey,
         ...(config.hero.portraitKey ? [config.hero.portraitKey] : []),
+        ...(config.ui.layout.title.mascot.spriteKeyOverride
+            ? [config.ui.layout.title.mascot.spriteKeyOverride]
+            : []),
         ...config.enemies.map((e) => e.spriteKey),
         ...config.tasks.map((t) => t.menuIconKey),
         ...config.cards.map((c) => c.iconKey),

@@ -20,6 +20,13 @@ export class BrewBrawlGameController {
         opts?: { taskId?: string; enemyId?: string; victory?: boolean };
     } | null = null;
 
+    private clearPendingLiveSync(): void {
+        if (this.pendingLiveSyncTimer !== null && typeof window !== 'undefined') {
+            window.clearTimeout(this.pendingLiveSyncTimer);
+            this.pendingLiveSyncTimer = null;
+        }
+    }
+
     constructor(parent: string) {
         const config = GameStore.getConfig();
         const phaserConfig: Types.Core.GameConfig = {
@@ -58,6 +65,7 @@ export class BrewBrawlGameController {
     }
 
     public restartWithActiveConfig(): void {
+        this.clearPendingLiveSync();
         AudioManager.stopBgm(true);
         const activeScenes = this.game.scene.getScenes(true);
         for (const scene of activeScenes) {
@@ -69,10 +77,7 @@ export class BrewBrawlGameController {
     }
 
     public applyLiveConfigUpdate(prevConfig: GameConfig, nextConfig: GameConfig): void {
-        if (this.pendingLiveSyncTimer !== null && typeof window !== 'undefined') {
-            window.clearTimeout(this.pendingLiveSyncTimer);
-            this.pendingLiveSyncTimer = null;
-        }
+        this.clearPendingLiveSync();
 
         document.title = `${nextConfig.meta.gameTitle} — ${nextConfig.meta.brandName}`;
 
@@ -109,6 +114,12 @@ export class BrewBrawlGameController {
             JSON.stringify(prevConfig.assets.spritesheets) !==
                 JSON.stringify(nextConfig.assets.spritesheets) ||
             JSON.stringify(prevConfig.assets.audio) !== JSON.stringify(nextConfig.assets.audio) ||
+            JSON.stringify(prevConfig.ui.components.cardSheet) !==
+                JSON.stringify(nextConfig.ui.components.cardSheet) ||
+            prevConfig.ui.layout.title.portalSheetKey !== nextConfig.ui.layout.title.portalSheetKey ||
+            prevConfig.ui.layout.title.portalFrameWidth !== nextConfig.ui.layout.title.portalFrameWidth ||
+            prevConfig.ui.layout.title.portalFrameHeight !== nextConfig.ui.layout.title.portalFrameHeight ||
+            prevConfig.ui.layout.title.portalFrameCount !== nextConfig.ui.layout.title.portalFrameCount ||
             prevConfig.theme.typography.fontUrl !== nextConfig.theme.typography.fontUrl ||
             prevConfig.theme.typography.bodyFontUrl !== nextConfig.theme.typography.bodyFontUrl;
 
@@ -127,6 +138,7 @@ export class BrewBrawlGameController {
                 JSON.stringify(nextConfig.assets.pixelFallbacks) ||
             prevConfig.render.pixelArt !== nextConfig.render.pixelArt;
 
+        const comps = nextConfig.ui.components;
         const requiredKeys = [
             nextConfig.hero.spriteKey,
             ...(nextConfig.hero.portraitKey ? [nextConfig.hero.portraitKey] : []),
@@ -136,7 +148,15 @@ export class BrewBrawlGameController {
             ...(nextConfig.ui.layout.title.portalSheetKey
                 ? [nextConfig.ui.layout.title.portalSheetKey]
                 : []),
+            comps.primaryButton.textureKey,
+            comps.secondaryButton.textureKey,
+            comps.endTurnButton.textureKey,
+            comps.hudButton.textureKey,
+            comps.panel.textureKey,
+            comps.cardFrame.textureKey,
+            comps.receiptPaper.textureKey,
             ...nextConfig.enemies.map((e) => e.spriteKey),
+            ...nextConfig.enemies.flatMap((e) => e.intentLoop.map((i) => i.iconKey)),
             ...nextConfig.cards.map((c) => c.iconKey),
             ...nextConfig.tasks.map((t) => t.menuIconKey),
             ...nextConfig.tasks.map((t) => t.stageOverride?.bgKey ?? ''),
@@ -171,6 +191,7 @@ export class BrewBrawlGameController {
         sceneKey: StudioSceneTarget,
         opts?: { taskId?: string; enemyId?: string; victory?: boolean }
     ): void {
+        this.clearPendingLiveSync();
         const active = this.game.scene.getScenes(true);
         if (active.some((s) => s.scene.key === 'BootScene' || s.scene.key === 'PreloadScene')) {
             this.pendingJump = { sceneKey, opts };

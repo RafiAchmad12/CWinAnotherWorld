@@ -176,7 +176,16 @@ export class BattleScene extends Scene {
         const task = this.engine.getState().task;
         this.isAnimating = false;
         this.ambientMotes = [];
+        this.handCardEntries = [];
         this.lastHandSignature = '';
+        this.inspectedHandIndex = null;
+        this.activeCardGesture = null;
+        this.lastDropZoneInPlay = null;
+        this.exitConfirmOverlay = undefined;
+        this.pileModalOverlay = undefined;
+        this.tooltipHideTimer = undefined;
+        this.endTurnPulseTween = undefined;
+        this.intentPulseTween = undefined;
         this.lastHeroHpW = 232;
         this.lastEnemyHpW = 232;
 
@@ -1145,7 +1154,7 @@ export class BattleScene extends Scene {
     private renderHand(): void {
         const config = GameStore.getConfig();
         const state = this.engine.getState();
-        const nextSig = `${this.isAnimating ? 1 : 0}|${state.energy}|${state.hand
+        const nextSig = `${this.isAnimating ? 1 : 0}|${state.energy}|${state.nextAttackMultiplier}|${state.hand
             .map((c) => c.uid)
             .join(',')}`;
         if (nextSig === this.lastHandSignature && this.handCardEntries.length === state.hand.length) {
@@ -1325,6 +1334,25 @@ export class BattleScene extends Scene {
             this.input.off('pointerup', onPointerUp);
             this.input.off('pointercancel', cancelGesture);
             this.input.off('gameout', cancelGesture);
+            if (this.tooltipHideTimer) {
+                this.tooltipHideTimer.remove(false);
+                this.tooltipHideTimer = undefined;
+            }
+            if (this.endTurnPulseTween) {
+                this.endTurnPulseTween.stop();
+                this.endTurnPulseTween = undefined;
+            }
+            if (this.intentPulseTween) {
+                this.intentPulseTween.stop();
+                this.intentPulseTween = undefined;
+            }
+            this.exitConfirmOverlay = undefined;
+            this.pileModalOverlay = undefined;
+            this.activeCardGesture = null;
+            this.inspectedHandIndex = null;
+            this.lastDropZoneInPlay = null;
+            this.handCardEntries = [];
+            this.ambientMotes = [];
         });
     }
 

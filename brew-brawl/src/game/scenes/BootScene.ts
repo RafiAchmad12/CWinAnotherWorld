@@ -6,17 +6,20 @@ import { GameStore } from '../systems/GameStore';
 async function loadFontFace(fontFamily: string, url: string, weight: string): Promise<void> {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 1400);
-    const res = await fetch(url, { signal: controller.signal });
-    window.clearTimeout(timer);
-    if (!res.ok) return;
+    try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) return;
 
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    if (ct.includes('text/html')) return;
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('text/html')) return;
 
-    const buffer = await res.arrayBuffer();
-    const face = new FontFace(fontFamily, buffer, { weight });
-    const loaded = await face.load();
-    document.fonts.add(loaded);
+        const buffer = await res.arrayBuffer();
+        const face = new FontFace(fontFamily, buffer, { weight });
+        const loaded = await face.load();
+        document.fonts.add(loaded);
+    } finally {
+        window.clearTimeout(timer);
+    }
 }
 
 async function tryLoadCustomFont(fontFamily: string, fontUrl: string): Promise<void> {
@@ -69,6 +72,7 @@ export class BootScene extends Scene {
             ),
             probeAvailableAssets(config)
         ]).then(([, , availableAssets]) => {
+            if (!this.scene.isActive()) return;
             this.scene.start('PreloadScene', {
                 availableAssets,
                 returnScene: this.returnScene,

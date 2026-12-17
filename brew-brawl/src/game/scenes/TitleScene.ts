@@ -195,16 +195,14 @@ export class TitleScene extends Scene {
             });
 
             // Portal itself is tappable to jump straight into the adventure
+            const portalBaseScaleX = portalObj.scaleX;
+            const portalBaseScaleY = portalObj.scaleY;
             portalObj.setInteractive({ useHandCursor: true });
             portalObj.on('pointerover', () => {
-                portalObj.setScale(portalObj.scale * 1.04);
+                portalObj.setScale(portalBaseScaleX * 1.04, portalBaseScaleY * 1.04);
             });
             portalObj.on('pointerout', () => {
-                if (portalObj instanceof Phaser.GameObjects.Sprite) {
-                    portalObj.setDisplaySize(296, 296);
-                } else {
-                    portalObj.setScale(1);
-                }
+                portalObj.setScale(portalBaseScaleX, portalBaseScaleY);
             });
             portalObj.on('pointerup', enterAdventure);
 
@@ -497,7 +495,7 @@ export class TitleScene extends Scene {
                     });
                 }
 
-                mascotVisual.setTint(0xffe8a3);
+                mascotVisual.setTint(hexToNumber(mascotCfg.auraColor || p.accent));
                 this.time.delayedCall(120, () => {
                     if (mascotVisual.scene) mascotVisual.clearTint();
                 });
@@ -543,7 +541,7 @@ export class TitleScene extends Scene {
 
             if (mascotCfg.interactive) {
                 const mascotHit = this.add
-                    .rectangle(heroX, counterRimY - 122, 260, 260, 0x000000, 0)
+                    .rectangle(heroX, counterRimY - 122, 260, 260, hexToNumber(p.ink), 0)
                     .setDepth(5)
                     .setInteractive({ useHandCursor: true });
                 mascotHit.on('pointerup', onMascotTap);

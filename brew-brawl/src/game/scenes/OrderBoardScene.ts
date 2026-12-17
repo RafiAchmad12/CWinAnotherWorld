@@ -53,6 +53,9 @@ export class OrderBoardScene extends Scene {
         this.listTopBound = listTop;
         this.listBottomBound = listBottom;
         this.scrollY = 0;
+        this.isDragging = false;
+        this.dragDistance = 0;
+        this.scrollVelocity = 0;
 
         // 1. Backdrop
         createPixelSceneBackdrop(this, 'bg_board', config);
@@ -214,12 +217,12 @@ export class OrderBoardScene extends Scene {
         this.listCam.ignore(chromeObjects);
 
         // Scroll support (wheel + touch drag)
-        this.input.on('wheel', (_pointer: unknown, _objs: unknown, _dx: number, dy: number) => {
+        const onWheel = (_pointer: unknown, _objs: unknown, _dx: number, dy: number) => {
             if (this.maxScroll <= 0) return;
             this.applyScroll(this.scrollY + dy * 0.6);
-        });
+        };
 
-        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        const onPointerDown = (pointer: Phaser.Input.Pointer) => {
             if (pointer.y < this.listTopBound || pointer.y > this.listBottomBound) return;
             this.isDragging = true;
             this.dragDistance = 0;
@@ -228,9 +231,9 @@ export class OrderBoardScene extends Scene {
             this.lastMoveTime = performance.now();
             this.scrollVelocity = 0;
             this.dragStartScrollY = this.scrollY;
-        });
+        };
 
-        this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+        const onPointerMove = (pointer: Phaser.Input.Pointer) => {
             if (!this.isDragging || !pointer.isDown || this.maxScroll <= 0) return;
             const deltaY = pointer.y - this.dragStartY;
             this.dragDistance = Math.max(this.dragDistance, Math.abs(deltaY));
@@ -240,7 +243,7 @@ export class OrderBoardScene extends Scene {
             this.lastPointerY = pointer.y;
             this.lastMoveTime = now;
             this.applyScroll(this.dragStartScrollY - deltaY);
-        });
+        };
 
         const stopDrag = () => {
             if (!this.isDragging) return;
@@ -249,9 +252,29 @@ export class OrderBoardScene extends Scene {
                 this.scrollVelocity = 0;
             }
         };
+
+        this.input.on('wheel', onWheel);
+        this.input.on('pointerdown', onPointerDown);
+        this.input.on('pointermove', onPointerMove);
         this.input.on('pointerup', stopDrag);
         this.input.on('pointercancel', stopDrag);
         this.input.on('gameout', stopDrag);
+
+        this.events.once('shutdown', () => {
+            this.input.off('wheel', onWheel);
+            this.input.off('pointerdown', onPointerDown);
+            this.input.off('pointermove', onPointerMove);
+            this.input.off('pointerup', stopDrag);
+            this.input.off('pointercancel', stopDrag);
+            this.input.off('gameout', stopDrag);
+            if (this.listCam) {
+                this.cameras.remove(this.listCam);
+                this.listCam = undefined;
+            }
+            this.scrollThumb = undefined;
+            this.isDragging = false;
+            this.scrollVelocity = 0;
+        });
     }
 
     public update(_time: number, delta: number): void {

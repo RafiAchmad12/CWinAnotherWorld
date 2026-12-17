@@ -98,24 +98,28 @@ export class PreloadScene extends Scene {
             })
             .setOrigin(0.5);
 
-        this.load.on('progress', (progress: number) => {
+        const onLoadProgress = (progress: number) => {
             fill.clear();
             fill.fillStyle(hexToNumber(p.primary), 1);
             fill.fillRect(barX + 2, barY + 2, Math.max(8, (barW - 4) * progress), barH - 4);
             pctTxt.setText(`${Math.round(progress * 100)}%`);
-        });
+        };
 
-        this.load.on('filecomplete', (key: string, type: string) => {
+        const onFileComplete = (key: string, type: string) => {
             if (type === 'image') {
                 this.loadedImageKeys.add(key);
             } else if (type === 'spritesheet') {
                 this.loadedSheetKeys.add(key);
             }
-        });
+        };
 
-        this.load.on('loaderror', () => {
+        const onLoadError = () => {
             // Missing external PNG/WAV files are expected when using procedural fallback mode
-        });
+        };
+
+        this.load.on('progress', onLoadProgress);
+        this.load.on('filecomplete', onFileComplete);
+        this.load.on('loaderror', onLoadError);
 
         // Queue images (only those verified as real assets, avoiding SPA HTML decode errors)
         const available = this.availableAssets;
@@ -195,10 +199,26 @@ export class PreloadScene extends Scene {
             }
         }
 
+        // Remove stale external assets that were cleared or removed from config so fallbacks regenerate cleanly
+        for (const prevKey of Object.keys(prevImageUrls)) {
+            if (!nextImageUrls[prevKey] && this.textures.exists(prevKey)) {
+                this.textures.remove(prevKey);
+                removeUnitAnims(prevKey);
+            }
+        }
+        for (const prevAudioKey of Object.keys(prevAudioUrls)) {
+            if (!nextAudioUrls[prevAudioKey] && this.cache.audio.exists(prevAudioKey)) {
+                this.cache.audio.remove(prevAudioKey);
+            }
+        }
+
         this.registry.set(LOADED_IMAGE_URLS_KEY, nextImageUrls);
         this.registry.set(LOADED_AUDIO_URLS_KEY, nextAudioUrls);
 
         this.events.once('shutdown', () => {
+            this.load.off('progress', onLoadProgress);
+            this.load.off('filecomplete', onFileComplete);
+            this.load.off('loaderror', onLoadError);
             pctTxt.destroy();
             brandTxt.destroy();
             titleTxt.destroy();

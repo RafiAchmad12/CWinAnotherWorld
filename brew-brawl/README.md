@@ -17,8 +17,9 @@ npm run build-nolog  # Bangun bundle produksi ke dist/ (tanpa telemetri)
 
 ## Mode Akses Cepat
 
-- **Dev Studio Workbench (Default)**: `http://localhost:8080/` — Editor visual Non-IT + JSON Inspector + Live Device Preview, lengkap dengan tombol **`Simpan`** (menyimpan ke `localStorage` & menulis ke `gameconfig/masterconfig.json` saat dev server aktif).
-- **Mode Produksi WebView**: `http://localhost:8080/?demo=0` — Tampilan layar penuh `9:16` siap uji main di ponsel/WebView (otomatis memuat perubahan tersimpan atau `gameconfig/masterconfig.json`).
+- **Dev Studio Workbench (Dev Default)**: `http://localhost:8080/` — Editor visual Non-IT (preset *Mode Kasual 3 Detik* / *Mode Klasik Lengkap*), *Live Device Preview*, top bar ramping (**`Simpan`**, **`Pratinjau HP`**, dropdown **`Alat & Ekspor ▾`** berisi *Output Telemetri IT*, *Edit Data JSON*, *Unduh Konfigurasi*, *Kembalikan ke Awal*).
+- **Mode Produksi WebView (Release Default)**: Pada build `npm run build-nolog`, **Dev Studio & override `localStorage` diblokir otomatis** agar tidak pernah bocor ke pengguna akhir. Di dev server, gunakan `http://localhost:8080/?demo=0` untuk uji tampilan penuh.
+- **Staging / Review Klien**: Tambahkan `?demo=1` bila perlu membuka Studio secara eksplisit pada build staging.
 - **Config / Preset Eksternal**: `?configUrl=./custom.json&preset=ramen`.
 
 ---
@@ -38,6 +39,6 @@ npm run build-nolog  # Bangun bundle produksi ke dist/ (tanpa telemetri)
 | [docs/ASSET_CONTRACT.md](docs/ASSET_CONTRACT.md) | Spesifikasi ukuran piksel `1×`, format spritesheet, margin 9-slice, dan workflow QA aset. |
 | [docs/PROMPT_ASSET.md](docs/PROMPT_ASSET.md) | Panduan & template prompt siap pakai untuk Artist maupun AI image/audio generator. |
 | [docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md) | Laporan audit menyeluruh (game core, kebocoran lifecycle, lokalisasi ID, & build verification). |
+| [docs/UI_UX_SIMPLIFICATION_DEVPLAN.md](docs/UI_UX_SIMPLIFICATION_DEVPLAN.md) | Dev plan penyederhanaan UI/UX *3-second rule* (selesai diimplementasikan). |
 | [docs/UI_UX_RESEARCH_BENCHMARK_AND_IMPROVEMENT_LOG.md](docs/UI_UX_RESEARCH_BENCHMARK_AND_IMPROVEMENT_LOG.md) | Riset UI/UX mobile gim kartu, benchmark komponen, & log eksekusi improvement. |
-| [docs/ai_agent_ui_ux_context_turn_based_mobile_mini_game.md](docs/ai_agent_ui_ux_context_turn_based_mobile_mini_game.md) | Spesifikasi standar ergonomi mobile *turn-based* (`48dp` target, *thumb zone*, & reduksi beban kognitif). |
 | [public/assets/README.md](public/assets/README.md) | Direktori ringkas isi folder `public/assets/`. |

@@ -7,14 +7,15 @@
 ## Ringkasan Fitur Utama
 
 - **Layar Portal Kafe Malam (`TitleScene`)**: Tipografi judul murni `BREW BRAWL`, interior kafe malam dengan meja lengkung crimson, *key-art* Hero Barista statis non-gameplay, serta portal biru 6-frame berputar dinamis.
-- **Tangan Kartu Kipas Mobile (`BattleScene` Fan Hand)**: Lengkungan kartu parabolik ala *Slay the Spire* dengan tekstur kartu portrait *Balatro* (`71 × 95 px`), mendukung *tap-to-inspect → tap/swipe-up to play* di ponsel maupun *hover/click/drag* di desktop.
+- **Tangan Kartu Kipas Mobile (`BattleScene` Fan Hand)**: Lengkungan kartu parabolik ramah awam (*3-second rule*): **1-tap langsung main** (`cardPlayMode: "instant"`), wajah kartu ringkas ikon + angka (`simpleCardFaces: true`), **auto-end turn** otomatis saat energi habis (`autoEndTurn: true`), tetap mendukung drag-up & mode klasik via JSON/Dev Studio.
+- **Tipografi Cozy Modern (`Fredoka` + `Nunito`)**: Bundel lokal TrueType SIL OFL 1.1 (`Regular` + `Bold`) agar angka & tombol tajam di layar HP; font retro `Silkscreen` tetap tersedia sebagai opsi JSON.
 - **4 Biome Tempur Dinamis + Efek Ambien Hidup**:
   - **Padang Rumput** (`bg_battle_meadow`) — awan & dedaunan bertiup (*breeze*)
   - **Hutan Magis** (`bg_battle_forest`) — monolit rune & kunang-kunang (*fireflies*)
   - **Barren Lands** (`bg_battle_barren`) — ngarai gersang & sapuan debu (*dust*)
   - **Volcano Ridge** (`bg_battle_volcano`) — aliran lava & bara api naik (*embers*)
 - **Animasi Tempur 4-State**: Spritesheet `640 × 64 px` (`idle`, `attack`, `hit`, `dead`) untuk Hero dan seluruh 5 Monster, ditambah *hit-stop*, *camera shake*, *knockback*, flash `TintModes.FILL`, dan audio 8-bit synth fallback.
-- **Dev Studio Workbench (No-Code + JSON)**: Editor visual 6 area + *Live Device Preview*, tombol **`Simpan`** (`localStorage` + penulisan dev ke `masterconfig.json`), serta tombol **`Mode Produksi`** (`?demo=0`).
+- **Dev Studio Workbench (No-Code + Telemetri IT)**: Editor visual 6 area + preset 1-klik (*Mode Kasual 3 Detik* / *Mode Klasik Lengkap*) + *Live Device Preview*, top bar ramping (**`Simpan`**, **`Pratinjau HP`**, dropdown **`Alat & Ekspor ▾`** termasuk **`Output Telemetri IT`**). Otomatis **terkunci di build produksi** kecuali dibuka dengan `?demo=1`.
 
 ---
 
@@ -39,9 +40,11 @@ npm run build-nolog  # Bangun bundle produksi ke brew-brawl/dist/
 ### Parameter URL
 | URL | Mode |
 |---|---|
-| `http://localhost:8080/` | **Dev Studio Workbench** (Editor visual + Live Device Preview `9:16`) |
-| `http://localhost:8080/?demo=0` | **Mode Produksi** (Tampilan WebView `9:16` layar penuh) |
-| `http://localhost:8080/?configUrl=./custom.json` | Memuat berkas konfigurasi JSON eksternal |
+| `http://localhost:8080/` (dev) | **Dev Studio Workbench** (aktif otomatis saat `npm run dev-nolog`) |
+| `https://<prod-host>/` (build) | **Mode Produksi** (Studio & draft `localStorage` **diblokir otomatis**) |
+| `?demo=1` | Membuka **Dev Studio** secara eksplisit (mis. untuk staging/klien) |
+| `?demo=0` | Memaksa **Mode Produksi** saat dev server berjalan |
+| `?configUrl=./custom.json` | Memuat berkas konfigurasi JSON eksternal |
 
 ---
 
@@ -62,6 +65,6 @@ CWinAnotherWorld/
 - [Master GameConfig Data Contract](brew-brawl/docs/MASTER_GAMECONFIG_CONTRACT.md)
 - [Kontrak & Spesifikasi Aset Pixel](brew-brawl/docs/ASSET_CONTRACT.md)
 - [Panduan & Template Prompt Aset](brew-brawl/docs/PROMPT_ASSET.md)
-- [Rencana & Status UI/UX Overhaul](brew-brawl/docs/UI_UX_OVERHAUL_PLAN.md)
+- [Dev Plan Penyederhanaan UI/UX (3-Second Rule)](brew-brawl/docs/UI_UX_SIMPLIFICATION_DEVPLAN.md)
 - [Laporan Audit Menyeluruh](brew-brawl/docs/AUDIT_REPORT.md)
 - [Panduan Proyek (`brew-brawl/README.md`)](brew-brawl/README.md) & [Daftar Aset (`public/assets/README.md`)](brew-brawl/public/assets/README.md)

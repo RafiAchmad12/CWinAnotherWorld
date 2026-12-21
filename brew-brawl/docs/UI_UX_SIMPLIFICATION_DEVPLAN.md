@@ -1,6 +1,6 @@
 # UI/UX Simplification Dev Plan — Brew Brawl (3-Second Rule)
 
-> **Status**: `DRAFT — Menunggu Konfirmasi`  
+> **Status**: `SELESAI (2026-12-21)` — diimplementasikan di `02e4105`, diperkaya font `Fredoka + Nunito` (`cab6b6c`), telemetri IT (`57026df`), Studio non-coder (`1b3b956`), dan prod release gating (`f02fae0`).  
 > **Tanggal**: 2026-12-21  
 > **Baseline Commit**: `3a9edfd` (`main`)  
 > **Tujuan**: Menyederhanakan UI/UX agar **pemain awam (pasca-order di kafe) paham inti permainan dalam 3 detik**, bebas tumpang tindih, minim teks, ramah ikon — **tanpa menghilangkan esensi game maupun fleksibilitas JSON/Dev Studio**.

@@ -79,7 +79,8 @@ async function bootstrap(): Promise<void> {
         );
     }
 
-    if (activeConfigUrl === MASTER_CONFIG_URL && typeof localStorage !== 'undefined') {
+    const allowSavedDraftOverride = import.meta.env.DEV || query.demoOverride === true;
+    if (allowSavedDraftOverride && activeConfigUrl === MASTER_CONFIG_URL && typeof localStorage !== 'undefined') {
         try {
             const savedRawText = localStorage.getItem(SAVED_CONFIG_STORAGE_KEY);
             if (savedRawText) {

@@ -78,7 +78,14 @@ export function initDemoBar(
         window.matchMedia('(max-width: 768px) and (pointer: coarse)').matches;
     const explicitDemoParam =
         typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('demo') : null;
-    let prodPreviewHidden = isMobileTouchDevice && explicitDemoParam !== '1' && explicitDemoParam !== 'true';
+    const isExplicitDemoEnabled = explicitDemoParam === '1' || explicitDemoParam === 'true';
+    const isStudioPermitted = (showDemoBarFlag: boolean): boolean => {
+        // Hard production release guardrail: never leak Studio chrome on prod builds unless ?demo=1 is explicitly set
+        if (import.meta.env.PROD && !isExplicitDemoEnabled) return false;
+        return showDemoBarFlag;
+    };
+    let prodPreviewHidden = isMobileTouchDevice && !isExplicitDemoEnabled;
+    let layoutRafId: number | null = null;
     let editorController: NonItEditorController | null = null;
     let editorLoadPromise: Promise<void> | null = null;
     let isCommittingFromForm = false;
@@ -305,7 +312,7 @@ export function initDemoBar(
 
     const syncLayout = () => {
         const cfg = GameStore.getConfig();
-        const isDevMode = cfg.meta.showDemoBar && !prodPreviewHidden;
+        const isDevMode = isStudioPermitted(cfg.meta.showDemoBar) && !prodPreviewHidden;
         const baseW = cfg.render.logicalWidth;
         const baseH = cfg.render.logicalHeight;
         const aspect = baseW / baseH;
@@ -368,12 +375,17 @@ export function initDemoBar(
             gameContainer.style.height = `${boxH}px`;
         }
         onLayoutResize?.(lastMetrics);
-        window.requestAnimationFrame(() => onLayoutResize?.(lastMetrics));
+        if (layoutRafId !== null) window.cancelAnimationFrame(layoutRafId);
+        layoutRafId = window.requestAnimationFrame(() => {
+            layoutRafId = null;
+            onLayoutResize?.(lastMetrics);
+        });
     };
 
     const syncUi = () => {
         const cfg = GameStore.getConfig();
-        const isDevMode = cfg.meta.showDemoBar && !prodPreviewHidden;
+        const studioAllowed = isStudioPermitted(cfg.meta.showDemoBar);
+        const isDevMode = studioAllowed && !prodPreviewHidden;
 
         if (bar) bar.style.display = isDevMode ? 'flex' : 'none';
         if (navRail) navRail.style.display = isDevMode ? 'flex' : 'none';
@@ -383,10 +395,9 @@ export function initDemoBar(
             previewPane.style.background = isDevMode ? '' : cfg.render.backgroundColor;
         }
         if (btnBackToDev) {
-            const allowBackToDev =
-                !isMobileTouchDevice || explicitDemoParam === '1' || explicitDemoParam === 'true';
+            const allowBackToDev = !isMobileTouchDevice || isExplicitDemoEnabled;
             btnBackToDev.style.display =
-                cfg.meta.showDemoBar && prodPreviewHidden && allowBackToDev ? 'inline-flex' : 'none';
+                studioAllowed && prodPreviewHidden && allowBackToDev ? 'inline-flex' : 'none';
         }
         if (configTitleEl) {
             configTitleEl.textContent = `${cfg.meta.brandName} • ${cfg.meta.gameTitle}`;
@@ -601,8 +612,14 @@ export function initDemoBar(
 
     btnCopyModal?.addEventListener('click', () => {
         if (!textarea) return;
-        void navigator.clipboard?.writeText(textarea.value);
-        showToast('JSON disalin ke clipboard');
+        const copyPromise = navigator.clipboard?.writeText(textarea.value);
+        if (copyPromise) {
+            void copyPromise
+                .then(() => showToast('JSON disalin ke clipboard'))
+                .catch(() => showToast('Gagal menyalin otomatis'));
+        } else {
+            showToast('Clipboard tidak tersedia');
+        }
     });
 
     btnResetModal?.addEventListener('click', () => void resetToMasterFile());
@@ -750,24 +767,31 @@ export function initDemoBar(
     });
     btnCopyOutput?.addEventListener('click', () => {
         if (!outputTextarea) return;
-        void navigator.clipboard?.writeText(outputTextarea.value).then(() => {
-            showToast('Output JSON disalin ke clipboard');
-        });
+        const copyPromise = navigator.clipboard?.writeText(outputTextarea.value);
+        if (copyPromise) {
+            void copyPromise
+                .then(() => showToast('Output JSON disalin ke clipboard'))
+                .catch(() => showToast('Gagal menyalin otomatis'));
+        } else {
+            showToast('Clipboard tidak tersedia');
+        }
     });
 
     api.onOutput((ev) => {
-        outputEventsLog.push({ timestamp: new Date().toISOString(), event: ev });
-        if (outputEventsLog.length > 100) {
-            outputEventsLog.shift();
-        }
-        if (ev.type === 'shift:completed') {
-            latestShiftResult = ev.payload;
-        }
-        if (btnOpenOutput) {
-            btnOpenOutput.textContent = `Output Telemetri IT (${outputEventsLog.length})`;
-        }
-        if (outputBackdrop?.classList.contains('open')) {
-            renderOutputModal();
+        if (isStudioPermitted(GameStore.getConfig().meta.showDemoBar)) {
+            outputEventsLog.push({ timestamp: new Date().toISOString(), event: ev });
+            if (outputEventsLog.length > 100) {
+                outputEventsLog.shift();
+            }
+            if (ev.type === 'shift:completed') {
+                latestShiftResult = ev.payload;
+            }
+            if (btnOpenOutput) {
+                btnOpenOutput.textContent = `Output Telemetri IT (${outputEventsLog.length})`;
+            }
+            if (outputBackdrop?.classList.contains('open')) {
+                renderOutputModal();
+            }
         }
 
         if (ev.type === 'game:ready' || ev.type === 'config:swapped') {

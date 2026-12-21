@@ -52,11 +52,11 @@
       "ticketLockedTint": "#D0CBC6"
     },
     "typography": {
-      "fontFamily": "Silkscreen",
-      "fontUrl": "./assets/fonts/Silkscreen-Regular.ttf",
-      "bodyFontFamily": "Silkscreen",
-      "bodyFontUrl": "./assets/fonts/Silkscreen-Regular.ttf",
-      "fallbackFont": "monospace"
+      "fontFamily": "Fredoka",
+      "fontUrl": "./assets/fonts/Fredoka-Regular.ttf",
+      "bodyFontFamily": "Nunito",
+      "bodyFontUrl": "./assets/fonts/Nunito-Regular.ttf",
+      "fallbackFont": "sans-serif"
     }
   },
   "assets": {

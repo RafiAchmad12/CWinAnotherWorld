@@ -39,7 +39,7 @@ Seluruh arsitektur gim **Brew Brawl** (engine tempur, siklus hidup scene, perfor
 
 - **100% Bahasa Indonesia**: Seluruh label tombol, kartu (`Hantaman Besi`, `Uap Mendidih`, `Tangkis Nampan`, `Elakan Celemek`, `Takaran Ganda`, `Seruput Cepat`), lawan (`Beruang Sangrai`, `Lendir Teh`, `Golem Mentega`, `Babi Panggang`, `Gurita Nori`), pesanan (`Es Kopi Hitam`, `Susu Teh Hijau`, `Mi Kaldu Gurih`, `Mi Kecap Laut`, `Roti Mentega`), struk, dan fallback [ConfigLoader.ts](../src/game/config/ConfigLoader.ts) telah diseragamkan ke ID.
 - **Minimal Text & Scannability**: Kartu kipas memakai struktur *icon-over-text* (`68×68` ikon + badge aksi) dengan deskripsi disembunyikan hingga *tap-to-inspect*; tiket [OrderBoardScene.ts](../src/game/scenes/OrderBoardScene.ts) menanggalkan teks *flavor* panjang; [ResultScene.ts](../src/game/scenes/ResultScene.ts) diringkas ke **3 metrik inti** + Rank Badge.
-- **Tipografi Pixel Asli**: `theme.typography` di [masterconfig.json](../gameconfig/masterconfig.json) kini terhubung ke `Silkscreen-Regular.ttf` (dengan auto-load `Silkscreen-Bold.ttf` di `BootScene` dan fallback aman `monospace`).
+- **Tipografi Utama (Cozy & Ramah Awam)**: `theme.typography` di [masterconfig.json](../gameconfig/masterconfig.json) menggunakan pairing **Fredoka** (Display/Judul/Angka/Tombol) + **Nunito** (Body/Info singkat) yang terbundel lokal di `public/assets/fonts/` (`BootScene` memuat `-Regular.ttf` & `-Bold.ttf` otomatis), sementara `Silkscreen` tetap tersedia di disk sebagai opsi retro via JSON/Dev Studio.
 - **Dokumen Terkait**:
   - [UI_UX_SIMPLIFICATION_DEVPLAN.md](UI_UX_SIMPLIFICATION_DEVPLAN.md)
   - [GDD.md](GDD.md)

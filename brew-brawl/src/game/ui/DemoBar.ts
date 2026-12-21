@@ -41,6 +41,15 @@ export function initDemoBar(
     const btnSimLose = document.getElementById('btnSimLose');
 
     const btnOpenJson = document.getElementById('btnOpenJson');
+    const btnOpenOutput = document.getElementById('btnOpenOutput');
+    const outputBackdrop = document.getElementById('output-modal-backdrop');
+    const outputTextarea = document.getElementById('output-textarea') as HTMLTextAreaElement | null;
+    const outputStatusHint = document.getElementById('output-status-hint');
+    const btnCloseOutput = document.getElementById('btnCloseOutputModal');
+    const btnCopyOutput = document.getElementById('btnCopyOutputModal');
+    const btnClearOutput = document.getElementById('btnClearOutputModal');
+    const btnOutputScopeLatest = document.getElementById('btnOutputScopeLatest');
+    const btnOutputScopeLog = document.getElementById('btnOutputScopeLog');
     const btnResetTop = document.getElementById('btnResetConfig');
     const btnSaveTop = document.getElementById('btnSaveConfig');
     const btnDownload = document.getElementById('btnDownloadJson');
@@ -73,6 +82,9 @@ export function initDemoBar(
     let isCommittingFromForm = false;
     let isApplyingFromJson = false;
     let jsonScope: 'item' | 'full' = 'item';
+    let outputScope: 'latest' | 'log' = 'latest';
+    const outputEventsLog: Array<{ timestamp: string; event: unknown }> = [];
+    let latestShiftResult: unknown = null;
     let simVictory = true;
     let lastKnownScene: StudioSceneTarget = 'TitleScene';
     let pendingUploadKey: string | null = null;
@@ -665,7 +677,70 @@ export function initDemoBar(
         syncUi();
     });
 
+    const renderOutputModal = () => {
+        if (!outputTextarea) return;
+        btnOutputScopeLatest?.classList.toggle('active', outputScope === 'latest');
+        btnOutputScopeLog?.classList.toggle('active', outputScope === 'log');
+        if (outputScope === 'latest') {
+            outputTextarea.value = latestShiftResult
+                ? JSON.stringify(latestShiftResult, null, 2)
+                : '// Belum ada hasil selesai (shift:completed).\n// Selesaikan 1 pertarungan atau buka tab "Log Event".';
+        } else {
+            outputTextarea.value =
+                outputEventsLog.length > 0
+                    ? JSON.stringify(outputEventsLog, null, 2)
+                    : '// Belum ada event telemetri terekam.';
+        }
+        if (outputStatusHint) {
+            outputStatusHint.textContent = `${outputEventsLog.length} event terekam • hook: window.BrewBrawl.onOutput / brew-brawl:output`;
+        }
+    };
+
+    btnOpenOutput?.addEventListener('click', () => {
+        renderOutputModal();
+        outputBackdrop?.classList.add('open');
+    });
+    btnCloseOutput?.addEventListener('click', () => outputBackdrop?.classList.remove('open'));
+    outputBackdrop?.addEventListener('click', (e) => {
+        if (e.target === outputBackdrop) outputBackdrop.classList.remove('open');
+    });
+    btnOutputScopeLatest?.addEventListener('click', () => {
+        outputScope = 'latest';
+        renderOutputModal();
+    });
+    btnOutputScopeLog?.addEventListener('click', () => {
+        outputScope = 'log';
+        renderOutputModal();
+    });
+    btnClearOutput?.addEventListener('click', () => {
+        outputEventsLog.length = 0;
+        latestShiftResult = null;
+        if (btnOpenOutput) btnOpenOutput.textContent = 'Output';
+        renderOutputModal();
+        showToast('Log output dibersihkan');
+    });
+    btnCopyOutput?.addEventListener('click', () => {
+        if (!outputTextarea) return;
+        void navigator.clipboard?.writeText(outputTextarea.value).then(() => {
+            showToast('Output JSON disalin ke clipboard');
+        });
+    });
+
     api.onOutput((ev) => {
+        outputEventsLog.push({ timestamp: new Date().toISOString(), event: ev });
+        if (outputEventsLog.length > 100) {
+            outputEventsLog.shift();
+        }
+        if (ev.type === 'shift:completed') {
+            latestShiftResult = ev.payload;
+        }
+        if (btnOpenOutput) {
+            btnOpenOutput.textContent = `Output (${outputEventsLog.length})`;
+        }
+        if (outputBackdrop?.classList.contains('open')) {
+            renderOutputModal();
+        }
+
         if (ev.type === 'game:ready' || ev.type === 'config:swapped') {
             editorController?.refreshAllCanvases();
             syncSceneJumpUi();

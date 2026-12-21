@@ -25,6 +25,7 @@
             <div class="demo-actions">
                 <div id="demo-preset-buttons" class="demo-actions"></div>
                 <button id="btnOpenJson" class="demo-btn json-btn" type="button" title="Inspeksi & edit raw masterconfig.json">JSON</button>
+                <button id="btnOpenOutput" class="demo-btn ghost-btn" type="button" title="Lihat JSON output & telemetri hasil main untuk integrasi IT">Output</button>
                 <button id="btnResetConfig" class="demo-btn ghost-btn" type="button" title="Kembalikan ke masterconfig.json asli">Reset</button>
                 <button id="btnSaveConfig" class="demo-btn save-btn" type="button" title="Simpan perubahan ke browser & masterconfig.json agar langsung bisa dicoba saat Mode Produksi">Simpan</button>
                 <button id="btnDownloadJson" class="demo-btn primary-btn" type="button" title="Unduh file masterconfig.json">Unduh Config</button>
@@ -98,6 +99,30 @@
                 <div class="json-footer-actions">
                     <button id="btnCopyJsonModal" class="demo-btn" type="button">Copy JSON</button>
                     <button id="btnResetJsonModal" class="demo-btn ghost-btn" type="button">Reset Master</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Output Telemetry JSON Modal (Read-Only Integration Viewer) -->
+    <div id="output-modal-backdrop" class="json-modal-backdrop">
+        <div class="json-modal">
+            <div class="json-modal-header">
+                <div class="json-modal-title-wrap">
+                    <h3>OUTPUT TELEMETRI JSON</h3>
+                    <div class="json-scope-toggle">
+                        <button id="btnOutputScopeLatest" class="demo-btn active" type="button">Hasil Terakhir</button>
+                        <button id="btnOutputScopeLog" class="demo-btn" type="button">Log Event</button>
+                    </div>
+                </div>
+                <button id="btnCloseOutputModal" class="demo-btn ghost-btn" type="button">Tutup</button>
+            </div>
+            <textarea id="output-textarea" class="json-textarea" readonly spellcheck="false"></textarea>
+            <div class="json-modal-footer">
+                <span id="output-status-hint" class="json-live-hint">Mainkan 1 ronde untuk melihat payload shift:completed</span>
+                <div class="json-footer-actions">
+                    <button id="btnCopyOutputModal" class="demo-btn" type="button">Copy JSON</button>
+                    <button id="btnClearOutputModal" class="demo-btn ghost-btn" type="button">Bersihkan</button>
                 </div>
             </div>
         </div>

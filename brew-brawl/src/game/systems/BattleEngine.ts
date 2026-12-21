@@ -56,6 +56,8 @@ export class BattleEngine {
             nextAttackMultiplier: 1,
             totalDamageDealt: 0,
             totalDamageBlocked: 0,
+            cardsPlayed: 0,
+            startedAtMs: Date.now(),
             hand: [],
             drawPile,
             discardPile: [],
@@ -281,6 +283,7 @@ export class BattleEngine {
 
         const [card] = this.state.hand.splice(handIndex, 1);
         this.state.energy -= card.def.cost;
+        this.state.cardsPlayed += 1;
         this.state.discardPile.push(card);
 
         let damageDealt = 0;
@@ -521,6 +524,12 @@ export class BattleEngine {
             : this.state.wave.waveIndex;
 
         const allTasksCompleted = this.config.tasks.every((t) => completedTaskIds.includes(t.id));
+        const endedAtMs = Date.now();
+        const durationMs = Math.max(0, endedAtMs - this.state.startedAtMs);
+        const heroHpRatio =
+            this.state.heroMaxHp > 0
+                ? Number((this.state.heroHp / this.state.heroMaxHp).toFixed(4))
+                : 0;
 
         return {
             configId: this.config.meta.configId,
@@ -533,13 +542,20 @@ export class BattleEngine {
             turns: this.state.turn,
             heroHpRemaining: this.state.heroHp,
             heroMaxHp: this.state.heroMaxHp,
+            heroHpRatio,
+            totalDamageDealt: this.state.totalDamageDealt,
             totalDamageBlocked: this.state.totalDamageBlocked,
+            cardsPlayed: this.state.cardsPlayed,
+            durationMs,
             score,
             rankTitle: rank.title,
             rankComment: rank.comment,
             receiptNote: this.state.task.receiptNote,
             completedTaskIds: [...completedTaskIds],
-            allTasksCompleted
+            completedTaskCount: completedTaskIds.length,
+            totalTasks: this.config.tasks.length,
+            allTasksCompleted,
+            endedAt: new Date(endedAtMs).toISOString()
         };
     }
 }

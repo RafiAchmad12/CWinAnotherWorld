@@ -28,6 +28,8 @@ export interface BattleState {
     nextAttackMultiplier: number;
     totalDamageDealt: number;
     totalDamageBlocked: number;
+    cardsPlayed: number;
+    startedAtMs: number;
     hand: CardInstance[];
     drawPile: CardInstance[];
     discardPile: CardInstance[];
@@ -81,13 +83,20 @@ export interface ShiftCompletedPayload {
     turns: number;
     heroHpRemaining: number;
     heroMaxHp: number;
+    heroHpRatio: number;
+    totalDamageDealt: number;
     totalDamageBlocked: number;
+    cardsPlayed: number;
+    durationMs: number;
     score: number;
     rankTitle: string;
     rankComment: string;
     receiptNote: string;
     completedTaskIds: string[];
+    completedTaskCount: number;
+    totalTasks: number;
     allTasksCompleted: boolean;
+    endedAt: string;
 }
 
 export type GameOutputEvent =

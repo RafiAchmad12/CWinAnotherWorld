@@ -215,6 +215,8 @@ export class BrewBrawlGameController {
             const enemyNames = task.waves.map(
                 (w) => (cfg.enemies.find((e) => e.id === w.enemyId) ?? cfg.enemies[0]).name
             );
+            const completedIds = GameStore.getSession().completedTaskIds;
+            const previewHpRemaining = victory ? Math.max(1, heroMaxHp - 6) : 0;
             const previewResult: ShiftCompletedPayload = {
                 configId: cfg.meta.configId,
                 taskId: task.id,
@@ -224,15 +226,22 @@ export class BrewBrawlGameController {
                 wavesCleared: victory ? task.waves.length : 0,
                 totalWaves: task.waves.length,
                 turns,
-                heroHpRemaining: victory ? Math.max(1, heroMaxHp - 6) : 0,
+                heroHpRemaining: previewHpRemaining,
                 heroMaxHp,
+                heroHpRatio: Number((previewHpRemaining / heroMaxHp).toFixed(4)),
+                totalDamageDealt: victory ? 28 : 14,
                 totalDamageBlocked: victory ? 12 : 6,
+                cardsPlayed: victory ? 8 : 5,
+                durationMs: 24500,
                 score: victory ? task.rewardPoints + 190 : 0,
                 rankTitle: rank.title,
                 rankComment: rank.comment,
                 receiptNote: task.receiptNote,
-                completedTaskIds: GameStore.getSession().completedTaskIds,
-                allTasksCompleted: false
+                completedTaskIds: completedIds,
+                completedTaskCount: completedIds.length,
+                totalTasks: cfg.tasks.length,
+                allTasksCompleted: false,
+                endedAt: new Date().toISOString()
             };
             GameStore.setLastResult(previewResult);
         }

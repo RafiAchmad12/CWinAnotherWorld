@@ -76,6 +76,33 @@ export class TitleScene extends Scene {
         if (soundBtn.icon) soundBtn.icon.setX(0);
         soundBtn.container.setDepth(12);
 
+        let activeTutorial: TutorialModalHandle | null = null;
+        const openGuide = () => {
+            if (activeTutorial) return;
+            AudioManager.unlock();
+            AudioManager.playSfx(this, 'sfx_ui_tap');
+            activeTutorial = openTutorialModal(this, config, () => {
+                activeTutorial = null;
+            });
+        };
+
+        // Top-left "?" icon button when showGuideAsIcon is enabled (keeps bottom CTA single-focus)
+        if (config.ui.layout.title.showGuideAsIcon) {
+            const guideIconBtn = createNineSliceButton({
+                scene: this,
+                x: 80,
+                y: 68 + safe.top,
+                width: 72,
+                height: 72,
+                component: config.ui.components.hudButton,
+                label: '?',
+                fontFamily: font,
+                fontSize: 26,
+                onClick: openGuide
+            });
+            guideIconBtn.container.setDepth(12);
+        }
+
         const enterAdventure = () => {
             AudioManager.unlock();
             AudioManager.playSfx(this, 'sfx_ui_tap');
@@ -597,23 +624,30 @@ export class TitleScene extends Scene {
             });
         }
 
-        // 5. Primary CTA Button & Secondary Tutorial Button (anchored inside bottom thumb zone)
+        // 5. Primary CTA Button (& optional secondary Tutorial Button when not using top icon)
         const bottomDockY = h - safe.bottom;
         const guideY = Math.max(1142 + stageOffsetY, bottomDockY - 126);
+        const showBottomTutorial = !titleLayout.showGuideAsIcon;
         const tutorialY = titleLayout.showMicroGuide
             ? guideY - 140
             : Math.min(Math.max(1054, bottomDockY - 178), bottomDockY - 76);
-        const ctaY = titleLayout.showMicroGuide ? tutorialY - 106 : tutorialY - 114;
+        const ctaY = showBottomTutorial
+            ? titleLayout.showMicroGuide
+                ? tutorialY - 106
+                : tutorialY - 114
+            : titleLayout.showMicroGuide
+              ? guideY - 134
+              : Math.min(Math.max(1020, bottomDockY - 150), bottomDockY - 116);
         const startBtn = createNineSliceButton({
             scene: this,
             x: w / 2,
             y: ctaY,
             width: 548,
-            height: titleLayout.showMicroGuide ? 96 : 104,
+            height: titleLayout.showMicroGuide ? 96 : 112,
             component: config.ui.components.primaryButton,
             label: config.ui.copy.startButton,
             fontFamily: font,
-            fontSize: config.ui.components.primaryButton.fontSize + 4,
+            fontSize: config.ui.components.primaryButton.fontSize + 6,
             onClick: enterAdventure
         });
         startBtn.container.setDepth(6).setAlpha(0);
@@ -623,39 +657,44 @@ export class TitleScene extends Scene {
             y: ctaY,
             alpha: 1,
             duration: 240,
-            ease: 'Back.easeOut'
-        });
-
-        let activeTutorial: TutorialModalHandle | null = null;
-        const tutorialBtn = createNineSliceButton({
-            scene: this,
-            x: w / 2,
-            y: tutorialY,
-            width: titleLayout.showMicroGuide ? 316 : 352,
-            height: titleLayout.showMicroGuide ? 74 : 82,
-            component: config.ui.components.secondaryButton,
-            label: config.ui.copy.tutorialButton,
-            fontFamily: font,
-            fontSize: config.ui.components.secondaryButton.fontSize + (titleLayout.showMicroGuide ? 1 : 3),
-            onClick: () => {
-                if (activeTutorial) return;
-                AudioManager.unlock();
-                AudioManager.playSfx(this, 'sfx_ui_tap');
-                activeTutorial = openTutorialModal(this, config, () => {
-                    activeTutorial = null;
+            ease: 'Back.easeOut',
+            onComplete: () => {
+                // Subtle breathing pulse on primary CTA so casual players know where to tap instantly
+                this.tweens.add({
+                    targets: startBtn.container,
+                    scale: 1.03,
+                    duration: 950,
+                    yoyo: true,
+                    repeat: -1,
+                    ease: 'Sine.easeInOut'
                 });
             }
         });
-        tutorialBtn.container.setDepth(6).setAlpha(0);
-        tutorialBtn.container.y = tutorialY + 18;
-        this.tweens.add({
-            targets: tutorialBtn.container,
-            y: tutorialY,
-            alpha: 1,
-            delay: 70,
-            duration: 240,
-            ease: 'Back.easeOut'
-        });
+
+        if (showBottomTutorial) {
+            const tutorialBtn = createNineSliceButton({
+                scene: this,
+                x: w / 2,
+                y: tutorialY,
+                width: titleLayout.showMicroGuide ? 316 : 352,
+                height: titleLayout.showMicroGuide ? 74 : 82,
+                component: config.ui.components.secondaryButton,
+                label: config.ui.copy.tutorialButton,
+                fontFamily: font,
+                fontSize: config.ui.components.secondaryButton.fontSize + (titleLayout.showMicroGuide ? 1 : 3),
+                onClick: openGuide
+            });
+            tutorialBtn.container.setDepth(6).setAlpha(0);
+            tutorialBtn.container.y = tutorialY + 18;
+            this.tweens.add({
+                targets: tutorialBtn.container,
+                y: tutorialY,
+                alpha: 1,
+                delay: 70,
+                duration: 240,
+                ease: 'Back.easeOut'
+            });
+        }
 
         // 6. Micro Guide (3 Steps) cleanly integrated over wooden floor
         if (titleLayout.showMicroGuide && config.ui.copy.microGuide.length > 0) {

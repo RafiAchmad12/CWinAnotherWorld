@@ -756,6 +756,16 @@ export class NonItEditorController {
                     })
                 ),
                 createToggleSwitchField(
+                    'Tombol Panduan sebagai Ikon "?" di Sudut Atas',
+                    titleCfg.showGuideAsIcon,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'title').showGuideAsIcon = val;
+                        }),
+                    'Menjaga fokus utama pada 1 tombol MULAI di layar awal'
+                ),
+                createToggleSwitchField(
                     'Papan Daftar Pesanan (Order Board)',
                     cfg.ui.layout.orderBoard.enableOrderBoard,
                     (val) =>
@@ -764,6 +774,15 @@ export class NonItEditorController {
                             this.ensureObj(lay, 'orderBoard').enableOrderBoard = val;
                         }),
                     'Jika dimatikan, pemain langsung masuk ke pertarungan pertama'
+                ),
+                createToggleSwitchField(
+                    'Tiket Order Ringkas (Minim Teks)',
+                    cfg.ui.layout.orderBoard.minimalTickets,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'orderBoard').minimalTickets = val;
+                        })
                 ),
                 createToggleSwitchField(
                     'Bintang Kesulitan & Preview Monster di Tiket',
@@ -775,6 +794,56 @@ export class NonItEditorController {
                             ob.showEnemyPreview = val;
                             ob.showDifficultyStars = val;
                         })
+                ),
+                createToggleSwitchField(
+                    'Auto-End Turn (Otomatis saat Energi Habis)',
+                    cfg.ui.layout.battle.autoEndTurn,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'battle').autoEndTurn = val;
+                        }),
+                    'Menghilangkan tombol Akhiri Giliran besar untuk pemain kasual'
+                ),
+                createSelectField(
+                    'Mode Main Kartu',
+                    cfg.ui.layout.battle.cardPlayMode,
+                    [
+                        { value: 'instant', label: '1-Tap Langsung Main (Ramah Awam)' },
+                        { value: 'inspect', label: 'Tap Intip → Tap/Geser Main' }
+                    ],
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'battle').cardPlayMode = val === 'inspect' ? 'inspect' : 'instant';
+                        })
+                ),
+                createToggleSwitchField(
+                    'Wajah Kartu Ringkas (Ikon + Angka)',
+                    cfg.ui.layout.battle.simpleCardFaces,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'battle').simpleCardFaces = val;
+                        })
+                ),
+                createToggleSwitchField('Tampilkan Pil Deck/Discard', cfg.ui.layout.battle.showPileButtons, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'battle').showPileButtons = val;
+                    })
+                ),
+                createToggleSwitchField('Tampilkan Pil Giliran di Top HUD', cfg.ui.layout.battle.showTurnPill, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'battle').showTurnPill = val;
+                    })
+                ),
+                createToggleSwitchField('Tampilkan Coach Hint di Panggung', cfg.ui.layout.battle.showCoachBanner, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'battle').showCoachBanner = val;
+                    })
                 ),
                 createToggleSwitchField('Teks Petunjuk Bantuan di Battle', cfg.ui.layout.battle.showHelperStrip, (val) =>
                     this.cb.commitMutation((d) => {

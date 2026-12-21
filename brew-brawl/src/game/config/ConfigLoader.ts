@@ -476,6 +476,7 @@ function normalizeUiLayout(rawLayout: Record<string, unknown>, rawCopy: Record<s
         title: {
             showPortalRing: asBoolean(title.showPortalRing, true),
             showMicroGuide: asBoolean(title.showMicroGuide, true),
+            showGuideAsIcon: asBoolean(title.showGuideAsIcon, true),
             sparkleCount: asNumber(title.sparkleCount, 8),
             portalSheetKey: asString(title.portalSheetKey, 'portal_isekai'),
             portalFrameWidth: Math.max(16, asNumber(title.portalFrameWidth, 96)),
@@ -502,7 +503,8 @@ function normalizeUiLayout(rawLayout: Record<string, unknown>, rawCopy: Record<s
             enableOrderBoard: asBoolean(board.enableOrderBoard, true),
             showDifficultyStars: asBoolean(board.showDifficultyStars, true),
             showEnemyPreview: asBoolean(board.showEnemyPreview, true),
-            showRewardPoints: asBoolean(board.showRewardPoints, true)
+            showRewardPoints: asBoolean(board.showRewardPoints, true),
+            minimalTickets: asBoolean(board.minimalTickets, true)
         },
         battle: {
             hudHeightRatio: asNumber(battle.hudHeightRatio, 0.1),
@@ -511,13 +513,20 @@ function normalizeUiLayout(rawLayout: Record<string, unknown>, rawCopy: Record<s
             handHeightRatio: asNumber(battle.handHeightRatio, 0.32),
             handMode: asString(battle.handMode, 'fan').toLowerCase() === 'grid' ? 'grid' : 'fan',
             handColumns: Math.max(1, Math.min(3, asNumber(battle.handColumns, 2))),
-            fanCardScale: Math.max(1.5, Math.min(3.5, asNumber(battle.fanCardScale, 2.5))),
-            fanSpacingPx: Math.max(80, Math.min(200, asNumber(battle.fanSpacingPx, 132))),
-            fanArchDropPx: Math.max(0, Math.min(28, asNumber(battle.fanArchDropPx, 10))),
-            fanAngleStep: Math.max(0, Math.min(12, asNumber(battle.fanAngleStep, 4.5))),
+            fanCardScale: Math.max(1.5, Math.min(3.5, asNumber(battle.fanCardScale, 2.3))),
+            fanSpacingPx: Math.max(80, Math.min(200, asNumber(battle.fanSpacingPx, 148))),
+            fanArchDropPx: Math.max(0, Math.min(28, asNumber(battle.fanArchDropPx, 8))),
+            fanAngleStep: Math.max(0, Math.min(12, asNumber(battle.fanAngleStep, 3.0))),
             fanInspectLiftPx: Math.max(16, Math.min(96, asNumber(battle.fanInspectLiftPx, 48))),
             fanInspectScale: Math.max(1.0, Math.min(1.4, asNumber(battle.fanInspectScale, 1.14))),
-            showHelperStrip: asBoolean(battle.showHelperStrip, true),
+            showHelperStrip: asBoolean(battle.showHelperStrip, false),
+            showTurnPill: asBoolean(battle.showTurnPill, false),
+            showCoachBanner: asBoolean(battle.showCoachBanner, false),
+            showPileButtons: asBoolean(battle.showPileButtons, false),
+            simpleCardFaces: asBoolean(battle.simpleCardFaces, true),
+            cardPlayMode: asString(battle.cardPlayMode, 'instant').toLowerCase() === 'inspect' ? 'inspect' : 'instant',
+            autoEndTurn: asBoolean(battle.autoEndTurn, true),
+            autoEndTurnDelayMs: Math.max(150, Math.min(2000, asNumber(battle.autoEndTurnDelayMs, 450))),
             heroScale: asNumber(battle.heroScale, 1.0),
             enemyScale: asNumber(battle.enemyScale, 1.0)
         }

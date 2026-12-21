@@ -324,6 +324,7 @@ export interface UiLayoutConfig {
     title: {
         showPortalRing: boolean;
         showMicroGuide: boolean;
+        showGuideAsIcon: boolean;
         sparkleCount: number;
         portalSheetKey: string;
         portalFrameWidth: number;
@@ -337,6 +338,7 @@ export interface UiLayoutConfig {
         showDifficultyStars: boolean;
         showEnemyPreview: boolean;
         showRewardPoints: boolean;
+        minimalTickets: boolean;
     };
     battle: {
         hudHeightRatio: number;
@@ -352,6 +354,13 @@ export interface UiLayoutConfig {
         fanInspectLiftPx: number;
         fanInspectScale: number;
         showHelperStrip: boolean;
+        showTurnPill: boolean;
+        showCoachBanner: boolean;
+        showPileButtons: boolean;
+        simpleCardFaces: boolean;
+        cardPlayMode: 'instant' | 'inspect';
+        autoEndTurn: boolean;
+        autoEndTurnDelayMs: number;
         heroScale: number;
         enemyScale: number;
     };

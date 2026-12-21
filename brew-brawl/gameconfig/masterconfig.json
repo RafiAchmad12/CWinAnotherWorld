@@ -52,10 +52,10 @@
       "ticketLockedTint": "#D0CBC6"
     },
     "typography": {
-      "fontFamily": "monospace",
-      "fontUrl": "",
-      "bodyFontFamily": "monospace",
-      "bodyFontUrl": "",
+      "fontFamily": "Silkscreen",
+      "fontUrl": "./assets/fonts/Silkscreen-Regular.ttf",
+      "bodyFontFamily": "Silkscreen",
+      "bodyFontUrl": "./assets/fonts/Silkscreen-Regular.ttf",
       "fallbackFont": "monospace"
     }
   },
@@ -468,6 +468,7 @@
       "title": {
         "showPortalRing": true,
         "showMicroGuide": false,
+        "showGuideAsIcon": true,
         "sparkleCount": 10,
         "portalSheetKey": "portal_isekai",
         "portalFrameWidth": 96,
@@ -498,22 +499,30 @@
         "enableOrderBoard": true,
         "showDifficultyStars": true,
         "showEnemyPreview": true,
-        "showRewardPoints": true
+        "showRewardPoints": true,
+        "minimalTickets": true
       },
       "battle": {
-        "hudHeightRatio": 0.1,
-        "stageHeightRatio": 0.5,
+        "hudHeightRatio": 0.09,
+        "stageHeightRatio": 0.51,
         "stripHeightRatio": 0.08,
         "handHeightRatio": 0.32,
         "handMode": "fan",
         "handColumns": 2,
-        "fanCardScale": 2.5,
-        "fanSpacingPx": 132,
-        "fanArchDropPx": 10,
-        "fanAngleStep": 4.5,
+        "fanCardScale": 2.3,
+        "fanSpacingPx": 148,
+        "fanArchDropPx": 8,
+        "fanAngleStep": 3.0,
         "fanInspectLiftPx": 48,
         "fanInspectScale": 1.14,
-        "showHelperStrip": true,
+        "showHelperStrip": false,
+        "showTurnPill": false,
+        "showCoachBanner": false,
+        "showPileButtons": false,
+        "simpleCardFaces": true,
+        "cardPlayMode": "instant",
+        "autoEndTurn": true,
+        "autoEndTurnDelayMs": 450,
         "heroScale": 1.15,
         "enemyScale": 1.15
       }

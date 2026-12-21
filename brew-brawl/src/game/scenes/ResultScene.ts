@@ -188,10 +188,7 @@ export class ResultScene extends Scene {
 
         // Receipt Rows (Peak-End Rule: 3 concise high-impact key metrics)
         const labels = config.ui.copy.receiptLabels;
-        const targetSummary =
-            result.enemyNames.length > 0
-                ? `${result.menuName} • ${result.enemyNames.join(' + ')}`
-                : result.menuName;
+        const targetSummary = result.menuName;
         const turnSummary =
             result.totalWaves > 1
                 ? `${result.turns} ${labels.turnUnit} (${result.wavesCleared}/${result.totalWaves} ${labels.waves})`

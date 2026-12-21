@@ -328,74 +328,109 @@ export class OrderBoardScene extends Scene {
         container.add(panelBg);
 
         // Left menu icon box
+        const minimal = config.ui.layout.orderBoard.minimalTickets;
         const iconBox = this.add
             .rectangle(-248, 0, 112, 112, hexToNumber(p.secondary))
             .setStrokeStyle(4, hexToNumber(p.ink));
         const menuSprite = this.add.image(-248, 0, task.menuIconKey).setDisplaySize(86, 86);
         container.add([iconBox, menuSprite]);
 
-        // Middle Info (Balanced 3-line scannable hierarchy; zero verbose flavor paragraph)
-        const titlePrefix = `#${task.levelNumber} `;
-        const titleTxt = this.add
-            .text(-174, -44, `${titlePrefix}${task.menuName}`, {
-                fontFamily: font,
-                fontSize: '22px',
-                fontStyle: 'bold',
-                color: p.textPrimary,
-                wordWrap: { width: 326 }
-            })
-            .setOrigin(0, 0.5);
-        container.add(titleTxt);
-
-        if (config.ui.layout.orderBoard.showEnemyPreview) {
-            const previewSprite = createEntityDisplay(this, -158, 2, enemy.spriteKey, 36, 36, false);
-            const enemyLabel = formatCopy(config.ui.copy.taskEnemyFormat, { enemyName: enemy.name });
-            const waveSuffix =
-                task.waves.length > 1
-                    ? ` • ${formatCopy(config.ui.copy.taskWaveFormat, { waves: task.waves.length })}`
-                    : '';
-            const enemyTxt = this.add
-                .text(-132, 2, `${enemyLabel}${waveSuffix}`, {
-                    fontFamily: bodyFont,
-                    fontSize: '16px',
+        if (minimal) {
+            // Minimal icon-first ticket: Menu Icon | Title + Stars | Enemy Mini-Sprite | Big Play CTA
+            const titleTxt = this.add
+                .text(-174, -22, `${task.menuName}`, {
+                    fontFamily: font,
+                    fontSize: '21px',
                     fontStyle: 'bold',
-                    color: p.textMuted,
-                    wordWrap: { width: 280 }
+                    color: p.textPrimary,
+                    wordWrap: { width: 236 }
                 })
                 .setOrigin(0, 0.5);
-            container.add([previewSprite, enemyTxt]);
-        }
+            container.add(titleTxt);
 
-        // Difficulty Stars + Enemy HP + Optional Reward Points
-        let metaX = -174;
-        if (config.ui.layout.orderBoard.showDifficultyStars) {
-            const maxStars = Math.max(3, task.difficulty);
-            for (let s = 0; s < maxStars; s++) {
-                const starKey =
-                    s < task.difficulty ? config.ui.icons.starFilled : config.ui.icons.starEmpty;
-                const starImg = this.add.image(metaX + 12 + s * 24, 44, starKey).setDisplaySize(22, 22);
-                container.add(starImg);
+            if (config.ui.layout.orderBoard.showDifficultyStars) {
+                const maxStars = Math.max(3, task.difficulty);
+                for (let s = 0; s < maxStars; s++) {
+                    const starKey =
+                        s < task.difficulty ? config.ui.icons.starFilled : config.ui.icons.starEmpty;
+                    const starImg = this.add
+                        .image(-160 + s * 28, 30, starKey)
+                        .setDisplaySize(24, 24);
+                    container.add(starImg);
+                }
             }
-            metaX += maxStars * 24 + 10;
-        }
 
-        const hpStr = formatCopy(config.ui.copy.taskHpFormat, { maxHp: totalHp });
-        const bestRes = isDone ? GameStore.getBestTaskResult(task.id) : undefined;
-        const ptsStr = bestRes
-            ? ` • ${bestRes.score} ${config.ui.copy.receiptLabels.scoreUnit}`
-            : config.ui.layout.orderBoard.showRewardPoints && task.rewardPoints > 0
-              ? ` • ${task.rewardPoints} ${config.ui.copy.receiptLabels.scoreUnit}`
-              : '';
-        const metaTxt = this.add
-            .text(metaX, 44, `${hpStr}${ptsStr}`, {
-                fontFamily: font,
-                fontSize: '16px',
-                fontStyle: 'bold',
-                color: p.primaryDark,
-                wordWrap: { width: Math.max(120, 154 - metaX) }
-            })
-            .setOrigin(0, 0.5);
-        container.add(metaTxt);
+            if (config.ui.layout.orderBoard.showEnemyPreview) {
+                const enemyBadge = this.add
+                    .rectangle(106, 0, 74, 74, hexToNumber(p.bgStage), 0.16)
+                    .setStrokeStyle(3, hexToNumber(p.ink));
+                const previewSprite = createEntityDisplay(this, 106, 0, enemy.spriteKey, 60, 60, false);
+                container.add([enemyBadge, previewSprite]);
+            }
+        } else {
+            // Full detailed ticket layout (legacy / Dev Studio toggle)
+            const titlePrefix = `#${task.levelNumber} `;
+            const titleTxt = this.add
+                .text(-174, -44, `${titlePrefix}${task.menuName}`, {
+                    fontFamily: font,
+                    fontSize: '22px',
+                    fontStyle: 'bold',
+                    color: p.textPrimary,
+                    wordWrap: { width: 326 }
+                })
+                .setOrigin(0, 0.5);
+            container.add(titleTxt);
+
+            if (config.ui.layout.orderBoard.showEnemyPreview) {
+                const previewSprite = createEntityDisplay(this, -158, 2, enemy.spriteKey, 36, 36, false);
+                const enemyLabel = formatCopy(config.ui.copy.taskEnemyFormat, { enemyName: enemy.name });
+                const waveSuffix =
+                    task.waves.length > 1
+                        ? ` • ${formatCopy(config.ui.copy.taskWaveFormat, { waves: task.waves.length })}`
+                        : '';
+                const enemyTxt = this.add
+                    .text(-132, 2, `${enemyLabel}${waveSuffix}`, {
+                        fontFamily: bodyFont,
+                        fontSize: '16px',
+                        fontStyle: 'bold',
+                        color: p.textMuted,
+                        wordWrap: { width: 280 }
+                    })
+                    .setOrigin(0, 0.5);
+                container.add([previewSprite, enemyTxt]);
+            }
+
+            // Difficulty Stars + Enemy HP + Optional Reward Points
+            let metaX = -174;
+            if (config.ui.layout.orderBoard.showDifficultyStars) {
+                const maxStars = Math.max(3, task.difficulty);
+                for (let s = 0; s < maxStars; s++) {
+                    const starKey =
+                        s < task.difficulty ? config.ui.icons.starFilled : config.ui.icons.starEmpty;
+                    const starImg = this.add.image(metaX + 12 + s * 24, 44, starKey).setDisplaySize(22, 22);
+                    container.add(starImg);
+                }
+                metaX += maxStars * 24 + 10;
+            }
+
+            const hpStr = formatCopy(config.ui.copy.taskHpFormat, { maxHp: totalHp });
+            const bestRes = isDone ? GameStore.getBestTaskResult(task.id) : undefined;
+            const ptsStr = bestRes
+                ? ` • ${bestRes.score} ${config.ui.copy.receiptLabels.scoreUnit}`
+                : config.ui.layout.orderBoard.showRewardPoints && task.rewardPoints > 0
+                  ? ` • ${task.rewardPoints} ${config.ui.copy.receiptLabels.scoreUnit}`
+                  : '';
+            const metaTxt = this.add
+                .text(metaX, 44, `${hpStr}${ptsStr}`, {
+                    fontFamily: font,
+                    fontSize: '16px',
+                    fontStyle: 'bold',
+                    color: p.primaryDark,
+                    wordWrap: { width: Math.max(120, 154 - metaX) }
+                })
+                .setOrigin(0, 0.5);
+            container.add(metaTxt);
+        }
 
         // Right CTA Pill (Unified 9-slice tactile button matching game-wide button language)
         const ctaLabel = !isUnlocked

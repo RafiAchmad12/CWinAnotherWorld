@@ -89,6 +89,7 @@ export class BattleScene extends Scene {
     private endTurnPulseTween?: Phaser.Tweens.Tween;
     private endTurnArmed = false;
     private endTurnArmTimer?: Phaser.Time.TimerEvent;
+    private autoEndTurnTimer?: Phaser.Time.TimerEvent;
     private helperText?: GameObjects.Text;
     private coachBanner?: GameObjects.Container;
     private coachText?: GameObjects.Text;
@@ -200,6 +201,7 @@ export class BattleScene extends Scene {
         this.endTurnPulseTween = undefined;
         this.endTurnArmed = false;
         this.endTurnArmTimer = undefined;
+        this.autoEndTurnTimer = undefined;
         this.intentPulseTween = undefined;
         this.lastHeroHpW = 232;
         this.lastEnemyHpW = 232;
@@ -338,28 +340,33 @@ export class BattleScene extends Scene {
         if (backBtn.icon) backBtn.icon.setX(0);
         backBtn.container.setDepth(12);
 
-        // Target Pill
+        const showTurnPill = config.ui.layout.battle.showTurnPill;
+
+        // Target Pill (centered cleanly when turn pill is hidden)
+        const targetX = showTurnPill ? 288 : w / 2;
+        const targetW = showTurnPill ? 292 : 420;
         this.add
-            .rectangle(288, cy, 292, 72, hexToNumber(p.panelBg))
+            .rectangle(targetX, cy, targetW, 72, hexToNumber(p.panelBg))
             .setStrokeStyle(4, hexToNumber(p.ink))
             .setDepth(11);
         this.targetPillText = this.add
-            .text(288, cy, '', {
+            .text(targetX, cy, '', {
                 fontFamily: resolveBodyFontFamily(config),
-                fontSize: '16px',
+                fontSize: showTurnPill ? '16px' : '18px',
                 fontStyle: 'bold',
                 color: p.textPrimary,
                 align: 'center',
-                wordWrap: { width: 268 }
+                wordWrap: { width: targetW - 24 }
             })
             .setOrigin(0.5)
             .setDepth(12);
 
-        // Turn Counter + Ownership Badge
+        // Turn Counter + Ownership Badge (optional via config; active ring shows turn visually)
         this.turnPillBg = this.add
             .rectangle(512, cy, 136, 72, hexToNumber(p.accent))
             .setStrokeStyle(4, hexToNumber(p.ink))
-            .setDepth(11);
+            .setDepth(11)
+            .setVisible(showTurnPill);
         this.turnPillText = this.add
             .text(512, cy, '', {
                 fontFamily: font,
@@ -370,7 +377,8 @@ export class BattleScene extends Scene {
                 lineSpacing: 2
             })
             .setOrigin(0.5)
-            .setDepth(12);
+            .setDepth(12)
+            .setVisible(showTurnPill);
 
         // Sound Toggle (>= 16dp / 32px safe inset from right border)
         const soundKey = () =>
@@ -815,37 +823,46 @@ export class BattleScene extends Scene {
         this.add.rectangle(w / 2, cy, w, stripH, hexToNumber(p.panelBg)).setDepth(5);
         this.add.rectangle(w / 2, this.handTopY - 2, w, 4, hexToNumber(p.ink)).setDepth(6);
 
-        // Energy Orbs + Readout (Read-only HUD indicator, overflow-safe when maxEnergy > 4)
+        // Energy Orbs + Readout (Read-only HUD indicator, centered & larger when autoEndTurn hides button)
+        const autoEnd = config.ui.layout.battle.autoEndTurn;
         this.energyOrbSprites = [];
         const maxOrbs = Math.max(1, this.engine.getState().maxEnergy);
         if (maxOrbs <= 4) {
+            const orbSize = autoEnd ? 46 : 32;
+            const orbGap = autoEnd ? 58 : 38;
+            const startX = autoEnd ? w / 2 - ((maxOrbs - 1) * orbGap) / 2 : 44;
+            const orbY = autoEnd ? cy : cy - 16;
             for (let i = 0; i < maxOrbs; i++) {
                 const orb = this.add
-                    .image(44 + i * 38, cy - 16, config.ui.icons.energy)
-                    .setDisplaySize(32, 32)
+                    .image(startX + i * orbGap, orbY, config.ui.icons.energy)
+                    .setDisplaySize(orbSize, orbSize)
                     .setDepth(8);
                 this.energyOrbSprites.push(orb);
             }
         } else {
             const singleOrb = this.add
-                .image(48, cy - 16, config.ui.icons.energy)
-                .setDisplaySize(36, 36)
+                .image(autoEnd ? w / 2 - 44 : 48, autoEnd ? cy : cy - 16, config.ui.icons.energy)
+                .setDisplaySize(autoEnd ? 44 : 36, autoEnd ? 44 : 36)
                 .setDepth(8);
             this.energyOrbSprites.push(singleOrb);
         }
         this.energyText = this.add
-            .text(28, cy + 20, '', {
+            .text(autoEnd ? w / 2 + 8 : 28, autoEnd ? cy : cy + 20, '', {
                 fontFamily: font,
-                fontSize: '18px',
+                fontSize: autoEnd ? '22px' : '18px',
                 fontStyle: 'bold',
                 color: p.textPrimary,
                 align: 'left'
             })
             .setOrigin(0, 0.5)
-            .setDepth(8);
+            .setDepth(8)
+            .setVisible(!autoEnd || maxOrbs > 4);
 
         // Multiplier Buff Badge
-        this.buffPillContainer = this.add.container(306, cy).setDepth(8).setVisible(false);
+        this.buffPillContainer = this.add
+            .container(autoEnd ? w - 104 : 306, cy)
+            .setDepth(8)
+            .setVisible(false);
         const buffBg = this.add
             .rectangle(0, 0, 136, 56, hexToNumber(p.cardBuff))
             .setStrokeStyle(4, hexToNumber(p.ink));
@@ -860,7 +877,7 @@ export class BattleScene extends Scene {
             .setOrigin(0.5);
         this.buffPillContainer.add([buffBg, buffIcon, this.buffPillText]);
 
-        // End Turn Button (Right thumb zone — >= 47dp visual, >= 18dp right edge inset)
+        // End Turn Button (Hidden when autoEndTurn is enabled for clutter-free casual play)
         this.endTurnBtn = createNineSliceButton({
             scene: this,
             x: w - 168,
@@ -875,7 +892,7 @@ export class BattleScene extends Scene {
                 this.handleEndTurn();
             }
         });
-        this.endTurnBtn.container.setDepth(8);
+        this.endTurnBtn.container.setDepth(8).setVisible(!autoEnd);
 
         // Enemy Turn Visual Lock Strip (makes Enemy Turn unmistakable & blocks double-taps visually)
         this.enemyTurnLockBanner = this.add.container(w / 2, this.handTopY + this.handHeight / 2).setDepth(26).setVisible(false);
@@ -943,47 +960,49 @@ export class BattleScene extends Scene {
             .ellipse(w / 2, this.handTopY + this.handHeight - 40, w * 0.92, 160, hexToNumber(p.bgDark), 0.14)
             .setDepth(2);
 
-        // Compact Draw & Discard pile pills (>= 16dp / 32px safe margin from borders)
-        const pileY = this.handTopY + this.handHeight - 46;
-        const drawPileBtn = this.add
-            .rectangle(100, pileY, 136, 40, hexToNumber(p.panelBg), 0.94)
-            .setStrokeStyle(3, hexToNumber(p.ink))
-            .setDepth(4);
-        setInteractiveWithMinHitArea(drawPileBtn, 136, 40);
-        drawPileBtn.on('pointerup', () => {
-            if (this.isAnimating || this.activeCardGesture?.isDragging) return;
-            AudioManager.playSfx(this, 'sfx_ui_tap');
-            this.openPileModal('draw');
-        });
-        this.drawPileText = this.add
-            .text(100, pileY, '', {
-                fontFamily: font,
-                fontSize: '14px',
-                fontStyle: 'bold',
-                color: p.textPrimary
-            })
-            .setOrigin(0.5)
-            .setDepth(5);
+        // Compact Draw & Discard pile pills (optional via config; hidden in casual mode so fan hand breathes)
+        if (config.ui.layout.battle.showPileButtons) {
+            const pileY = this.handTopY + this.handHeight - 46;
+            const drawPileBtn = this.add
+                .rectangle(100, pileY, 136, 40, hexToNumber(p.panelBg), 0.94)
+                .setStrokeStyle(3, hexToNumber(p.ink))
+                .setDepth(4);
+            setInteractiveWithMinHitArea(drawPileBtn, 136, 40);
+            drawPileBtn.on('pointerup', () => {
+                if (this.isAnimating || this.activeCardGesture?.isDragging) return;
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                this.openPileModal('draw');
+            });
+            this.drawPileText = this.add
+                .text(100, pileY, '', {
+                    fontFamily: font,
+                    fontSize: '14px',
+                    fontStyle: 'bold',
+                    color: p.textPrimary
+                })
+                .setOrigin(0.5)
+                .setDepth(5);
 
-        const discardPileBtn = this.add
-            .rectangle(w - 100, pileY, 136, 40, hexToNumber(p.panelBg), 0.94)
-            .setStrokeStyle(3, hexToNumber(p.ink))
-            .setDepth(4);
-        setInteractiveWithMinHitArea(discardPileBtn, 136, 40);
-        discardPileBtn.on('pointerup', () => {
-            if (this.isAnimating || this.activeCardGesture?.isDragging) return;
-            AudioManager.playSfx(this, 'sfx_ui_tap');
-            this.openPileModal('discard');
-        });
-        this.discardPileText = this.add
-            .text(w - 100, pileY, '', {
-                fontFamily: font,
-                fontSize: '14px',
-                fontStyle: 'bold',
-                color: p.textMuted
-            })
-            .setOrigin(0.5)
-            .setDepth(5);
+            const discardPileBtn = this.add
+                .rectangle(w - 100, pileY, 136, 40, hexToNumber(p.panelBg), 0.94)
+                .setStrokeStyle(3, hexToNumber(p.ink))
+                .setDepth(4);
+            setInteractiveWithMinHitArea(discardPileBtn, 136, 40);
+            discardPileBtn.on('pointerup', () => {
+                if (this.isAnimating || this.activeCardGesture?.isDragging) return;
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                this.openPileModal('discard');
+            });
+            this.discardPileText = this.add
+                .text(w - 100, pileY, '', {
+                    fontFamily: font,
+                    fontSize: '14px',
+                    fontStyle: 'bold',
+                    color: p.textMuted
+                })
+                .setOrigin(0.5)
+                .setDepth(5);
+        }
 
         this.handContainer = this.add.container(0, 0).setDepth(15);
     }
@@ -1413,9 +1432,10 @@ export class BattleScene extends Scene {
                 return;
             }
 
-            // Desktop mouse plays directly on click (hover already inspected); touch uses Tap-to-Inspect -> Tap-to-Play
+            // Instant 1-tap play for casual cafe UX; inspect mode retains 2-tap touch confirm
+            const instantMode = GameStore.getConfig().ui.layout.battle.cardPlayMode === 'instant';
             const isMouseQuickPlay = !pointer.wasTouch;
-            if (g.wasInspectedOnDown || isMouseQuickPlay) {
+            if (instantMode || g.wasInspectedOnDown || isMouseQuickPlay) {
                 this.handlePlayCard(g.handIndex, g.entry.container);
             }
         };
@@ -1453,6 +1473,10 @@ export class BattleScene extends Scene {
             if (this.endTurnArmTimer) {
                 this.endTurnArmTimer.remove(false);
                 this.endTurnArmTimer = undefined;
+            }
+            if (this.autoEndTurnTimer) {
+                this.autoEndTurnTimer.remove(false);
+                this.autoEndTurnTimer = undefined;
             }
             this.endTurnArmed = false;
             this.exitConfirmOverlay = undefined;
@@ -1639,66 +1663,112 @@ export class BattleScene extends Scene {
         if (isPortraitFan) {
             const halfW = cardW / 2;
             const halfH = cardH / 2;
+            const simpleFace = config.ui.layout.battle.simpleCardFaces;
 
-            // 1. Top-Left Energy Cost Orb (Always exposed in overlapping fan)
-            const orbX = -halfW + 24;
-            const orbY = -halfH + 24;
-            const costBox = this.add
-                .rectangle(orbX, orbY, 34, 34, hexToNumber(canAfford ? p.energyOrb : p.bgDark))
-                .setStrokeStyle(3, hexToNumber(inkHex));
-            const costTxt = this.add
-                .text(orbX, orbY, String(cardInstance.def.cost), {
-                    fontFamily: font,
-                    fontSize: '19px',
-                    fontStyle: 'bold',
-                    color: canAfford ? p.ink : p.danger
-                })
-                .setOrigin(0.5);
-            container.add([costBox, costTxt]);
+            if (simpleFace) {
+                // 3-Second Rule Card Face: Big exposed Energy Orb + Oversized Icon + Bold Stat Pill
+                const orbX = -halfW + 28;
+                const orbY = -halfH + 28;
+                const costBox = this.add
+                    .rectangle(orbX, orbY, 42, 42, hexToNumber(canAfford ? p.energyOrb : p.bgDark))
+                    .setStrokeStyle(4, hexToNumber(inkHex));
+                const costTxt = this.add
+                    .text(orbX, orbY, String(cardInstance.def.cost), {
+                        fontFamily: font,
+                        fontSize: '22px',
+                        fontStyle: 'bold',
+                        color: canAfford ? p.ink : p.danger
+                    })
+                    .setOrigin(0.5);
+                container.add([costBox, costTxt]);
 
-            // 2. Top Card Name Header (Always visible along top edge)
-            const nameTxt = this.add
-                .text(17, -halfH + 25, cardInstance.def.name, {
-                    fontFamily: font,
-                    fontSize: '14px',
-                    fontStyle: 'bold',
-                    color: p.textLight,
-                    stroke: p.ink,
-                    strokeThickness: 4,
-                    align: 'center',
-                    wordWrap: { width: cardW - 58, useAdvancedWrap: true }
-                })
-                .setOrigin(0.5);
-            container.add(nameTxt);
+                const iconY = -12;
+                const iconBox = this.add
+                    .rectangle(0, iconY, 102, 102, hexToNumber(p.panelBg), 0.88)
+                    .setStrokeStyle(4, hexToNumber(inkHex));
+                const iconTrim = this.add.rectangle(0, iconY + 47, 94, 7, hexToNumber(stripeHex));
+                const iconImg = this.add
+                    .image(0, iconY - 3, cardInstance.def.iconKey)
+                    .setDisplaySize(80, 80);
+                container.add([iconBox, iconTrim, iconImg]);
 
-            // 3. Large Icon-First Focal Pedestal (Instant < 0.5s scannability; details via tap-to-inspect)
-            const iconY = -10;
-            const iconBox = this.add
-                .rectangle(0, iconY, 88, 88, hexToNumber(p.panelBg), 0.78)
-                .setStrokeStyle(3, hexToNumber(inkHex));
-            const iconTrim = this.add.rectangle(0, iconY + 41, 82, 6, hexToNumber(stripeHex));
-            const iconImg = this.add
-                .image(0, iconY - 2, cardInstance.def.iconKey)
-                .setDisplaySize(68, 68);
-            container.add([iconBox, iconTrim, iconImg]);
+                const pillY = 66;
+                const previewLabel = this.engine.getCardPreviewLabel(cardInstance.def);
+                const pillBg = this.add
+                    .rectangle(0, pillY, cardW - 22, 44, hexToNumber(stripeHex))
+                    .setStrokeStyle(4, hexToNumber(inkHex));
+                const pillTxt = this.add
+                    .text(0, pillY, previewLabel, {
+                        fontFamily: font,
+                        fontSize: '18px',
+                        fontStyle: 'bold',
+                        color: p.textLight,
+                        stroke: p.ink,
+                        strokeThickness: 4
+                    })
+                    .setOrigin(0.5);
+                container.add([pillBg, pillTxt]);
+            } else {
+                // 1. Top-Left Energy Cost Orb (Always exposed in overlapping fan)
+                const orbX = -halfW + 24;
+                const orbY = -halfH + 24;
+                const costBox = this.add
+                    .rectangle(orbX, orbY, 34, 34, hexToNumber(canAfford ? p.energyOrb : p.bgDark))
+                    .setStrokeStyle(3, hexToNumber(inkHex));
+                const costTxt = this.add
+                    .text(orbX, orbY, String(cardInstance.def.cost), {
+                        fontFamily: font,
+                        fontSize: '19px',
+                        fontStyle: 'bold',
+                        color: canAfford ? p.ink : p.danger
+                    })
+                    .setOrigin(0.5);
+                container.add([costBox, costTxt]);
 
-            // 4. Bold Action Value Pill (Icon-Over-Text hierarchy, zero cramped paragraph)
-            const pillY = 64;
-            const previewLabel = this.engine.getCardPreviewLabel(cardInstance.def);
-            const pillBg = this.add
-                .rectangle(0, pillY, cardW - 26, 38, hexToNumber(stripeHex))
-                .setStrokeStyle(3, hexToNumber(inkHex));
-            const pillTxt = this.add
-                .text(0, pillY, previewLabel, {
-                    fontFamily: font,
-                    fontSize: '16px',
-                    fontStyle: 'bold',
-                    color: p.textLight,
-                    stroke: p.ink,
-                    strokeThickness: 4
-                })
-                .setOrigin(0.5);
-            container.add([pillBg, pillTxt]);
+                // 2. Top Card Name Header (Always visible along top edge)
+                const nameTxt = this.add
+                    .text(17, -halfH + 25, cardInstance.def.name, {
+                        fontFamily: font,
+                        fontSize: '14px',
+                        fontStyle: 'bold',
+                        color: p.textLight,
+                        stroke: p.ink,
+                        strokeThickness: 4,
+                        align: 'center',
+                        wordWrap: { width: cardW - 58, useAdvancedWrap: true }
+                    })
+                    .setOrigin(0.5);
+                container.add(nameTxt);
+
+                // 3. Large Icon-First Focal Pedestal (Instant < 0.5s scannability; details via tap-to-inspect)
+                const iconY = -10;
+                const iconBox = this.add
+                    .rectangle(0, iconY, 88, 88, hexToNumber(p.panelBg), 0.78)
+                    .setStrokeStyle(3, hexToNumber(inkHex));
+                const iconTrim = this.add.rectangle(0, iconY + 41, 82, 6, hexToNumber(stripeHex));
+                const iconImg = this.add
+                    .image(0, iconY - 2, cardInstance.def.iconKey)
+                    .setDisplaySize(68, 68);
+                container.add([iconBox, iconTrim, iconImg]);
+
+                // 4. Bold Action Value Pill (Icon-Over-Text hierarchy, zero cramped paragraph)
+                const pillY = 64;
+                const previewLabel = this.engine.getCardPreviewLabel(cardInstance.def);
+                const pillBg = this.add
+                    .rectangle(0, pillY, cardW - 26, 38, hexToNumber(stripeHex))
+                    .setStrokeStyle(3, hexToNumber(inkHex));
+                const pillTxt = this.add
+                    .text(0, pillY, previewLabel, {
+                        fontFamily: font,
+                        fontSize: '16px',
+                        fontStyle: 'bold',
+                        color: p.textLight,
+                        stroke: p.ink,
+                        strokeThickness: 4
+                    })
+                    .setOrigin(0.5);
+                container.add([pillBg, pillTxt]);
+            }
         } else {
             // Compact Grid card layout
             const nameTxt = this.add
@@ -1777,7 +1847,8 @@ export class BattleScene extends Scene {
         container.destroy(true);
 
         if (!canAfford) {
-            bakedCard.setAlpha(Math.max(0.55, frameComp.states.disabledAlpha));
+            bakedCard.setAlpha(Math.min(0.46, Math.max(0.35, frameComp.states.disabledAlpha)));
+            bakedCard.y = cy + 12;
         }
 
         const entry: FanCardEntry = {
@@ -1786,7 +1857,7 @@ export class BattleScene extends Scene {
             cardName: cardInstance.def.name,
             cardDesc: cardInstance.def.description,
             baseX: cx,
-            baseY: cy,
+            baseY: canAfford ? cy : cy + 12,
             baseAngle,
             baseDepth,
             baseScale: frameComp.states.idleScale,
@@ -1892,6 +1963,10 @@ export class BattleScene extends Scene {
             if (this.endTurnArmTimer) {
                 this.endTurnArmTimer.remove(false);
                 this.endTurnArmTimer = undefined;
+            }
+            if (this.autoEndTurnTimer) {
+                this.autoEndTurnTimer.remove(false);
+                this.autoEndTurnTimer = undefined;
             }
             this.endTurnArmed = false;
             this.exitConfirmOverlay = undefined;
@@ -2284,6 +2359,22 @@ export class BattleScene extends Scene {
 
         this.isAnimating = false;
         this.refreshAllUI(true);
+
+        // Auto-End Turn when no playable card remains (zero manual friction for casual players)
+        const cfg = GameStore.getConfig();
+        const st = this.engine.getState();
+        const hasPlayable = st.hand.some((c) => st.energy >= c.def.cost);
+        if (cfg.ui.layout.battle.autoEndTurn && st.status === 'PLAYER_TURN' && !hasPlayable) {
+            if (this.autoEndTurnTimer) {
+                this.autoEndTurnTimer.remove(false);
+            }
+            this.autoEndTurnTimer = this.time.delayedCall(cfg.ui.layout.battle.autoEndTurnDelayMs, () => {
+                this.autoEndTurnTimer = undefined;
+                if (!this.isAnimating && this.engine.getState().status === 'PLAYER_TURN') {
+                    this.triggerEnemyTurnNow();
+                }
+            });
+        }
     }
 
     private handleWaveTransition(): void {
@@ -2346,7 +2437,7 @@ export class BattleScene extends Scene {
         if (!this.coachBanner || !this.coachText) return;
         const state = this.engine.getState();
         const config = GameStore.getConfig();
-        if (!isPlayerTurn || state.turn > 1) {
+        if (!config.ui.layout.battle.showCoachBanner || !isPlayerTurn || state.turn > 1) {
             this.coachBanner.setVisible(false);
             return;
         }
@@ -2385,6 +2476,14 @@ export class BattleScene extends Scene {
             return;
         }
 
+        this.triggerEnemyTurnNow();
+    }
+
+    private triggerEnemyTurnNow(): void {
+        if (this.autoEndTurnTimer) {
+            this.autoEndTurnTimer.remove(false);
+            this.autoEndTurnTimer = undefined;
+        }
         this.disarmEndTurn();
         BattleScene.coachEndDone = true;
         this.coachBanner?.setVisible(false);

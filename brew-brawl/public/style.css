@@ -1688,3 +1688,72 @@ body.prod-mode #game-container {
         justify-content: flex-end;
     }
 }
+
+
+/* --- NON-CODER TOP BAR TOOLS DROPDOWN --- */
+.studio-menu-wrap {
+    position: relative;
+}
+
+.studio-tools-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 210px;
+    background: var(--studio-surface);
+    border: 1px solid var(--studio-border-strong);
+    border-radius: 8px;
+    padding: 6px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 60;
+}
+
+.studio-tools-menu[hidden] {
+    display: none;
+}
+
+.studio-menu-item {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    color: var(--studio-text-body);
+    font-family: var(--font-ui);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 8px 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+
+.studio-menu-item:hover {
+    background: var(--studio-hover);
+    color: #ffffff;
+}
+
+.studio-menu-item.danger {
+    color: var(--studio-danger-text);
+}
+
+.studio-menu-item.danger:hover {
+    background: var(--studio-danger-bg);
+}
+
+.studio-menu-divider {
+    height: 1px;
+    background: var(--studio-border);
+    margin: 4px 2px;
+}
+
+.studio-preset-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}

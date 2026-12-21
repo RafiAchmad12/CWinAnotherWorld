@@ -24,12 +24,18 @@
             </div>
             <div class="demo-actions">
                 <div id="demo-preset-buttons" class="demo-actions"></div>
-                <button id="btnOpenJson" class="demo-btn json-btn" type="button" title="Inspeksi & edit raw masterconfig.json">JSON</button>
-                <button id="btnOpenOutput" class="demo-btn ghost-btn" type="button" title="Lihat JSON output & telemetri hasil main untuk integrasi IT">Output</button>
-                <button id="btnResetConfig" class="demo-btn ghost-btn" type="button" title="Kembalikan ke masterconfig.json asli">Reset</button>
-                <button id="btnSaveConfig" class="demo-btn save-btn" type="button" title="Simpan perubahan ke browser & masterconfig.json agar langsung bisa dicoba saat Mode Produksi">Simpan</button>
-                <button id="btnDownloadJson" class="demo-btn primary-btn" type="button" title="Unduh file masterconfig.json">Unduh Config</button>
-                <button id="btnToggleProdView" class="demo-btn prod-btn" type="button" title="Pratinjau tampilan mobile WebView produksi">Mode Produksi</button>
+                <div class="studio-menu-wrap">
+                    <button id="btnToolsMenu" class="demo-btn ghost-btn" type="button" aria-expanded="false" title="Alat lanjutan, ekspor konfigurasi, dan integrasi IT">Alat &amp; Ekspor ▾</button>
+                    <div id="studio-tools-menu" class="studio-tools-menu" hidden>
+                        <button id="btnOpenOutput" class="studio-menu-item" type="button" title="Lihat JSON output & telemetri hasil main untuk integrasi IT">Output Telemetri IT</button>
+                        <button id="btnOpenJson" class="studio-menu-item" type="button" title="Inspeksi & edit data konfigurasi mentah">Edit Data (JSON)</button>
+                        <button id="btnDownloadJson" class="studio-menu-item" type="button" title="Unduh berkas konfigurasi">Unduh Konfigurasi</button>
+                        <div class="studio-menu-divider"></div>
+                        <button id="btnResetConfig" class="studio-menu-item danger" type="button" title="Kembalikan ke pengaturan awal">Kembalikan ke Awal</button>
+                    </div>
+                </div>
+                <button id="btnSaveConfig" class="demo-btn save-btn" type="button" title="Simpan perubahan agar langsung bisa dicoba di Pratinjau HP">Simpan</button>
+                <button id="btnToggleProdView" class="demo-btn prod-btn" type="button" title="Pratinjau tampilan layar penuh seperti di HP pelanggan">Pratinjau HP</button>
             </div>
         </header>
 

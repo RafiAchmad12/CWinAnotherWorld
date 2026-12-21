@@ -746,9 +746,110 @@ export class NonItEditorController {
                 })
             );
 
-            // 3. Layout Toggles for Board & Battle
-            const layoutGroup = createGroupCard('Fitur Papan Order & Arena Battle');
+            // 3. Quick Experience Presets & Basic Toggles (Non-Coder Friendly)
+            const presetCard = createGroupCard('Pilih Gaya Permainan (1 Klik)');
+            const presetHint = el(
+                'p',
+                'studio-helper-text',
+                'Pilih preset siap pakai untuk langsung menyesuaikan tingkat kemudahan bagi pelanggan kafe.'
+            );
+            presetHint.style.cssText = 'margin:0 0 10px;font-size:12px;color:var(--studio-text-muted);line-height:1.45;';
+            const presetRow = el('div', 'studio-preset-row');
+            const applyStylePreset = (mode: 'casual' | 'classic') => {
+                this.cb.commitMutation((d) => {
+                    const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                    const t = this.ensureObj(lay, 'title');
+                    const ob = this.ensureObj(lay, 'orderBoard');
+                    const b = this.ensureObj(lay, 'battle');
+                    if (mode === 'casual') {
+                        t.showGuideAsIcon = true;
+                        t.showMicroGuide = false;
+                        ob.minimalTickets = true;
+                        b.autoEndTurn = true;
+                        b.cardPlayMode = 'instant';
+                        b.simpleCardFaces = true;
+                        b.showPileButtons = false;
+                        b.showTurnPill = false;
+                        b.showCoachBanner = false;
+                        b.showHelperStrip = false;
+                        b.fanCardScale = 2.3;
+                        b.fanSpacingPx = 148;
+                        b.fanAngleStep = 3.0;
+                    } else {
+                        t.showGuideAsIcon = false;
+                        ob.minimalTickets = false;
+                        b.autoEndTurn = false;
+                        b.cardPlayMode = 'inspect';
+                        b.simpleCardFaces = false;
+                        b.showPileButtons = true;
+                        b.showTurnPill = true;
+                        b.showCoachBanner = true;
+                        b.showHelperStrip = true;
+                        b.fanCardScale = 2.5;
+                        b.fanSpacingPx = 132;
+                        b.fanAngleStep = 4.5;
+                    }
+                });
+                this.render();
+            };
+            const btnCasual = el('button', 'demo-btn primary-btn', 'Mode Kasual 3 Detik');
+            btnCasual.type = 'button';
+            btnCasual.addEventListener('click', () => applyStylePreset('casual'));
+            const btnClassic = el('button', 'demo-btn ghost-btn', 'Mode Klasik Lengkap');
+            btnClassic.type = 'button';
+            btnClassic.addEventListener('click', () => applyStylePreset('classic'));
+            presetRow.append(btnCasual, btnClassic);
+            presetCard.append(presetHint, presetRow);
+
+            const layoutGroup = createGroupCard('Pengaturan Dasar Alur Main');
             layoutGroup.append(
+                createToggleSwitchField(
+                    'Tampilkan Daftar Menu / Pesanan',
+                    cfg.ui.layout.orderBoard.enableOrderBoard,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'orderBoard').enableOrderBoard = val;
+                        }),
+                    'Jika dimatikan, pelanggan langsung masuk ke tantangan pertama'
+                ),
+                createToggleSwitchField(
+                    'Otomatis Ganti Giliran saat Energi Habis',
+                    cfg.ui.layout.battle.autoEndTurn,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'battle').autoEndTurn = val;
+                        }),
+                    'Cocok untuk pemain awam agar tidak bingung menekan Akhiri Giliran'
+                ),
+                createSelectField(
+                    'Cara Memainkan Kartu',
+                    cfg.ui.layout.battle.cardPlayMode,
+                    [
+                        { value: 'instant', label: '1x Ketuk Langsung Main (Paling Mudah)' },
+                        { value: 'inspect', label: 'Ketuk Lihat → Ketuk/Geser Main' }
+                    ],
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'battle').cardPlayMode = val === 'inspect' ? 'inspect' : 'instant';
+                        })
+                ),
+                createToggleSwitchField(
+                    'Tampilan Tiket Menu Ringkas',
+                    cfg.ui.layout.orderBoard.minimalTickets,
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'orderBoard').minimalTickets = val;
+                        }),
+                    'Hanya menampilkan ikon, nama menu, bintang, dan tombol main'
+                )
+            );
+
+            const advToggleWrap = el('div', 'form-stack');
+            advToggleWrap.append(
                 createToggleSwitchField('Panduan 3 Langkah di Layar Awal', titleCfg.showMicroGuide, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
@@ -756,36 +857,16 @@ export class NonItEditorController {
                     })
                 ),
                 createToggleSwitchField(
-                    'Tombol Panduan sebagai Ikon "?" di Sudut Atas',
+                    'Tombol Panduan jadi Ikon "?" di Sudut Atas',
                     titleCfg.showGuideAsIcon,
                     (val) =>
                         this.cb.commitMutation((d) => {
                             const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                             this.ensureObj(lay, 'title').showGuideAsIcon = val;
-                        }),
-                    'Menjaga fokus utama pada 1 tombol MULAI di layar awal'
-                ),
-                createToggleSwitchField(
-                    'Papan Daftar Pesanan (Order Board)',
-                    cfg.ui.layout.orderBoard.enableOrderBoard,
-                    (val) =>
-                        this.cb.commitMutation((d) => {
-                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                            this.ensureObj(lay, 'orderBoard').enableOrderBoard = val;
-                        }),
-                    'Jika dimatikan, pemain langsung masuk ke pertarungan pertama'
-                ),
-                createToggleSwitchField(
-                    'Tiket Order Ringkas (Minim Teks)',
-                    cfg.ui.layout.orderBoard.minimalTickets,
-                    (val) =>
-                        this.cb.commitMutation((d) => {
-                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                            this.ensureObj(lay, 'orderBoard').minimalTickets = val;
                         })
                 ),
                 createToggleSwitchField(
-                    'Bintang Kesulitan & Preview Monster di Tiket',
+                    'Bintang Kesulitan & Gambar Lawan di Tiket',
                     cfg.ui.layout.orderBoard.showEnemyPreview,
                     (val) =>
                         this.cb.commitMutation((d) => {
@@ -793,29 +874,6 @@ export class NonItEditorController {
                             const ob = this.ensureObj(lay, 'orderBoard');
                             ob.showEnemyPreview = val;
                             ob.showDifficultyStars = val;
-                        })
-                ),
-                createToggleSwitchField(
-                    'Auto-End Turn (Otomatis saat Energi Habis)',
-                    cfg.ui.layout.battle.autoEndTurn,
-                    (val) =>
-                        this.cb.commitMutation((d) => {
-                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                            this.ensureObj(lay, 'battle').autoEndTurn = val;
-                        }),
-                    'Menghilangkan tombol Akhiri Giliran besar untuk pemain kasual'
-                ),
-                createSelectField(
-                    'Mode Main Kartu',
-                    cfg.ui.layout.battle.cardPlayMode,
-                    [
-                        { value: 'instant', label: '1-Tap Langsung Main (Ramah Awam)' },
-                        { value: 'inspect', label: 'Tap Intip → Tap/Geser Main' }
-                    ],
-                    (val) =>
-                        this.cb.commitMutation((d) => {
-                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
-                            this.ensureObj(lay, 'battle').cardPlayMode = val === 'inspect' ? 'inspect' : 'instant';
                         })
                 ),
                 createToggleSwitchField(
@@ -827,36 +885,36 @@ export class NonItEditorController {
                             this.ensureObj(lay, 'battle').simpleCardFaces = val;
                         })
                 ),
-                createToggleSwitchField('Tampilkan Pil Deck/Discard', cfg.ui.layout.battle.showPileButtons, (val) =>
+                createToggleSwitchField('Tampilkan Jumlah Sisa Kartu', cfg.ui.layout.battle.showPileButtons, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').showPileButtons = val;
                     })
                 ),
-                createToggleSwitchField('Tampilkan Pil Giliran di Top HUD', cfg.ui.layout.battle.showTurnPill, (val) =>
+                createToggleSwitchField('Tampilkan Label Giliran di Atas', cfg.ui.layout.battle.showTurnPill, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').showTurnPill = val;
                     })
                 ),
-                createToggleSwitchField('Tampilkan Coach Hint di Panggung', cfg.ui.layout.battle.showCoachBanner, (val) =>
+                createToggleSwitchField('Tampilkan Petunjuk Melayang', cfg.ui.layout.battle.showCoachBanner, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').showCoachBanner = val;
                     })
                 ),
-                createToggleSwitchField('Teks Petunjuk Bantuan di Battle', cfg.ui.layout.battle.showHelperStrip, (val) =>
+                createToggleSwitchField('Teks Bantuan di Area Pertarungan', cfg.ui.layout.battle.showHelperStrip, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').showHelperStrip = val;
                     })
                 ),
                 createSelectField(
-                    'Model Tangan Kartu (Combat Hand)',
+                    'Posisi Tangan Kartu',
                     cfg.ui.layout.battle.handMode,
                     [
-                        { value: 'fan', label: 'Kipas Melengkung (Mobile Portrait)' },
-                        { value: 'grid', label: 'Grid 2×2 Klasik' }
+                        { value: 'fan', label: 'Kipas Melengkung (Rekomendasi HP)' },
+                        { value: 'grid', label: 'Kotak 2×2' }
                     ],
                     (val) =>
                         this.cb.commitMutation((d) => {
@@ -868,31 +926,31 @@ export class NonItEditorController {
 
             const advGrid = el('div', 'form-grid');
             advGrid.append(
-                createNumberStepperField('Skala Karakter Hero', cfg.ui.layout.battle.heroScale, 0.5, 2, 0.1, (val) =>
+                createNumberStepperField('Ukuran Karakter Utama', cfg.ui.layout.battle.heroScale, 0.5, 2, 0.1, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').heroScale = Number(val.toFixed(2));
                     })
                 ),
-                createNumberStepperField('Skala Monster', cfg.ui.layout.battle.enemyScale, 0.5, 2, 0.1, (val) =>
+                createNumberStepperField('Ukuran Monster', cfg.ui.layout.battle.enemyScale, 0.5, 2, 0.1, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').enemyScale = Number(val.toFixed(2));
                     })
                 ),
-                createNumberStepperField('Skala Kartu Kipas (1.8-3.0)', cfg.ui.layout.battle.fanCardScale, 1.8, 3.0, 0.1, (val) =>
+                createNumberStepperField('Ukuran Kartu Kipas', cfg.ui.layout.battle.fanCardScale, 1.8, 3.0, 0.1, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').fanCardScale = Number(val.toFixed(2));
                     })
                 ),
-                createNumberStepperField('Sudut Kipas per Kartu (°)', cfg.ui.layout.battle.fanAngleStep, 0, 10, 0.5, (val) =>
+                createNumberStepperField('Kemiringan Kipas (°)', cfg.ui.layout.battle.fanAngleStep, 0, 10, 0.5, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').fanAngleStep = Number(val.toFixed(1));
                     })
                 ),
-                createNumberStepperField('Jumlah Kolom Grid (1-3)', cfg.ui.layout.battle.handColumns, 1, 3, 1, (val) =>
+                createNumberStepperField('Jumlah Kolom Grid', cfg.ui.layout.battle.handColumns, 1, 3, 1, (val) =>
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').handColumns = Math.max(1, Math.min(3, Math.round(val)));
@@ -901,10 +959,11 @@ export class NonItEditorController {
             );
 
             this.centerPane.append(
+                presetCard,
+                layoutGroup,
                 portalGroup,
                 mascotGroup,
-                layoutGroup,
-                createCollapsibleAdvanced('Pengaturan Skala & Tata Letak Lanjutan', [advGrid])
+                createCollapsibleAdvanced('Pengaturan Tampilan & Skala Lanjutan', [advToggleWrap, advGrid])
             );
             return;
         }

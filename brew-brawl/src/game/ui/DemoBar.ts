@@ -40,6 +40,8 @@ export function initDemoBar(
     const btnSimWin = document.getElementById('btnSimWin');
     const btnSimLose = document.getElementById('btnSimLose');
 
+    const btnToolsMenu = document.getElementById('btnToolsMenu');
+    const toolsMenu = document.getElementById('studio-tools-menu');
     const btnOpenJson = document.getElementById('btnOpenJson');
     const btnOpenOutput = document.getElementById('btnOpenOutput');
     const outputBackdrop = document.getElementById('output-modal-backdrop');
@@ -221,11 +223,11 @@ export function initDemoBar(
                 import('./editor/shellIcons')
             ]).then(([{ NonItEditorController }, { setButtonWithIcon }, { SHELL_ICONS }]) => {
                 // Hydrate shell controls with crisp tree-shaken Lucide icons (zero emoji)
-                setButtonWithIcon(btnOpenJson, SHELL_ICONS.Code2, 'JSON', 14);
-                setButtonWithIcon(btnResetTop, SHELL_ICONS.RotateCcw, 'Reset', 14);
+                setButtonWithIcon(btnOpenJson, SHELL_ICONS.Code2, 'Edit Data (JSON)', 14);
+                setButtonWithIcon(btnResetTop, SHELL_ICONS.RotateCcw, 'Kembalikan ke Awal', 14);
                 setButtonWithIcon(btnSaveTop, SHELL_ICONS.Save, hasUnsavedChanges ? 'Simpan *' : 'Simpan', 14);
-                setButtonWithIcon(btnDownload, SHELL_ICONS.Download, 'Unduh Config', 14);
-                setButtonWithIcon(btnProdToggle, SHELL_ICONS.Smartphone, 'Mode Produksi', 14);
+                setButtonWithIcon(btnDownload, SHELL_ICONS.Download, 'Unduh Konfigurasi', 14);
+                setButtonWithIcon(btnProdToggle, SHELL_ICONS.Smartphone, 'Pratinjau HP', 14);
                 setButtonWithIcon(btnBackToDev, SHELL_ICONS.ArrowLeft, 'Kembali ke Studio', 14);
                 setButtonWithIcon(modalHeading, SHELL_ICONS.Code2, 'JSON INSPECTOR', 15);
                 setButtonWithIcon(btnClose, SHELL_ICONS.X, 'Tutup', 14);
@@ -488,7 +490,34 @@ export function initDemoBar(
         }
     };
 
+    const closeToolsMenu = () => {
+        if (!toolsMenu || !btnToolsMenu) return;
+        toolsMenu.hidden = true;
+        btnToolsMenu.setAttribute('aria-expanded', 'false');
+    };
+
+    btnToolsMenu?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!toolsMenu || !btnToolsMenu) return;
+        const nextOpen = toolsMenu.hidden;
+        toolsMenu.hidden = !nextOpen;
+        btnToolsMenu.setAttribute('aria-expanded', String(nextOpen));
+    });
+    document.addEventListener('click', (e) => {
+        if (!toolsMenu || toolsMenu.hidden) return;
+        const target = e.target as Node | null;
+        if (target && (toolsMenu.contains(target) || btnToolsMenu?.contains(target))) return;
+        closeToolsMenu();
+    });
+    toolsMenu?.querySelectorAll('button').forEach((item) => {
+        item.addEventListener('click', () => closeToolsMenu());
+    });
+
     const resetToMasterFile = async () => {
+        const confirmed = window.confirm(
+            'Kembalikan semua pengaturan ke versi awal?\nPerubahan yang belum diunduh akan hilang.'
+        );
+        if (!confirmed) return;
         try {
             try {
                 localStorage.removeItem(SAVED_CONFIG_STORAGE_KEY);
@@ -715,7 +744,7 @@ export function initDemoBar(
     btnClearOutput?.addEventListener('click', () => {
         outputEventsLog.length = 0;
         latestShiftResult = null;
-        if (btnOpenOutput) btnOpenOutput.textContent = 'Output';
+        if (btnOpenOutput) btnOpenOutput.textContent = 'Output Telemetri IT';
         renderOutputModal();
         showToast('Log output dibersihkan');
     });
@@ -735,7 +764,7 @@ export function initDemoBar(
             latestShiftResult = ev.payload;
         }
         if (btnOpenOutput) {
-            btnOpenOutput.textContent = `Output (${outputEventsLog.length})`;
+            btnOpenOutput.textContent = `Output Telemetri IT (${outputEventsLog.length})`;
         }
         if (outputBackdrop?.classList.contains('open')) {
             renderOutputModal();

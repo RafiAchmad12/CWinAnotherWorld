@@ -96,10 +96,9 @@ export class OrderBoardScene extends Scene {
         this.add.rectangle(w / 2, listTop - 2, w, 4, hexToNumber(p.ink)).setDepth(19);
 
         const headerY = 94 + safe.top;
-        const headerShadow = this.add
+        this.add
             .rectangle(w / 2 + 4, headerY + 5, 668, 136, hexToNumber(p.ink), 0.35)
             .setDepth(19.5);
-        headerShadow.setVisible(true);
         createPanel(this, w / 2, headerY, 668, 136, config.ui.components.panel).setDepth(20);
 
         const hasHint = Boolean(config.ui.copy.taskBoardHint.trim());
@@ -475,6 +474,7 @@ export class OrderBoardScene extends Scene {
             duration: 95,
             ease: 'Quad.easeOut',
             onComplete: () => {
+                if (!this.scene.isActive()) return;
                 this.scene.start('BattleScene', { taskId: task.id });
             }
         });

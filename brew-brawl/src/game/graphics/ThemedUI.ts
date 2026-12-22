@@ -76,10 +76,6 @@ export function shiftColorNumber(color: number, amount: number): number {
     return (nr << 16) | (ng << 8) | nb;
 }
 
-export function shiftHexColor(hex: string, amount: number): number {
-    return shiftColorNumber(hexToNumber(hex), amount);
-}
-
 export function blendColorNumbers(a: number, b: number, t: number): number {
     const k = Math.max(0, Math.min(1, t));
     const ar = (a >> 16) & 0xff;

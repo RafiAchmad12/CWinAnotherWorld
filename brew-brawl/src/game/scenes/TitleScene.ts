@@ -159,7 +159,10 @@ export class TitleScene extends Scene {
                 return;
             }
             this.cameras.main.flash(110, 120, 190, 255, false);
-            this.time.delayedCall(120, goNext);
+            this.time.delayedCall(120, () => {
+                if (!this.scene.isActive()) return;
+                goNext();
+            });
         };
 
         // 2. Brand Lockup + Clean Game Title Floating Above Environment

@@ -296,6 +296,7 @@ export class ResultScene extends Scene {
                 duration: reducedMotion ? 10 : 420,
                 ease: 'Cubic.easeOut',
                 onUpdate: (tween) => {
+                    if (!targetScoreText.scene) return;
                     const current = Math.round(tween.getValue() ?? 0);
                     targetScoreText.setText(`${current} ${labels.scoreUnit}`);
                     const now = performance.now();
@@ -309,6 +310,7 @@ export class ResultScene extends Scene {
                     }
                 },
                 onComplete: () => {
+                    if (!targetScoreText.scene) return;
                     targetScoreText.setText(`${result.score} ${labels.scoreUnit}`);
                     if (!reducedMotion) {
                         this.tweens.add({
@@ -512,8 +514,14 @@ export class ResultScene extends Scene {
 
         // Subtle printer feed clicks while receipt slides in
         AudioManager.playSfx(this, 'sfx_print_tick', { pitch: -1, volume: 0.55 });
-        this.time.delayedCall(75, () => AudioManager.playSfx(this, 'sfx_print_tick', { pitch: 0.5, volume: 0.55 }));
-        this.time.delayedCall(150, () => AudioManager.playSfx(this, 'sfx_print_tick', { pitch: 1.5, volume: 0.55 }));
+        this.time.delayedCall(75, () => {
+            if (!this.scene.isActive()) return;
+            AudioManager.playSfx(this, 'sfx_print_tick', { pitch: 0.5, volume: 0.55 });
+        });
+        this.time.delayedCall(150, () => {
+            if (!this.scene.isActive()) return;
+            AudioManager.playSfx(this, 'sfx_print_tick', { pitch: 1.5, volume: 0.55 });
+        });
 
         stampContainer.setAlpha(0).setScale(2.15).setAngle(-18);
         receiptContainer.y = receiptCenterY - 64;

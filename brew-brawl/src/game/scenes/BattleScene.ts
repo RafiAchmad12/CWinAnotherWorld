@@ -32,7 +32,7 @@ interface BattleSceneInitData {
 }
 
 interface FanCardEntry {
-    container: GameObjects.RenderTexture | GameObjects.Container;
+    container: GameObjects.Container;
     handIndex: number;
     cardName: string;
     cardDesc: string;
@@ -41,10 +41,12 @@ interface FanCardEntry {
     baseAngle: number;
     baseDepth: number;
     baseScale: number;
+    targetAlpha: number;
     canAfford: boolean;
 }
 
 interface ActiveCardGesture {
+    pointerId: number;
     handIndex: number;
     entry: FanCardEntry;
     startX: number;
@@ -1284,6 +1286,9 @@ export class BattleScene extends Scene {
         }
         this.lastHandSignature = nextSig;
 
+        for (const existing of this.handCardEntries) {
+            this.tweens.killTweensOf(existing.container);
+        }
         this.handContainer.removeAll(true);
         this.handCardEntries = [];
         this.inspectedHandIndex = null;
@@ -1407,7 +1412,7 @@ export class BattleScene extends Scene {
     private setupHandGestureListeners(): void {
         const onPointerMove = (pointer: Input.Pointer) => {
             const g = this.activeCardGesture;
-            if (!g || !pointer.isDown || this.isAnimating) return;
+            if (!g || pointer.id !== g.pointerId || !pointer.isDown || this.isAnimating) return;
 
             const dx = pointer.x - g.startX;
             const dy = pointer.y - g.startY;
@@ -1416,7 +1421,10 @@ export class BattleScene extends Scene {
                 this.tweens.killTweensOf(g.entry.container);
                 const layout = GameStore.getConfig().ui.layout.battle;
                 const dragScale = layout.handMode === 'fan' ? layout.fanInspectScale : 1.08;
-                g.entry.container.setDepth(110).setScale(dragScale);
+                g.entry.container
+                    .setAlpha(g.entry.targetAlpha)
+                    .setDepth(110)
+                    .setScale(dragScale);
             }
 
             if (g.isDragging) {
@@ -1445,10 +1453,10 @@ export class BattleScene extends Scene {
         };
 
         const onPointerUp = (pointer: Input.Pointer) => {
+            const g = this.activeCardGesture;
+            if (!g || pointer.id !== g.pointerId) return;
             this.dropZoneOverlay.setVisible(false);
             this.lastDropZoneInPlay = null;
-            const g = this.activeCardGesture;
-            if (!g) return;
             this.activeCardGesture = null;
 
             const dy = pointer.y - g.startY;
@@ -1574,6 +1582,7 @@ export class BattleScene extends Scene {
 
         for (const entry of this.handCardEntries) {
             this.tweens.killTweensOf(entry.container);
+            entry.container.setAlpha(entry.targetAlpha);
 
             if (targetIndex === null) {
                 entry.container.setDepth(entry.baseDepth);
@@ -1583,6 +1592,7 @@ export class BattleScene extends Scene {
                     y: entry.baseY,
                     angle: entry.baseAngle,
                     scale: entry.baseScale,
+                    alpha: entry.targetAlpha,
                     duration: 130,
                     ease: 'Cubic.easeOut'
                 });
@@ -1599,6 +1609,7 @@ export class BattleScene extends Scene {
                     y: entry.baseY - lift,
                     angle: 0,
                     scale: targetScale,
+                    alpha: entry.targetAlpha,
                     duration: 120,
                     ease: 'Back.easeOut'
                 });
@@ -1618,6 +1629,7 @@ export class BattleScene extends Scene {
                     y: entry.baseY + dropY,
                     angle: entry.baseAngle,
                     scale: entry.baseScale,
+                    alpha: entry.targetAlpha,
                     duration: 130,
                     ease: 'Cubic.easeOut'
                 });
@@ -1910,46 +1922,42 @@ export class BattleScene extends Scene {
             container.add(descTxt);
         }
 
-        // Bake multi-layer card widget into a single GPU RenderTexture quad for 60fps dragging
-        const texW = cardW + 12;
-        const texH = cardH + 14;
-        const bakedCard = this.add
-            .renderTexture(cx, cy, texW, texH)
-            .setOrigin(0.5)
-            .setAngle(baseAngle)
-            .setDepth(baseDepth);
-        bakedCard.draw(container, cardW / 2 + 2, cardH / 2 + 2);
-        bakedCard.render();
-        container.destroy(true);
+        const targetAlpha = canAfford
+            ? 1
+            : Math.min(0.46, Math.max(0.35, frameComp.states.disabledAlpha));
+        const finalY = canAfford ? cy : cy + 12;
 
-        if (!canAfford) {
-            bakedCard.setAlpha(Math.min(0.46, Math.max(0.35, frameComp.states.disabledAlpha)));
-            bakedCard.y = cy + 12;
-        }
+        // Keep multi-layer Container directly: zero RenderTexture FBO churn,
+        // no clipping/offset bugs, and razor-sharp rendering at any hover/inspect scale.
+        container
+            .setPosition(cx, finalY)
+            .setAngle(baseAngle)
+            .setDepth(baseDepth)
+            .setAlpha(targetAlpha)
+            .setSize(cardW, cardH)
+            .setInteractive({ useHandCursor: canAfford });
 
         const entry: FanCardEntry = {
-            container: bakedCard,
+            container,
             handIndex,
             cardName: cardInstance.def.name,
             cardDesc: cardInstance.def.description,
             baseX: cx,
-            baseY: canAfford ? cy : cy + 12,
+            baseY: finalY,
             baseAngle,
             baseDepth,
             baseScale: frameComp.states.idleScale,
+            targetAlpha,
             canAfford
         };
 
-        bakedCard.setSize(cardW, cardH);
-        bakedCard.setInteractive({ useHandCursor: canAfford });
-
-        bakedCard.on('pointerover', (pointer: Input.Pointer) => {
+        container.on('pointerover', (pointer: Input.Pointer) => {
             if (!pointer.wasTouch && !this.isAnimating && !this.activeCardGesture) {
                 this.setInspectedCard(handIndex);
             }
         });
 
-        bakedCard.on('pointerout', (pointer: Input.Pointer) => {
+        container.on('pointerout', (pointer: Input.Pointer) => {
             if (
                 !pointer.wasTouch &&
                 !this.isAnimating &&
@@ -1960,11 +1968,13 @@ export class BattleScene extends Scene {
             }
         });
 
-        bakedCard.on('pointerdown', (pointer: Input.Pointer) => {
+        container.on('pointerdown', (pointer: Input.Pointer) => {
             if (this.isAnimating || this.engine.getState().status !== 'PLAYER_TURN') return;
+            if (this.activeCardGesture !== null) return;
 
             const wasInspected = this.inspectedHandIndex === handIndex;
             this.activeCardGesture = {
+                pointerId: pointer.id,
                 handIndex,
                 entry,
                 startX: pointer.x,
@@ -1978,7 +1988,7 @@ export class BattleScene extends Scene {
                 AudioManager.playSfx(this, 'sfx_denied');
                 if (!prefersReducedMotion()) {
                     this.tweens.killTweensOf(entry.container);
-                    entry.container.setX(entry.baseX);
+                    entry.container.setPosition(entry.baseX, entry.baseY).setAlpha(entry.targetAlpha);
                     this.tweens.add({
                         targets: entry.container,
                         x: entry.baseX + 6,
@@ -1986,7 +1996,9 @@ export class BattleScene extends Scene {
                         yoyo: true,
                         repeat: 2,
                         onComplete: () => {
-                            if (entry.container.scene) entry.container.setX(entry.baseX);
+                            if (entry.container.scene) {
+                                entry.container.setPosition(entry.baseX, entry.baseY);
+                            }
                         }
                     });
                 }
@@ -2053,24 +2065,29 @@ export class BattleScene extends Scene {
             })
             .setOrigin(0.5);
 
+        const onShutdown = () => {
+            this.input.keyboard?.off('keydown', onModalKey);
+        };
+
         const closeModal = () => {
             this.input.keyboard?.off('keydown', onModalKey);
+            this.events.off('shutdown', onShutdown);
             overlay.destroy(true);
-            if (this.endTurnArmTimer) {
-                this.endTurnArmTimer.remove(false);
-                this.endTurnArmTimer = undefined;
-            }
-            if (this.autoEndTurnTimer) {
-                this.autoEndTurnTimer.remove(false);
-                this.autoEndTurnTimer = undefined;
-            }
-            this.endTurnArmed = false;
             this.exitConfirmOverlay = undefined;
+            this.scheduleAutoEndTurnIfNeeded();
         };
 
         const confirmExit = () => {
             AudioManager.playSfx(this, 'sfx_ui_tap');
-            closeModal();
+            if (this.autoEndTurnTimer) {
+                this.autoEndTurnTimer.remove(false);
+                this.autoEndTurnTimer = undefined;
+            }
+            this.disarmEndTurn();
+            this.input.keyboard?.off('keydown', onModalKey);
+            this.events.off('shutdown', onShutdown);
+            overlay.destroy(true);
+            this.exitConfirmOverlay = undefined;
             if (config.ui.layout.orderBoard.enableOrderBoard) {
                 this.scene.start('OrderBoardScene');
             } else {
@@ -2087,7 +2104,7 @@ export class BattleScene extends Scene {
             }
         };
         this.input.keyboard?.on('keydown', onModalKey);
-        this.events.once('shutdown', () => this.input.keyboard?.off('keydown', onModalKey));
+        this.events.once('shutdown', onShutdown);
 
         const cancelBtn = createNineSliceButton({
             scene: this,
@@ -2158,13 +2175,17 @@ export class BattleScene extends Scene {
                 closeModal();
             }
         };
+        const onPileShutdown = () => {
+            this.input.keyboard?.off('keydown', onPileKey);
+        };
         const closeModal = () => {
             this.input.keyboard?.off('keydown', onPileKey);
+            this.events.off('shutdown', onPileShutdown);
             overlay.destroy(true);
             this.pileModalOverlay = undefined;
         };
         this.input.keyboard?.on('keydown', onPileKey);
-        this.events.once('shutdown', () => this.input.keyboard?.off('keydown', onPileKey));
+        this.events.once('shutdown', onPileShutdown);
 
         const dim = this.add
             .rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0.78)
@@ -2517,7 +2538,7 @@ export class BattleScene extends Scene {
 
     private handlePlayCard(
         handIndex: number,
-        cardContainer: GameObjects.RenderTexture | GameObjects.Container
+        cardContainer: GameObjects.Container
     ): void {
         if (this.isAnimating) return;
 
@@ -2683,8 +2704,39 @@ export class BattleScene extends Scene {
             this.spawnHealVfx(this.heroBaseX, this.heroBaseY, p.success);
         }
 
-        this.time.delayedCall(110, () => {
+        this.time.delayedCall(Math.max(110, juice.cardPlayAnimMs), () => {
+            if (!this.scene.isActive()) return;
             this.resolvePostCardEffects(outcome);
+        });
+    }
+
+    private scheduleAutoEndTurnIfNeeded(): void {
+        const cfg = GameStore.getConfig();
+        const st = this.engine.getState();
+        const hasPlayable = st.hand.some((c) => st.energy >= c.def.cost);
+        if (
+            !cfg.ui.layout.battle.autoEndTurn ||
+            st.status !== 'PLAYER_TURN' ||
+            hasPlayable ||
+            this.isAnimating ||
+            this.exitConfirmOverlay
+        ) {
+            return;
+        }
+        if (this.autoEndTurnTimer) {
+            this.autoEndTurnTimer.remove(false);
+        }
+        this.autoEndTurnTimer = this.time.delayedCall(cfg.ui.layout.battle.autoEndTurnDelayMs, () => {
+            this.autoEndTurnTimer = undefined;
+            if (
+                !this.scene.isActive() ||
+                this.exitConfirmOverlay ||
+                this.isAnimating ||
+                this.engine.getState().status !== 'PLAYER_TURN'
+            ) {
+                return;
+            }
+            this.triggerEnemyTurnNow();
         });
     }
 
@@ -2705,20 +2757,7 @@ export class BattleScene extends Scene {
         this.refreshAllUI(true);
 
         // Auto-End Turn when no playable card remains (zero manual friction for casual players)
-        const cfg = GameStore.getConfig();
-        const st = this.engine.getState();
-        const hasPlayable = st.hand.some((c) => st.energy >= c.def.cost);
-        if (cfg.ui.layout.battle.autoEndTurn && st.status === 'PLAYER_TURN' && !hasPlayable) {
-            if (this.autoEndTurnTimer) {
-                this.autoEndTurnTimer.remove(false);
-            }
-            this.autoEndTurnTimer = this.time.delayedCall(cfg.ui.layout.battle.autoEndTurnDelayMs, () => {
-                this.autoEndTurnTimer = undefined;
-                if (!this.isAnimating && this.engine.getState().status === 'PLAYER_TURN') {
-                    this.triggerEnemyTurnNow();
-                }
-            });
-        }
+        this.scheduleAutoEndTurnIfNeeded();
     }
 
     private handleWaveTransition(): void {
@@ -2956,6 +2995,8 @@ export class BattleScene extends Scene {
         const flashColor = hexToNumber(juice.hitFlashColor, 0xffffff);
         const reducedMotion = prefersReducedMotion();
 
+        this.tweens.killTweensOf(opts.attackerContainer);
+        this.tweens.killTweensOf(opts.defenderContainer);
         playEntityAnim(this, opts.attackerSprite, opts.attackerKey, 'attack');
         this.tweens.add({
             targets: opts.attackerContainer,
@@ -2964,6 +3005,7 @@ export class BattleScene extends Scene {
             duration: opts.lungeDurationMs,
             ease: 'Quad.easeOut',
             onComplete: () => {
+                if (!this.scene.isActive()) return;
                 opts.defenderSprite.setTint(flashColor).setTintMode(TintModes.FILL);
                 playEntityAnim(this, opts.defenderSprite, opts.defenderKey, 'hit');
                 opts.defenderContainer.x =
@@ -2975,6 +3017,7 @@ export class BattleScene extends Scene {
                 opts.onImpact();
 
                 this.time.delayedCall(juice.hitStopMs, () => {
+                    if (!this.scene.isActive()) return;
                     this.tweens.add({
                         targets: opts.attackerContainer,
                         x: opts.attackerBaseX,
@@ -2986,6 +3029,7 @@ export class BattleScene extends Scene {
                         x: opts.defenderBaseX,
                         duration: opts.returnDurationMs,
                         onComplete: () => {
+                            if (!this.scene.isActive()) return;
                             opts.defenderSprite.clearTint();
                             opts.onDone();
                         }

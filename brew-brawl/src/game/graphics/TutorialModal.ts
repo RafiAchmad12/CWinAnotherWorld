@@ -58,7 +58,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
     const tutSlides = config.ui.copy.tutorialUi.slides;
     return [
         {
-            title: tutSlides[0]?.title ?? '1. PILIH PESANAN',
+            title: tutSlides[0]?.title ?? '',
             body: tutSlides[0]?.body ?? '',
             tip: tutSlides[0]?.tip ?? '',
             renderVisual: (scene, container, cfg, font) => {
@@ -123,7 +123,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
             }
         },
         {
-            title: tutSlides[1]?.title ?? '2. ENERGI & KARTU',
+            title: tutSlides[1]?.title ?? '',
             body: tutSlides[1]?.body ?? '',
             tip: tutSlides[1]?.tip ?? '',
             renderVisual: (scene, container, cfg, font) => {
@@ -171,7 +171,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
             }
         },
         {
-            title: tutSlides[2]?.title ?? '3. BACA NIAT LAWAN',
+            title: tutSlides[2]?.title ?? '',
             body: tutSlides[2]?.body ?? '',
             tip: tutSlides[2]?.tip ?? '',
             renderVisual: (scene, container, cfg, font) => {
@@ -223,7 +223,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
             }
         },
         {
-            title: tutSlides[3]?.title ?? '4. SELESAIKAN & SAJIKAN!',
+            title: tutSlides[3]?.title ?? '',
             body: tutSlides[3]?.body ?? '',
             tip: tutSlides[3]?.tip ?? '',
             renderVisual: (scene, container, cfg, font) => {

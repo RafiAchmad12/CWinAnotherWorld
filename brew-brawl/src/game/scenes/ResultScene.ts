@@ -6,6 +6,7 @@ import {
     createPanel,
     createPixelSceneBackdrop,
     fadeInScene,
+    prefersReducedMotion,
     resolveBodyFontFamily,
     resolveFontFamily
 } from '../graphics/ThemedUI';
@@ -35,8 +36,9 @@ export class ResultScene extends Scene {
         const firstEnemy =
             config.enemies.find((e) => e.id === task.waves[0].enemyId) ?? config.enemies[0];
 
+        const reducedMotion = prefersReducedMotion();
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
-        fadeInScene(this, config, 200);
+        fadeInScene(this, config, 140);
 
         // Backdrop + dark dim overlay
         createPixelSceneBackdrop(this, 'bg_battle', config);
@@ -153,14 +155,14 @@ export class ResultScene extends Scene {
             .container(receiptW / 2 - 114, showcaseY - 12)
             .setAngle(-9);
         const stampBorder = this.add
-            .rectangle(0, 0, 146, 42, hexToNumber(p.receiptBg), 0.92)
-            .setStrokeStyle(4, hexToNumber(stampColor));
+            .rectangle(0, 0, 146, 42, hexToNumber(stampColor), 1)
+            .setStrokeStyle(4, hexToNumber(p.ink));
         const stampTxt = this.add
             .text(0, 0, stampLabel, {
                 fontFamily: font,
                 fontSize: '15px',
                 fontStyle: 'bold',
-                color: stampColor
+                color: result.victory ? p.ink : p.textLight
             })
             .setOrigin(0.5);
         stampContainer.add([stampBorder, stampTxt]);
@@ -246,8 +248,8 @@ export class ResultScene extends Scene {
             this.tweens.addCounter({
                 from: 0,
                 to: result.score,
-                delay: 240,
-                duration: 540,
+                delay: reducedMotion ? 0 : 120,
+                duration: reducedMotion ? 10 : 340,
                 ease: 'Cubic.easeOut',
                 onUpdate: (tween) => {
                     const current = Math.round(tween.getValue() ?? 0);
@@ -369,15 +371,15 @@ export class ResultScene extends Scene {
                 .setDepth(5);
         }
 
-        // Slide-in entrance animation
+        // Slide-in entrance animation (cross-fade only under Reduce Motion)
         receiptContainer.setAlpha(0);
-        receiptContainer.y = receiptCenterY - 70;
+        receiptContainer.y = reducedMotion ? receiptCenterY : receiptCenterY - 48;
         this.tweens.add({
             targets: receiptContainer,
             y: receiptCenterY,
             alpha: 1,
-            duration: 320,
-            ease: 'Back.easeOut'
+            duration: reducedMotion ? 120 : 220,
+            ease: reducedMotion ? 'Quad.easeOut' : 'Back.easeOut'
         });
     }
 

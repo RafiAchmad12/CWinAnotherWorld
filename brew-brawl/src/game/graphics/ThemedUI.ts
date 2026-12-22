@@ -33,12 +33,18 @@ export function triggerHaptic(config: GameConfig, pattern: number | number[] = 1
     }
 }
 
-export function fadeInScene(scene: Scene, config: GameConfig, duration = 200): void {
+export function prefersReducedMotion(): boolean {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function fadeInScene(scene: Scene, config: GameConfig, duration = 140): void {
     const bg = hexToNumber(config.render.backgroundColor, 0x231917);
     const r = (bg >> 16) & 0xff;
     const g = (bg >> 8) & 0xff;
     const b = bg & 0xff;
-    scene.cameras.main.fadeIn(duration, r, g, b);
+    const effectiveMs = prefersReducedMotion() ? Math.min(80, duration) : duration;
+    scene.cameras.main.fadeIn(effectiveMs, r, g, b);
 }
 
 export function resolveFontFamily(config: GameConfig): string {

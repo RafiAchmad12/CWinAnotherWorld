@@ -250,6 +250,18 @@ export class OrderBoardScene extends Scene {
         this.input.on('pointercancel', stopDrag);
         this.input.on('gameout', stopDrag);
 
+        const onKeyDown = (ev: KeyboardEvent) => {
+            if (ev.key === 'Escape') {
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                this.scene.start('TitleScene');
+            } else if (ev.key === 'ArrowDown' && this.maxScroll > 0) {
+                this.applyScroll(this.scrollY + 120);
+            } else if (ev.key === 'ArrowUp' && this.maxScroll > 0) {
+                this.applyScroll(this.scrollY - 120);
+            }
+        };
+        this.input.keyboard?.on('keydown', onKeyDown);
+
         this.events.once('shutdown', () => {
             this.input.off('wheel', onWheel);
             this.input.off('pointerdown', onPointerDown);
@@ -257,6 +269,7 @@ export class OrderBoardScene extends Scene {
             this.input.off('pointerup', stopDrag);
             this.input.off('pointercancel', stopDrag);
             this.input.off('gameout', stopDrag);
+            this.input.keyboard?.off('keydown', onKeyDown);
             if (this.listCam) {
                 this.cameras.remove(this.listCam);
                 this.listCam = undefined;
@@ -476,7 +489,7 @@ export class OrderBoardScene extends Scene {
             const doneBadgeTxt = this.add
                 .text(246, -54, config.ui.copy.taskCtaDone, {
                     fontFamily: font,
-                    fontSize: '12px',
+                    fontSize: '14px',
                     fontStyle: 'bold',
                     color: p.ink
                 })

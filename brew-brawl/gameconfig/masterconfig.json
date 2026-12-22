@@ -36,17 +36,17 @@
       "textPrimary": "#2B1B17",
       "textMuted": "#6E5549",
       "textLight": "#FFF8EC",
-      "cardAttack": "#E05246",
-      "cardDefend": "#3B82C4",
-      "cardUtility": "#49A078",
+      "cardAttack": "#C63A2E",
+      "cardDefend": "#2B6AA3",
+      "cardUtility": "#2E7A56",
       "cardBuff": "#E09619",
-      "hpBar": "#E05246",
+      "hpBar": "#C63A2E",
       "hpBarHero": "#4EA862",
-      "hpBarEnemy": "#E05246",
-      "shieldBar": "#3B82C4",
+      "hpBarEnemy": "#C63A2E",
+      "shieldBar": "#2B6AA3",
       "energyOrb": "#F2B705",
       "success": "#4EA862",
-      "danger": "#D94343",
+      "danger": "#C02E2E",
       "receiptBg": "#FFFDF7",
       "ticketDoneTint": "#E8F5E9",
       "ticketLockedTint": "#D0CBC6"
@@ -522,7 +522,7 @@
         "simpleCardFaces": true,
         "cardPlayMode": "instant",
         "autoEndTurn": true,
-        "autoEndTurnDelayMs": 450,
+        "autoEndTurnDelayMs": 280,
         "heroScale": 1.15,
         "enemyScale": 1.15
       }
@@ -691,12 +691,12 @@
       "minScore": 100
     },
     "juice": {
-      "hitStopMs": 60,
+      "hitStopMs": 40,
       "cameraShakeIntensity": 0.008,
-      "cameraShakeDurationMs": 120,
+      "cameraShakeDurationMs": 90,
       "knockbackPx": 18,
-      "cardPlayAnimMs": 150,
-      "enemyTurnDelayMs": 360,
+      "cardPlayAnimMs": 110,
+      "enemyTurnDelayMs": 220,
       "hitFlashColor": "#FFFFFF",
       "hapticsEnabled": true
     }

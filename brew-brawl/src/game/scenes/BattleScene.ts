@@ -6,6 +6,7 @@ import {
     createPanel,
     fadeInScene,
     playEntityAnim,
+    prefersReducedMotion,
     resolveBodyFontFamily,
     resolveFontFamily,
     setInteractiveWithMinHitArea,
@@ -222,7 +223,7 @@ export class BattleScene extends Scene {
         this.handHeight = handContentH;
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
-        fadeInScene(this, config, 180);
+        fadeInScene(this, config, 140);
 
         const bgmKey = task.stageOverride?.bgmKey ?? 'bgm_battle';
         AudioManager.startBgm(this, bgmKey, config);
@@ -1959,6 +1960,7 @@ export class BattleScene extends Scene {
             .setOrigin(0.5);
 
         const closeModal = () => {
+            this.input.keyboard?.off('keydown', onModalKey);
             overlay.destroy(true);
             if (this.endTurnArmTimer) {
                 this.endTurnArmTimer.remove(false);
@@ -1971,6 +1973,27 @@ export class BattleScene extends Scene {
             this.endTurnArmed = false;
             this.exitConfirmOverlay = undefined;
         };
+
+        const confirmExit = () => {
+            AudioManager.playSfx(this, 'sfx_ui_tap');
+            closeModal();
+            if (config.ui.layout.orderBoard.enableOrderBoard) {
+                this.scene.start('OrderBoardScene');
+            } else {
+                this.scene.start('TitleScene');
+            }
+        };
+
+        const onModalKey = (ev: KeyboardEvent) => {
+            if (ev.key === 'Escape') {
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                closeModal();
+            } else if (ev.key === 'Enter') {
+                confirmExit();
+            }
+        };
+        this.input.keyboard?.on('keydown', onModalKey);
+        this.events.once('shutdown', () => this.input.keyboard?.off('keydown', onModalKey));
 
         const cancelBtn = createNineSliceButton({
             scene: this,
@@ -1998,16 +2021,10 @@ export class BattleScene extends Scene {
             label: config.ui.copy.exitConfirmYes,
             fontFamily: font,
             fontSize: Math.max(15, config.ui.components.primaryButton.fontSize - 6),
-            onClick: () => {
-                AudioManager.playSfx(this, 'sfx_ui_tap');
-                closeModal();
-                if (config.ui.layout.orderBoard.enableOrderBoard) {
-                    this.scene.start('OrderBoardScene');
-                } else {
-                    this.scene.start('TitleScene');
-                }
-            }
+            onClick: confirmExit
         });
+        confirmBtn.setTintColor(p.danger);
+        confirmBtn.labelText.setColor(p.textLight);
 
         overlay.add([dim, box, titleTxt, bodyTxt, cancelBtn.container, confirmBtn.container]);
         this.exitConfirmOverlay = overlay;
@@ -2041,10 +2058,19 @@ export class BattleScene extends Scene {
         const entries = [...counts.values()].sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
 
         const overlay = this.add.container(0, 0).setDepth(58);
+        const onPileKey = (ev: KeyboardEvent) => {
+            if (ev.key === 'Escape') {
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                closeModal();
+            }
+        };
         const closeModal = () => {
+            this.input.keyboard?.off('keydown', onPileKey);
             overlay.destroy(true);
             this.pileModalOverlay = undefined;
         };
+        this.input.keyboard?.on('keydown', onPileKey);
+        this.events.once('shutdown', () => this.input.keyboard?.off('keydown', onPileKey));
 
         const dim = this.add
             .rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0.78)
@@ -2146,9 +2172,9 @@ export class BattleScene extends Scene {
         this.tweens.add({
             targets: banner,
             alpha: 1,
-            y: y + 6,
-            duration: 160,
-            hold: 560,
+            y: prefersReducedMotion() ? y : y + 6,
+            duration: 120,
+            hold: 360,
             yoyo: true,
             onComplete: () => banner.destroy()
         });
@@ -2339,7 +2365,7 @@ export class BattleScene extends Scene {
             this.spawnPixelParticles(this.heroBaseX, this.heroBaseY, p.success, 8);
         }
 
-        this.time.delayedCall(180, () => {
+        this.time.delayedCall(110, () => {
             this.resolvePostCardEffects(outcome);
         });
     }
@@ -2385,12 +2411,12 @@ export class BattleScene extends Scene {
         this.showTurnBanner(config.ui.copy.waveClearBanner, p.success);
         playEntityAnim(this, this.enemySprite, this.engine.getState().wave.enemyDef.spriteKey, 'dead');
 
-        this.time.delayedCall(260, () => {
+        this.time.delayedCall(170, () => {
             this.tweens.add({
                 targets: this.enemyContainer,
                 alpha: 0,
                 scale: 0.4,
-                duration: 240,
+                duration: 200,
                 onComplete: () => {
                     const healed = this.engine.advanceToNextWave();
                     const nextWaveState = this.engine.getState().wave;
@@ -2611,7 +2637,9 @@ export class BattleScene extends Scene {
                 opts.defenderSprite.setTint(flashColor).setTintMode(TintModes.FILL);
                 playEntityAnim(this, opts.defenderSprite, opts.defenderKey, 'hit');
                 opts.defenderContainer.x = opts.defenderBaseX + opts.knockbackDeltaX;
-                this.cameras.main.shake(juice.cameraShakeDurationMs, juice.cameraShakeIntensity);
+                if (!prefersReducedMotion()) {
+                    this.cameras.main.shake(juice.cameraShakeDurationMs, juice.cameraShakeIntensity);
+                }
                 opts.onImpact();
 
                 this.time.delayedCall(juice.hitStopMs, () => {
@@ -2786,7 +2814,7 @@ export class BattleScene extends Scene {
                 this.spawnPixelParticles(w / 2, centerStageY, p.accent, 10);
                 triggerHaptic(config, [18, 24, 30]);
                 AudioManager.playSfx(this, 'sfx_victory');
-                this.time.delayedCall(560, () => {
+                this.time.delayedCall(380, () => {
                     this.scene.start('ResultScene');
                 });
             }
@@ -2804,11 +2832,11 @@ export class BattleScene extends Scene {
 
         AudioManager.playSfx(this, 'sfx_defeat');
         playEntityAnim(this, this.heroSprite, GameStore.getConfig().hero.spriteKey, 'dead');
-        this.time.delayedCall(260, () => {
+        this.time.delayedCall(170, () => {
             this.tweens.add({
                 targets: this.heroContainer,
                 alpha: 0.45,
-                duration: 280,
+                duration: 200,
                 onComplete: () => {
                     this.scene.start('ResultScene');
                 }

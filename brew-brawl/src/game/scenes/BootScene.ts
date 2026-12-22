@@ -58,7 +58,39 @@ export class BootScene extends Scene {
 
     public create(): void {
         const config = GameStore.getConfig();
+        const p = config.theme.palette;
+        const w = this.scale.width || config.render.logicalWidth;
+        const h = this.scale.height || config.render.logicalHeight;
+        const font = config.theme.typography.fallbackFont || 'sans-serif';
+
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
+
+        // Render immediate shell so mobile WebView never shows a blank screen while probing
+        this.add
+            .text(w / 2, h / 2 - 28, config.meta.gameTitle, {
+                fontFamily: font,
+                fontSize: '42px',
+                fontStyle: 'bold',
+                color: p.accent,
+                stroke: p.ink,
+                strokeThickness: 8,
+                align: 'center',
+                wordWrap: { width: w - 80 }
+            })
+            .setOrigin(0.5);
+
+        if (config.meta.brandName.trim()) {
+            this.add
+                .text(w / 2, h / 2 + 28, config.meta.brandName.trim(), {
+                    fontFamily: font,
+                    fontSize: '18px',
+                    fontStyle: 'bold',
+                    color: p.textLight,
+                    align: 'center',
+                    wordWrap: { width: w - 80 }
+                })
+                .setOrigin(0.5);
+        }
 
         this.input.once('pointerdown', () => {
             AudioManager.unlock();

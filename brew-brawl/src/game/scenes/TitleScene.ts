@@ -6,6 +6,7 @@ import {
     createPixelSceneBackdrop,
     fadeInScene,
     playEntityAnim,
+    prefersReducedMotion,
     resolveBodyFontFamily,
     resolveFontFamily,
     setInteractiveWithMinHitArea
@@ -29,9 +30,10 @@ export class TitleScene extends Scene {
         const font = resolveFontFamily(config);
         const bodyFont = resolveBodyFontFamily(config);
         const titleLayout = config.ui.layout.title;
+        const reducedMotion = prefersReducedMotion();
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
-        fadeInScene(this, config, 200);
+        fadeInScene(this, config, 140);
         AudioManager.startBgm(this, 'bgm_title', config);
 
         // 1. Cozy Night Pixel Café Environment Backdrop (undistorted 1:1 stage + seamless tall Android floor/ceiling)
@@ -113,6 +115,18 @@ export class TitleScene extends Scene {
                 this.scene.start('BattleScene', { taskId: firstTask.id });
             }
         };
+
+        const onKeyDown = (ev: KeyboardEvent) => {
+            if (activeTutorial) return;
+            if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                enterAdventure();
+            }
+        };
+        this.input.keyboard?.on('keydown', onKeyDown);
+        this.events.once('shutdown', () => {
+            this.input.keyboard?.off('keydown', onKeyDown);
+        });
 
         // 2. Brand Lockup + Clean Game Title Floating Above Environment
         const titleTopShift = safe.top + Math.max(0, Math.round(stageOffsetY * 0.28));
@@ -470,7 +484,7 @@ export class TitleScene extends Scene {
             const expPageTxt = this.add
                 .text(146, 24, '', {
                     fontFamily: font,
-                    fontSize: '11px',
+                    fontSize: '14px',
                     fontStyle: 'bold',
                     color: p.textMuted
                 })
@@ -651,14 +665,15 @@ export class TitleScene extends Scene {
             onClick: enterAdventure
         });
         startBtn.container.setDepth(6).setAlpha(0);
-        startBtn.container.y = ctaY + 18;
+        startBtn.container.y = reducedMotion ? ctaY : ctaY + 18;
         this.tweens.add({
             targets: startBtn.container,
             y: ctaY,
             alpha: 1,
-            duration: 240,
-            ease: 'Back.easeOut',
+            duration: reducedMotion ? 120 : 200,
+            ease: reducedMotion ? 'Quad.easeOut' : 'Back.easeOut',
             onComplete: () => {
+                if (reducedMotion) return;
                 // Subtle breathing pulse on primary CTA so casual players know where to tap instantly
                 this.tweens.add({
                     targets: startBtn.container,

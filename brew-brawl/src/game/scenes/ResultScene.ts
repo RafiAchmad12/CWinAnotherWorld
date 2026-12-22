@@ -1,14 +1,19 @@
 import { Scene } from 'phaser';
 import { formatCopy, hexToNumber } from '../config/ConfigLoader';
 import {
+    createAtmosphereVignette,
+    createBeveledBadge,
     createEntityDisplay,
     createNineSliceButton,
     createPanel,
     createPixelSceneBackdrop,
     fadeInScene,
+    pickReadableTextColor,
     prefersReducedMotion,
     resolveBodyFontFamily,
-    resolveFontFamily
+    resolveFontFamily,
+    shiftColorNumber,
+    triggerHaptic
 } from '../graphics/ThemedUI';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
@@ -40,17 +45,25 @@ export class ResultScene extends Scene {
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 140);
 
-        // Backdrop + dark dim overlay
-        createPixelSceneBackdrop(this, 'bg_battle', config);
-        this.add.rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0.85).setDepth(1);
+        // Backdrop using the order's actual biome + warm dim overlay + vignette
+        const stageBgKey = task.stageOverride?.bgKey ?? 'bg_battle';
+        createPixelSceneBackdrop(this, stageBgKey, config, {
+            top: task.stageOverride?.bgStageTop,
+            bottom: task.stageOverride?.bgStageBottom,
+            floor: task.stageOverride?.bgFloor
+        });
+        this.add.rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0.84).setDepth(1);
+        createAtmosphereVignette(this, 2, 0.32);
 
-        // Receipt Container (centered inside safe vertical space across any Android aspect ratio)
+        // Receipt Container (centered inside safe vertical space across any mobile WebView aspect ratio)
         const availH = Math.max(620, h - safe.top - safe.bottom - 56);
         const receiptW = 612;
         const receiptH = 970;
         const receiptScale = Math.min(1, availH / (receiptH + 24));
         const receiptCenterY = safe.top + Math.round(availH / 2) + 4;
         const receiptContainer = this.add.container(w / 2, receiptCenterY).setScale(receiptScale).setDepth(5);
+        const inkCol = hexToNumber(p.ink);
+
         if (config.ui.components.receiptPaper.textureKey !== 'ui_receipt_paper') {
             const receiptPaper = createPanel(
                 this,
@@ -68,18 +81,21 @@ export class ResultScene extends Scene {
             const toothW = 18;
             const toothH = 10;
             const paperCol = hexToNumber(p.receiptBg);
-            const inkCol = hexToNumber(p.ink);
             const shadowCol = hexToNumber(p.secondary);
 
             // Drop shadow behind thermal paper
-            paperG.fillStyle(inkCol, 0.42);
-            paperG.fillRect(-halfW + 8, -halfH + 8, receiptW, receiptH);
+            paperG.fillStyle(inkCol, 0.45);
+            paperG.fillRect(-halfW + 8, -halfH + 10, receiptW, receiptH);
 
-            // Crisp paper body + left/right ink borders
+            // Crisp paper body + subtle thermal paper grain & warm bevels
             paperG.fillStyle(paperCol, 1);
             paperG.fillRect(-halfW, -halfH, receiptW, receiptH);
+            paperG.fillStyle(shadowCol, 0.24);
+            for (let y = -halfH + 28; y < halfH - 20; y += 28) {
+                paperG.fillRect(-halfW + 10, y, receiptW - 20, 2);
+            }
             paperG.fillStyle(shadowCol, 0.55);
-            paperG.fillRect(-halfW + 4, halfH - 14, receiptW - 8, 14);
+            paperG.fillRect(-halfW + 4, halfH - 16, receiptW - 8, 16);
             paperG.fillStyle(inkCol, 1);
             paperG.fillRect(-halfW, -halfH, 4, receiptH);
             paperG.fillRect(halfW - 4, -halfH, 4, receiptH);
@@ -106,9 +122,9 @@ export class ResultScene extends Scene {
 
         // Header Brand Line
         const headerTxt = this.add
-            .text(0, -receiptH / 2 + 54, config.ui.copy.receiptHeader, {
+            .text(0, -receiptH / 2 + 52, config.ui.copy.receiptHeader, {
                 fontFamily: font,
-                fontSize: '17px',
+                fontSize: '18px',
                 fontStyle: 'bold',
                 color: p.textMuted,
                 align: 'center',
@@ -117,55 +133,85 @@ export class ResultScene extends Scene {
             .setOrigin(0.5);
         receiptContainer.add(headerTxt);
 
-        this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, -receiptH / 2 + 92, receiptW - 72, p.ink);
+        this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, -receiptH / 2 + 90, receiptW - 72, p.ink);
 
-        // Center Showcase Icon
+        // Center Showcase Icon with warm aura & beveled 16-bit pedestal
         const showcaseY = -receiptH / 2 + 168;
-        const iconBox = this.add
-            .rectangle(0, showcaseY, 124, 124, hexToNumber(p.secondary))
-            .setStrokeStyle(4, hexToNumber(p.ink));
+        if (result.victory && this.textures.exists('fx_glow')) {
+            const halo = this.add
+                .image(0, showcaseY, 'fx_glow')
+                .setTint(hexToNumber(p.accent))
+                .setDisplaySize(188, 188)
+                .setAlpha(0.32);
+            receiptContainer.add(halo);
+            if (!reducedMotion) {
+                this.tweens.add({
+                    targets: halo,
+                    scaleX: halo.scaleX * 1.1,
+                    scaleY: halo.scaleY * 1.1,
+                    alpha: 0.48,
+                    duration: 1100,
+                    yoyo: true,
+                    repeat: -1,
+                    ease: 'Sine.easeInOut'
+                });
+            }
+        }
+        const iconFillNum = hexToNumber(p.secondary);
+        const iconShadow = this.add.rectangle(4, showcaseY + 5, 128, 128, inkCol, 0.28);
+        const iconBox = this.add.rectangle(0, showcaseY, 128, 128, iconFillNum).setStrokeStyle(4, inkCol);
+        const iconHi = this.add.rectangle(0, showcaseY - 58, 118, 5, shiftColorNumber(iconFillNum, 0.38), 0.78);
         const showcaseKey = result.victory ? task.menuIconKey : firstEnemy.spriteKey;
-        const showcaseImg = createEntityDisplay(this, 0, showcaseY, showcaseKey, 92, 92, false);
-        receiptContainer.add([iconBox, showcaseImg]);
+        const showcaseImg = createEntityDisplay(this, 0, showcaseY, showcaseKey, 94, 94, false);
+        receiptContainer.add([iconShadow, iconBox, iconHi, showcaseImg]);
 
-        // Shift Progress Pill (Top-Left of showcase) + Angled Receipt Stamp (Top-Right)
+        // Shift Progress Pill (Top-Left of showcase)
         const doneCount = config.tasks.filter((t) => GameStore.isTaskCompleted(t.id)).length;
         const progressStr = formatCopy(config.ui.copy.taskProgressFormat, {
             done: doneCount,
             total: config.tasks.length
         });
-        const progBox = this.add
-            .rectangle(-receiptW / 2 + 114, showcaseY - 12, 146, 40, hexToNumber(p.accent))
-            .setStrokeStyle(3, hexToNumber(p.ink));
-        const progTxt = this.add
-            .text(-receiptW / 2 + 114, showcaseY - 12, progressStr, {
-                fontFamily: font,
-                fontSize: '14px',
-                fontStyle: 'bold',
-                color: p.ink
-            })
-            .setOrigin(0.5);
-        receiptContainer.add([progBox, progTxt]);
+        const progBadge = createBeveledBadge({
+            scene: this,
+            x: -receiptW / 2 + 114,
+            y: showcaseY - 12,
+            width: 148,
+            height: 44,
+            fillHex: p.accent,
+            inkHex: p.ink,
+            text: progressStr,
+            textColorHex: pickReadableTextColor(p.accent, p.textLight, p.ink),
+            fontFamily: font,
+            fontSize: 15,
+            iconKey: config.ui.icons.starFilled,
+            iconSize: 18,
+            shadowOffset: 3
+        });
+        receiptContainer.add(progBadge.container);
 
+        // Angled Receipt Stamp (Top-Right) with animated slam!
         const stampLabel = result.victory
             ? config.ui.copy.receiptStampVictory
             : config.ui.copy.receiptStampDefeat;
         const stampColor = result.victory ? p.success : p.danger;
-        const stampContainer = this.add
-            .container(receiptW / 2 - 114, showcaseY - 12)
-            .setAngle(-9);
+        const stampX = receiptW / 2 - 114;
+        const stampY = showcaseY - 12;
+        const stampContainer = this.add.container(stampX, stampY).setAngle(-9);
         const stampBorder = this.add
-            .rectangle(0, 0, 146, 42, hexToNumber(stampColor), 1)
-            .setStrokeStyle(4, hexToNumber(p.ink));
+            .rectangle(0, 0, 150, 46, hexToNumber(stampColor), 1)
+            .setStrokeStyle(4, inkCol);
+        const stampInner = this.add
+            .rectangle(0, 0, 138, 34, hexToNumber(stampColor), 0)
+            .setStrokeStyle(2, inkCol, 0.45);
         const stampTxt = this.add
             .text(0, 0, stampLabel, {
                 fontFamily: font,
-                fontSize: '15px',
+                fontSize: '16px',
                 fontStyle: 'bold',
-                color: result.victory ? p.ink : p.textLight
+                color: pickReadableTextColor(stampColor, p.textLight, p.ink)
             })
             .setOrigin(0.5);
-        stampContainer.add([stampBorder, stampTxt]);
+        stampContainer.add([stampBorder, stampInner, stampTxt]);
         receiptContainer.add(stampContainer);
 
         // Headline
@@ -222,19 +268,14 @@ export class ResultScene extends Scene {
                 .setOrigin(0, 0.5);
             const isScoreRow = result.victory && key === labels.score;
             const right = this.add
-                .text(
-                    receiptW / 2 - 44,
-                    rowY,
-                    isScoreRow ? `0 ${labels.scoreUnit}` : val,
-                    {
-                        fontFamily: isScoreRow ? font : bodyFont,
-                        fontSize: isScoreRow ? '22px' : '19px',
-                        fontStyle: 'bold',
-                        color: isScoreRow ? p.primaryDark : p.textPrimary,
-                        align: 'right',
-                        wordWrap: { width: receiptW - 220 }
-                    }
-                )
+                .text(receiptW / 2 - 44, rowY, isScoreRow ? `0 ${labels.scoreUnit}` : val, {
+                    fontFamily: isScoreRow ? font : bodyFont,
+                    fontSize: isScoreRow ? '24px' : '19px',
+                    fontStyle: 'bold',
+                    color: isScoreRow ? p.primaryDark : p.textPrimary,
+                    align: 'right',
+                    wordWrap: { width: receiptW - 220 }
+                })
                 .setOrigin(1, 0.5);
             if (isScoreRow) {
                 scoreValText = right;
@@ -243,17 +284,41 @@ export class ResultScene extends Scene {
             rowY += rowSpacing;
         }
 
+        // Punchy score count-up with pitch-ascending arcade ticks
         if (scoreValText && result.score > 0) {
             const targetScoreText = scoreValText;
+            let lastTickMs = 0;
+            let tickIndex = 0;
             this.tweens.addCounter({
                 from: 0,
                 to: result.score,
-                delay: reducedMotion ? 0 : 120,
-                duration: reducedMotion ? 10 : 340,
+                delay: reducedMotion ? 0 : 180,
+                duration: reducedMotion ? 10 : 420,
                 ease: 'Cubic.easeOut',
                 onUpdate: (tween) => {
                     const current = Math.round(tween.getValue() ?? 0);
                     targetScoreText.setText(`${current} ${labels.scoreUnit}`);
+                    const now = performance.now();
+                    if (!reducedMotion && now - lastTickMs > 58 && current < result.score) {
+                        lastTickMs = now;
+                        AudioManager.playSfx(this, 'sfx_score_tick', {
+                            pitch: Math.min(10, tickIndex * 1.1),
+                            volume: 0.7
+                        });
+                        tickIndex += 1;
+                    }
+                },
+                onComplete: () => {
+                    targetScoreText.setText(`${result.score} ${labels.scoreUnit}`);
+                    if (!reducedMotion) {
+                        this.tweens.add({
+                            targets: targetScoreText,
+                            scale: 1.16,
+                            duration: 95,
+                            yoyo: true,
+                            ease: 'Back.easeOut'
+                        });
+                    }
                 }
             });
         }
@@ -262,24 +327,39 @@ export class ResultScene extends Scene {
 
         // Rank Badge & Comment
         const rankY = Math.min(rowY + 54, receiptH / 2 - 314);
-        const rankTxt = this.add
+        const rankMeasure = this.add
             .text(0, rankY, result.rankTitle, {
                 fontFamily: font,
                 fontSize: '22px',
                 fontStyle: 'bold',
                 color: p.ink
             })
-            .setOrigin(0.5);
-        const rankBox = this.add
-            .rectangle(0, rankY, Math.max(360, Math.min(540, rankTxt.width + 52)), 56, hexToNumber(p.accent))
-            .setStrokeStyle(4, hexToNumber(p.ink));
-        receiptContainer.add([rankBox, rankTxt]);
+            .setVisible(false);
+        const rankW = Math.max(360, Math.min(540, Math.round(rankMeasure.width + 64)));
+        rankMeasure.destroy();
 
-        const commentStr = result.rankComment;
+        const rankBadgeFill = result.victory ? p.accent : p.secondary;
+        const rankBadge = createBeveledBadge({
+            scene: this,
+            x: 0,
+            y: rankY,
+            width: rankW,
+            height: 58,
+            fillHex: rankBadgeFill,
+            inkHex: p.ink,
+            text: result.rankTitle,
+            textColorHex: pickReadableTextColor(rankBadgeFill, p.textLight, p.ink),
+            fontFamily: font,
+            fontSize: 22,
+            shadowOffset: 4
+        });
+        receiptContainer.add(rankBadge.container);
+
         const commentTxt = this.add
-            .text(0, rankY + 60, commentStr, {
+            .text(0, rankY + 62, result.rankComment, {
                 fontFamily: bodyFont,
-                fontSize: '16px',
+                fontSize: '17px',
+                fontStyle: 'bold',
                 color: p.textMuted,
                 align: 'center',
                 lineSpacing: 3,
@@ -288,8 +368,11 @@ export class ResultScene extends Scene {
             .setOrigin(0.5);
         receiptContainer.add(commentTxt);
 
-        // Action Buttons inside receipt bottom
+        // Frictionless 1-Tap Action Buttons inside receipt bottom
+        let isNavigating = false;
         const goBoard = () => {
+            if (isNavigating) return;
+            isNavigating = true;
             AudioManager.playSfx(this, 'sfx_ui_tap');
             if (config.ui.layout.orderBoard.enableOrderBoard) {
                 this.scene.start('OrderBoardScene');
@@ -298,7 +381,9 @@ export class ResultScene extends Scene {
             }
         };
         const replayTask = () => {
-            AudioManager.playSfx(this, 'sfx_ui_tap');
+            if (isNavigating) return;
+            isNavigating = true;
+            AudioManager.playSfx(this, 'sfx_whoosh');
             this.scene.start('BattleScene', { taskId: result.taskId });
         };
         const nextOrderTask = result.victory
@@ -310,10 +395,13 @@ export class ResultScene extends Scene {
               )
             : undefined;
         const goNextOrder = () => {
-            AudioManager.playSfx(this, 'sfx_ui_tap');
+            if (isNavigating) return;
+            isNavigating = true;
+            AudioManager.playSfx(this, 'sfx_whoosh');
             if (nextOrderTask) {
                 this.scene.start('BattleScene', { taskId: nextOrderTask.id });
             } else {
+                isNavigating = false;
                 goBoard();
             }
         };
@@ -329,6 +417,9 @@ export class ResultScene extends Scene {
                 : config.ui.copy.retryButton
             : config.ui.copy.backToBoardButton;
 
+        const primaryAction = result.victory ? (nextOrderTask ? goNextOrder : goBoard) : replayTask;
+        const secondaryAction = result.victory ? (nextOrderTask ? goBoard : replayTask) : goBoard;
+
         const primaryBtn = createNineSliceButton({
             scene: this,
             x: 0,
@@ -339,7 +430,8 @@ export class ResultScene extends Scene {
             label: primaryLabel,
             fontFamily: font,
             fontSize: Math.max(16, config.ui.components.primaryButton.fontSize - 3),
-            onClick: result.victory ? (nextOrderTask ? goNextOrder : goBoard) : replayTask
+            focusColorHex: p.accent,
+            onClick: primaryAction
         });
         receiptContainer.add(primaryBtn.container);
 
@@ -353,9 +445,40 @@ export class ResultScene extends Scene {
             label: secondaryLabel,
             fontFamily: font,
             fontSize: Math.max(15, config.ui.components.secondaryButton.fontSize - 1),
-            onClick: result.victory ? (nextOrderTask ? goBoard : replayTask) : goBoard
+            focusColorHex: p.accent,
+            onClick: secondaryAction
         });
         receiptContainer.add(secondaryBtn.container);
+
+        // Keyboard parity (Enter/Space primary, Escape secondary/board, Tab/Arrows toggle focus)
+        let focusIdx = 0;
+        let kbFocused = false;
+        const syncFocus = () => {
+            primaryBtn.setFocused(kbFocused && focusIdx === 0);
+            secondaryBtn.setFocused(kbFocused && focusIdx === 1);
+        };
+        const onKeyDown = (ev: KeyboardEvent) => {
+            if (ev.key === 'Escape') {
+                ev.preventDefault();
+                goBoard();
+            } else if (ev.key === 'Tab' || ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+                ev.preventDefault();
+                kbFocused = true;
+                focusIdx = focusIdx === 0 ? 1 : 0;
+                syncFocus();
+            } else if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                if (kbFocused && focusIdx === 1) {
+                    secondaryAction();
+                } else {
+                    primaryAction();
+                }
+            }
+        };
+        this.input.keyboard?.on('keydown', onKeyDown);
+        this.events.once('shutdown', () => {
+            this.input.keyboard?.off('keydown', onKeyDown);
+        });
 
         // Footer Note
         if (config.ui.copy.receiptFooter) {
@@ -363,7 +486,10 @@ export class ResultScene extends Scene {
                 .text(w / 2, h - 28 - safe.bottom, config.ui.copy.receiptFooter, {
                     fontFamily: bodyFont,
                     fontSize: '14px',
+                    fontStyle: 'bold',
                     color: p.textLight,
+                    stroke: p.ink,
+                    strokeThickness: 4,
                     align: 'center',
                     wordWrap: { width: w - 60 }
                 })
@@ -371,16 +497,119 @@ export class ResultScene extends Scene {
                 .setDepth(5);
         }
 
-        // Slide-in entrance animation (cross-fade only under Reduce Motion)
+        // Peak-End Thermal Receipt Entrance + Animated Stamp Slam + Victory Confetti Burst
         receiptContainer.setAlpha(0);
-        receiptContainer.y = reducedMotion ? receiptCenterY : receiptCenterY - 48;
+        if (reducedMotion) {
+            stampContainer.setAlpha(0);
+            this.tweens.add({
+                targets: [receiptContainer, stampContainer],
+                alpha: 1,
+                duration: 120,
+                ease: 'Quad.easeOut'
+            });
+            return;
+        }
+
+        // Subtle printer feed clicks while receipt slides in
+        AudioManager.playSfx(this, 'sfx_print_tick', { pitch: -1, volume: 0.55 });
+        this.time.delayedCall(75, () => AudioManager.playSfx(this, 'sfx_print_tick', { pitch: 0.5, volume: 0.55 }));
+        this.time.delayedCall(150, () => AudioManager.playSfx(this, 'sfx_print_tick', { pitch: 1.5, volume: 0.55 }));
+
+        stampContainer.setAlpha(0).setScale(2.15).setAngle(-18);
+        receiptContainer.y = receiptCenterY - 64;
         this.tweens.add({
             targets: receiptContainer,
             y: receiptCenterY,
             alpha: 1,
-            duration: reducedMotion ? 120 : 220,
-            ease: reducedMotion ? 'Quad.easeOut' : 'Back.easeOut'
+            duration: 240,
+            ease: 'Back.easeOut',
+            onComplete: () => {
+                // Stamp slam!
+                this.tweens.add({
+                    targets: stampContainer,
+                    alpha: 1,
+                    scale: 1,
+                    angle: -9,
+                    duration: 145,
+                    ease: 'Cubic.easeIn',
+                    onComplete: () => {
+                        AudioManager.playSfx(this, 'sfx_stamp');
+                        triggerHaptic(config, result.victory ? [14, 18, 20] : 16);
+                        this.cameras.main.shake(75, 0.004);
+                        this.spawnStampDust(
+                            w / 2 + stampX * receiptScale,
+                            receiptCenterY + stampY * receiptScale,
+                            stampColor
+                        );
+                        if (result.victory) {
+                            this.spawnVictoryConfetti(w, receiptCenterY - receiptH * receiptScale * 0.25);
+                        }
+                    }
+                });
+            }
         });
+    }
+
+    private spawnStampDust(x: number, y: number, colorHex: string): void {
+        const key = this.textures.exists('fx_puff') ? 'fx_puff' : 'fx_pixel_particle';
+        const tint = hexToNumber(colorHex);
+        for (let i = 0; i < 6; i++) {
+            const angle = ((Math.PI * 2) / 6) * i + 0.2;
+            const puff = this.add.image(x, y, key).setTint(tint).setScale(0.9).setAlpha(0.75).setDepth(12);
+            this.tweens.add({
+                targets: puff,
+                x: x + Math.cos(angle) * 44,
+                y: y + Math.sin(angle) * 26,
+                scale: 1.4,
+                alpha: 0,
+                duration: 280,
+                ease: 'Quad.easeOut',
+                onComplete: () => puff.destroy()
+            });
+        }
+    }
+
+    private spawnVictoryConfetti(w: number, originY: number): void {
+        const p = GameStore.getConfig().theme.palette;
+        const colors = [p.accent, p.primary, p.success, p.secondary, p.cardBuff];
+        const confettiKey = this.textures.exists('fx_confetti') ? 'fx_confetti' : 'fx_pixel_particle';
+        const starKey = this.textures.exists('fx_star') ? 'fx_star' : 'fx_pixel_particle';
+
+        for (let i = 0; i < 20; i++) {
+            const isStar = i % 4 === 0;
+            const startX = w / 2 + (Math.random() - 0.5) * 220;
+            const tint = hexToNumber(colors[i % colors.length]);
+            const piece = this.add
+                .image(startX, originY, isStar ? starKey : confettiKey)
+                .setTint(tint)
+                .setScale(isStar ? 1.4 : 1.7)
+                .setAngle(Math.random() * 360)
+                .setDepth(14);
+
+            const driftX = (Math.random() - 0.5) * 420;
+            const peakY = originY - 120 - Math.random() * 140;
+            const fallY = originY + 260 + Math.random() * 200;
+
+            this.tweens.add({
+                targets: piece,
+                x: startX + driftX,
+                y: peakY,
+                angle: piece.angle + (Math.random() > 0.5 ? 240 : -240),
+                duration: 340 + Math.random() * 160,
+                ease: 'Cubic.easeOut',
+                onComplete: () => {
+                    this.tweens.add({
+                        targets: piece,
+                        y: fallY,
+                        alpha: 0,
+                        angle: piece.angle + (Math.random() > 0.5 ? 260 : -260),
+                        duration: 620 + Math.random() * 260,
+                        ease: 'Quad.easeIn',
+                        onComplete: () => piece.destroy()
+                    });
+                }
+            });
+        }
     }
 
     private drawDashedLine(

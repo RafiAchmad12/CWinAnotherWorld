@@ -1,15 +1,20 @@
 import { GameObjects, Input, Math as PhaserMath, Scene, TintModes } from 'phaser';
 import { formatCopy, hexToNumber } from '../config/ConfigLoader';
 import {
+    createAtmosphereVignette,
     createEntityDisplay,
     createNineSliceButton,
     createPanel,
+    createSegmentedHpBar,
     fadeInScene,
+    pickReadableTextColor,
     playEntityAnim,
     prefersReducedMotion,
     resolveBodyFontFamily,
     resolveFontFamily,
+    SegmentedHpBarHandle,
     setInteractiveWithMinHitArea,
+    shiftColorNumber,
     ThemedButtonHandle,
     triggerHaptic
 } from '../graphics/ThemedUI';
@@ -104,10 +109,7 @@ export class BattleScene extends Scene {
     private heroSprite!: GameObjects.Sprite;
     private heroBaseX = 185;
     private heroBaseY = 0;
-    private heroHpFill!: GameObjects.Rectangle;
-    private heroHpTrail!: GameObjects.Rectangle;
-    private lastHeroHpW = 232;
-    private heroHpText!: GameObjects.Text;
+    private heroHpBar!: SegmentedHpBarHandle;
     private heroShieldBadge!: GameObjects.Container;
     private heroShieldText!: GameObjects.Text;
     private heroBuffBadge!: GameObjects.Container;
@@ -118,16 +120,15 @@ export class BattleScene extends Scene {
     private enemyBaseX = 535;
     private enemyBaseY = 0;
     private enemyNameText!: GameObjects.Text;
-    private enemyHpFill!: GameObjects.Rectangle;
-    private enemyHpTrail!: GameObjects.Rectangle;
-    private lastEnemyHpW = 232;
-    private enemyHpText!: GameObjects.Text;
+    private enemyHpBar!: SegmentedHpBarHandle;
     private enemyShieldBadge!: GameObjects.Container;
     private enemyShieldText!: GameObjects.Text;
 
     // Intent & Tooltip
     private intentContainer!: GameObjects.Container;
+    private intentGlow?: GameObjects.Image;
     private intentBg!: GameObjects.Rectangle;
+    private intentHi!: GameObjects.Rectangle;
     private intentIcon!: GameObjects.Image;
     private intentValueText!: GameObjects.Text;
     private intentPulseTween?: Phaser.Tweens.Tween;
@@ -155,6 +156,7 @@ export class BattleScene extends Scene {
     private lastDropZoneInPlay: boolean | null = null;
     private ambientMotes: AmbientMote[] = [];
     private lastHandSignature = '';
+    private shouldAnimateHandDeal = false;
 
     constructor() {
         super('BattleScene');
@@ -204,8 +206,7 @@ export class BattleScene extends Scene {
         this.endTurnArmTimer = undefined;
         this.autoEndTurnTimer = undefined;
         this.intentPulseTween = undefined;
-        this.lastHeroHpW = 232;
-        this.lastEnemyHpW = 232;
+        this.shouldAnimateHandDeal = !isLiveSyncRestore;
 
         const w = this.scale.width || config.render.logicalWidth;
         const h = this.scale.height || config.render.logicalHeight;
@@ -256,7 +257,7 @@ export class BattleScene extends Scene {
     }
 
     public update(time: number, delta: number): void {
-        if (this.ambientMotes.length === 0) return;
+        if (this.ambientMotes.length === 0 || prefersReducedMotion()) return;
         const dt = Math.min(0.05, delta * 0.001);
         const t = time * 0.001;
         for (let i = 0; i < this.ambientMotes.length; i++) {
@@ -323,19 +324,9 @@ export class BattleScene extends Scene {
             fontFamily: font,
             iconKey: config.ui.icons.back,
             iconSize: 28,
+            focusColorHex: p.accent,
             onClick: () => {
-                if (this.isAnimating || this.exitConfirmOverlay) return;
-                AudioManager.playSfx(this, 'sfx_ui_tap');
-                const state = this.engine.getState();
-                if (state.status === 'PLAYER_TURN' && (state.turn > 1 || state.heroHp < state.heroMaxHp || state.energy < state.maxEnergy)) {
-                    this.openExitConfirmModal();
-                    return;
-                }
-                if (config.ui.layout.orderBoard.enableOrderBoard) {
-                    this.scene.start('OrderBoardScene');
-                } else {
-                    this.scene.start('TitleScene');
-                }
+                this.requestExitBattle();
             }
         });
         if (backBtn.icon) backBtn.icon.setX(0);
@@ -346,10 +337,15 @@ export class BattleScene extends Scene {
         // Target Pill (centered cleanly when turn pill is hidden)
         const targetX = showTurnPill ? 288 : w / 2;
         const targetW = showTurnPill ? 292 : 420;
+        const panelFillNum = hexToNumber(p.panelBg);
+        this.add.rectangle(targetX + 3, cy + 4, targetW, 72, hexToNumber(p.ink), 0.38).setDepth(10.5);
         this.add
-            .rectangle(targetX, cy, targetW, 72, hexToNumber(p.panelBg))
+            .rectangle(targetX, cy, targetW, 72, panelFillNum)
             .setStrokeStyle(4, hexToNumber(p.ink))
             .setDepth(11);
+        this.add
+            .rectangle(targetX, cy - 30, targetW - 10, 4, shiftColorNumber(panelFillNum, 0.35), 0.75)
+            .setDepth(11.2);
         this.targetPillText = this.add
             .text(targetX, cy, '', {
                 fontFamily: resolveBodyFontFamily(config),
@@ -395,11 +391,12 @@ export class BattleScene extends Scene {
             fontFamily: font,
             iconKey: soundKey(),
             iconSize: 28,
+            focusColorHex: p.accent,
             onClick: () => {
                 AudioManager.unlock();
                 GameStore.toggleSound();
                 AudioManager.syncSoundState(this, config);
-                AudioManager.playSfx(this, 'sfx_ui_tap');
+                AudioManager.playSfx(this, 'sfx_ui_toggle');
                 if (this.soundBtn.icon) {
                     this.soundBtn.icon.setTexture(soundKey());
                 }
@@ -443,8 +440,9 @@ export class BattleScene extends Scene {
             g.fillRect(0, floorY, w, 6);
         }
 
-        // Dynamic living environmental motion per biome
+        // Dynamic living environmental motion per biome + subtle vignette framing
         this.spawnStageAmbientFx(w, bgKey, task.stageOverride?.ambientFx);
+        createAtmosphereVignette(this, 4.5, 0.18);
 
         // Bottom stage border
         this.add.rectangle(w / 2, this.stripTopY - 2, w, 4, hexToNumber(p.ink)).setDepth(5);
@@ -453,6 +451,7 @@ export class BattleScene extends Scene {
         const unitBottomY = this.stageTopY + this.stageHeight - (config.ui.layout.battle.showHelperStrip ? 152 : 94);
         this.heroBaseY = unitBottomY - 88;
         this.enemyBaseY = unitBottomY - 88;
+        const reducedMotion = prefersReducedMotion();
 
         // Hero Unit + Ground Shadow + Active Turn Ring
         this.heroContainer = this.add.container(this.heroBaseX, this.heroBaseY).setDepth(6);
@@ -467,55 +466,60 @@ export class BattleScene extends Scene {
             0,
             config.hero.spriteKey,
             156 * heroScale,
-            156 * heroScale
+            156 * heroScale,
+            !reducedMotion
         );
         this.heroContainer.add([this.heroTurnRing, heroGroundShadow, this.heroSprite]);
 
-        this.tweens.add({
-            targets: this.heroSprite,
-            y: -6,
-            duration: 500,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Stepped',
-            easeParams: [2]
-        });
+        if (!reducedMotion) {
+            this.tweens.add({
+                targets: this.heroSprite,
+                y: -6,
+                duration: 500,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Stepped',
+                easeParams: [2]
+            });
+        }
 
         // Hero Buff Aura Badge (Visible when Next Attack Multiplier > 1)
         this.heroBuffBadge = this.add.container(-58, -78).setDepth(8).setVisible(false);
         const hBuffBg = this.add
-            .rectangle(0, 0, 96, 32, hexToNumber(p.cardBuff))
+            .rectangle(0, 0, 96, 34, hexToNumber(p.cardBuff))
             .setStrokeStyle(3, hexToNumber(p.ink));
+        const hBuffHi = this.add.rectangle(0, -12, 86, 4, shiftColorNumber(hexToNumber(p.cardBuff), 0.35), 0.7);
         const hBuffIcon = this.add.image(-28, 0, config.ui.icons.buff).setDisplaySize(20, 20);
         this.heroBuffText = this.add
             .text(12, 0, '2x', {
                 fontFamily: font,
                 fontSize: '14px',
                 fontStyle: 'bold',
-                color: p.ink
+                color: pickReadableTextColor(p.cardBuff, p.textLight, p.ink)
             })
             .setOrigin(0.5);
-        this.heroBuffBadge.add([hBuffBg, hBuffIcon, this.heroBuffText]);
+        this.heroBuffBadge.add([hBuffBg, hBuffHi, hBuffIcon, this.heroBuffText]);
         this.heroContainer.add(this.heroBuffBadge);
 
         // Hero Shield Badge
         this.heroShieldBadge = this.add.container(64, 42).setDepth(8).setVisible(false);
         const hShieldBg = this.add
-            .rectangle(0, 0, 84, 34, hexToNumber(p.shieldBar))
+            .rectangle(0, 0, 86, 36, hexToNumber(p.shieldBar))
             .setStrokeStyle(3, hexToNumber(p.ink));
+        const hShieldHi = this.add.rectangle(0, -13, 76, 4, shiftColorNumber(hexToNumber(p.shieldBar), 0.35), 0.7);
         const hShieldIcon = this.add.image(-22, 0, config.ui.icons.shield).setDisplaySize(22, 22);
         this.heroShieldText = this.add
             .text(12, 0, '0', {
                 fontFamily: font,
                 fontSize: '15px',
                 fontStyle: 'bold',
-                color: p.textLight
+                color: pickReadableTextColor(p.shieldBar, p.textLight, p.ink)
             })
             .setOrigin(0.5);
-        this.heroShieldBadge.add([hShieldBg, hShieldIcon, this.heroShieldText]);
+        this.heroShieldBadge.add([hShieldBg, hShieldHi, hShieldIcon, this.heroShieldText]);
         this.heroContainer.add(this.heroShieldBadge);
 
-        // Hero Name + HP Bar (Larger 38px bar + 18px legible readout)
+        // Hero Name + Modern 16-Bit Segmented HP Bar
         const heroBarY = unitBottomY + 48;
         this.add
             .text(this.heroBaseX, heroBarY - 34, config.hero.name, {
@@ -529,29 +533,17 @@ export class BattleScene extends Scene {
             .setOrigin(0.5)
             .setDepth(6);
 
-        this.add
-            .rectangle(this.heroBaseX, heroBarY, 240, 38, hexToNumber(p.bgDark))
-            .setStrokeStyle(4, hexToNumber(p.ink))
-            .setDepth(6);
-        this.heroHpTrail = this.add
-            .rectangle(this.heroBaseX - 116, heroBarY, 232, 30, hexToNumber(p.accent))
-            .setOrigin(0, 0.5)
-            .setDepth(6.5);
-        this.heroHpFill = this.add
-            .rectangle(this.heroBaseX - 116, heroBarY, 232, 30, hexToNumber(p.hpBarHero))
-            .setOrigin(0, 0.5)
-            .setDepth(7);
-        this.heroHpText = this.add
-            .text(this.heroBaseX, heroBarY, '', {
-                fontFamily: font,
-                fontSize: '18px',
-                fontStyle: 'bold',
-                color: p.textLight,
-                stroke: p.ink,
-                strokeThickness: 4
-            })
-            .setOrigin(0.5)
-            .setDepth(8);
+        this.heroHpBar = createSegmentedHpBar({
+            scene: this,
+            x: this.heroBaseX,
+            y: heroBarY,
+            width: 240,
+            height: 38,
+            palette: p,
+            fillHex: p.hpBarHero,
+            fontFamily: font,
+            depth: 7
+        });
 
         // Enemy Unit + Ground Shadow + Active Turn Ring
         this.enemyContainer = this.add.container(this.enemyBaseX, this.enemyBaseY).setDepth(6);
@@ -567,43 +559,59 @@ export class BattleScene extends Scene {
             0,
             this.engine.getState().wave.enemyDef.spriteKey,
             156 * enemyScale,
-            156 * enemyScale
+            156 * enemyScale,
+            !reducedMotion
         );
         this.enemyContainer.add([this.enemyTurnRing, enemyGroundShadow, this.enemySprite]);
 
-        this.tweens.add({
-            targets: this.enemySprite,
-            y: -6,
-            duration: 540,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Stepped',
-            easeParams: [2]
-        });
+        if (!reducedMotion) {
+            this.tweens.add({
+                targets: this.enemySprite,
+                y: -6,
+                duration: 540,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Stepped',
+                easeParams: [2]
+            });
+        }
 
         // Enemy Shield Badge
         this.enemyShieldBadge = this.add.container(-64, 42).setDepth(8).setVisible(false);
         const eShieldBg = this.add
-            .rectangle(0, 0, 84, 34, hexToNumber(p.shieldBar))
+            .rectangle(0, 0, 86, 36, hexToNumber(p.shieldBar))
             .setStrokeStyle(3, hexToNumber(p.ink));
+        const eShieldHi = this.add.rectangle(0, -13, 76, 4, shiftColorNumber(hexToNumber(p.shieldBar), 0.35), 0.7);
         const eShieldIcon = this.add.image(-22, 0, config.ui.icons.shield).setDisplaySize(22, 22);
         this.enemyShieldText = this.add
             .text(12, 0, '0', {
                 fontFamily: font,
                 fontSize: '15px',
                 fontStyle: 'bold',
-                color: p.textLight
+                color: pickReadableTextColor(p.shieldBar, p.textLight, p.ink)
             })
             .setOrigin(0.5);
-        this.enemyShieldBadge.add([eShieldBg, eShieldIcon, this.enemyShieldText]);
+        this.enemyShieldBadge.add([eShieldBg, eShieldHi, eShieldIcon, this.enemyShieldText]);
         this.enemyContainer.add(this.enemyShieldBadge);
 
-        // Enemy Intent Pill (Tappable for tooltip; includes icon + value + short tag)
+        // Enemy Intent Pill (Tappable for tooltip; beveled + heavy-attack glow telegraph)
         this.intentContainer = this.add.container(this.enemyBaseX, this.enemyBaseY - 118).setDepth(12);
+        const intentShadow = this.add.rectangle(3, 4, 152, 48, hexToNumber(p.ink), 0.45);
+        this.intentGlow = this.textures.exists('fx_glow')
+            ? this.add
+                  .image(0, 0, 'fx_glow')
+                  .setTint(hexToNumber(p.danger))
+                  .setDisplaySize(196, 92)
+                  .setAlpha(0.45)
+                  .setVisible(false)
+            : undefined;
         this.intentBg = this.add
-            .rectangle(0, 0, 146, 46, hexToNumber(p.danger))
+            .rectangle(0, 0, 152, 48, hexToNumber(p.danger))
             .setStrokeStyle(4, hexToNumber(p.ink));
-        this.intentIcon = this.add.image(-44, 0, config.ui.icons.intentAttack).setDisplaySize(26, 26);
+        this.intentHi = this.add
+            .rectangle(0, -18, 142, 4, shiftColorNumber(hexToNumber(p.danger), 0.35), 0.72)
+            .setOrigin(0.5);
+        this.intentIcon = this.add.image(-46, 0, config.ui.icons.intentAttack).setDisplaySize(26, 26);
         this.intentValueText = this.add
             .text(14, 0, '', {
                 fontFamily: font,
@@ -611,23 +619,32 @@ export class BattleScene extends Scene {
                 fontStyle: 'bold',
                 color: p.textLight,
                 stroke: p.ink,
-                strokeThickness: 3
+                strokeThickness: 4
             })
             .setOrigin(0.5);
         const intentHintDot = this.add
-            .rectangle(68, -18, 22, 22, hexToNumber(p.accent))
+            .rectangle(70, -19, 24, 24, hexToNumber(p.accent))
             .setStrokeStyle(2, hexToNumber(p.ink));
         const intentHintTxt = this.add
-            .text(68, -18, '?', {
+            .text(70, -19, '?', {
                 fontFamily: font,
                 fontSize: '13px',
                 fontStyle: 'bold',
-                color: p.ink
+                color: pickReadableTextColor(p.accent, p.textLight, p.ink)
             })
             .setOrigin(0.5);
-        this.intentContainer.add([this.intentBg, this.intentIcon, this.intentValueText, intentHintDot, intentHintTxt]);
-        this.intentContainer.setSize(152, 60);
-        setInteractiveWithMinHitArea(this.intentContainer, 152, 60);
+        if (this.intentGlow) this.intentContainer.add(this.intentGlow);
+        this.intentContainer.add([
+            intentShadow,
+            this.intentBg,
+            this.intentHi,
+            this.intentIcon,
+            this.intentValueText,
+            intentHintDot,
+            intentHintTxt
+        ]);
+        this.intentContainer.setSize(156, 60);
+        setInteractiveWithMinHitArea(this.intentContainer, 156, 60);
         this.intentContainer.on('pointerup', () => {
             AudioManager.playSfx(this, 'sfx_ui_tap');
             if (this.intentTooltipContainer.visible) {
@@ -675,7 +692,7 @@ export class BattleScene extends Scene {
             .setOrigin(0.5);
         this.inspectPreviewBadge.add([this.inspectPreviewBg, this.inspectPreviewText]);
 
-        // Enemy Name + HP Bar (Larger 38px bar + 18px legible readout)
+        // Enemy Name + Modern 16-Bit Segmented HP Bar
         this.enemyNameText = this.add
             .text(this.enemyBaseX, heroBarY - 34, '', {
                 fontFamily: font,
@@ -688,29 +705,17 @@ export class BattleScene extends Scene {
             .setOrigin(0.5)
             .setDepth(6);
 
-        this.add
-            .rectangle(this.enemyBaseX, heroBarY, 240, 38, hexToNumber(p.bgDark))
-            .setStrokeStyle(4, hexToNumber(p.ink))
-            .setDepth(6);
-        this.enemyHpTrail = this.add
-            .rectangle(this.enemyBaseX - 116, heroBarY, 232, 30, hexToNumber(p.accent))
-            .setOrigin(0, 0.5)
-            .setDepth(6.5);
-        this.enemyHpFill = this.add
-            .rectangle(this.enemyBaseX - 116, heroBarY, 232, 30, hexToNumber(p.hpBarEnemy))
-            .setOrigin(0, 0.5)
-            .setDepth(7);
-        this.enemyHpText = this.add
-            .text(this.enemyBaseX, heroBarY, '', {
-                fontFamily: font,
-                fontSize: '18px',
-                fontStyle: 'bold',
-                color: p.textLight,
-                stroke: p.ink,
-                strokeThickness: 4
-            })
-            .setOrigin(0.5)
-            .setDepth(8);
+        this.enemyHpBar = createSegmentedHpBar({
+            scene: this,
+            x: this.enemyBaseX,
+            y: heroBarY,
+            width: 240,
+            height: 38,
+            palette: p,
+            fillHex: p.hpBarEnemy,
+            fontFamily: font,
+            depth: 7
+        });
 
         // Optional Helper Prompt Strip (High-contrast espresso + gold border + 16px text)
         if (config.ui.layout.battle.showHelperStrip) {
@@ -749,52 +754,74 @@ export class BattleScene extends Scene {
         const minY = stageTop + 28;
         const maxY = stageTop + Math.round(stageH * 0.72);
         const ambientLayer = this.add.container(0, 0).setDepth(3);
-        const moteCount = 6;
+
+        // Subtle atmospheric sunbeams on forest/meadow stages for distinct biome mood
+        if ((mode === 'fireflies' || mode === 'breeze') && this.textures.exists('fx_light_shaft')) {
+            const beamColor = hexToNumber(mode === 'fireflies' ? p.secondary : p.accent);
+            for (let b = 0; b < 2; b++) {
+                const beam = this.add
+                    .image(160 + b * 360, stageTop + stageH * 0.36, 'fx_light_shaft')
+                    .setTint(beamColor)
+                    .setDisplaySize(130, stageH * 0.74)
+                    .setAngle(mode === 'fireflies' ? -12 : 10)
+                    .setAlpha(mode === 'fireflies' ? 0.14 : 0.12);
+                ambientLayer.add(beam);
+            }
+        }
+
+        const pickFxTex = (preferred: string): string =>
+            this.textures.exists(preferred) ? preferred : 'fx_pixel_particle';
+        const moteCount = 8;
 
         for (let i = 0; i < moteCount; i++) {
-            const x = 48 + ((i * 112) % (w - 96));
-            const y = minY + ((i * 67) % Math.max(40, maxY - minY));
+            const x = 44 + ((i * 94) % (w - 88));
+            const y = minY + ((i * 61) % Math.max(40, maxY - minY));
+            let texKey = pickFxTex('fx_puff');
             let color = hexToNumber(p.secondary);
-            let scale = 1.6;
-            let vx = 0;
+            let scale = 0.9;
+            let vx = 4;
             let vy = -18;
-            let baseAlpha = 0.4;
-            let pulseSpeed = 2.2;
+            let baseAlpha = 0.38;
+            let pulseSpeed = 2.0;
             let spinSpeed = 0;
 
             if (mode === 'fireflies') {
-                color = hexToNumber(i % 2 === 0 ? p.shieldBar : p.cardUtility);
-                scale = 2.0;
+                texKey = pickFxTex('fx_spark');
+                color = hexToNumber(i % 2 === 0 ? p.accent : p.hpBarHero);
+                scale = 1.15;
                 vx = i % 2 === 0 ? 12 : -12;
                 vy = -8;
-                baseAlpha = 0.75;
-                pulseSpeed = 2.6;
+                baseAlpha = 0.82;
+                pulseSpeed = 2.8;
             } else if (mode === 'dust') {
+                texKey = 'fx_pixel_particle';
                 color = hexToNumber(i % 2 === 0 ? p.accent : p.primary);
-                scale = 1.5;
-                vx = 36 + (i % 3) * 10;
+                scale = 1.45;
+                vx = 38 + (i % 3) * 10;
                 vy = -4;
                 baseAlpha = 0.45;
                 pulseSpeed = 1.5;
             } else if (mode === 'breeze') {
+                texKey = pickFxTex('fx_leaf');
                 color = hexToNumber(i % 2 === 0 ? p.hpBarHero : p.accent);
-                scale = 1.7;
+                scale = 1.25;
                 vx = -(38 + (i % 3) * 12);
                 vy = 18;
-                baseAlpha = 0.72;
+                baseAlpha = 0.78;
                 pulseSpeed = 0;
-                spinSpeed = 65;
+                spinSpeed = 75;
             } else if (mode === 'embers') {
+                texKey = pickFxTex('fx_ember');
                 color = hexToNumber(i % 2 === 0 ? p.accent : p.hpBarEnemy);
-                scale = i % 2 === 0 ? 1.8 : 1.3;
-                vx = i % 2 === 0 ? 10 : -10;
-                vy = -(28 + (i % 3) * 10);
-                baseAlpha = 0.85;
-                pulseSpeed = 3.2;
+                scale = i % 2 === 0 ? 1.65 : 1.2;
+                vx = i % 2 === 0 ? 12 : -12;
+                vy = -(30 + (i % 3) * 12);
+                baseAlpha = 0.88;
+                pulseSpeed = 3.4;
             }
 
             const sprite = this.add
-                .image(x, y, 'fx_pixel_particle')
+                .image(x, y, texKey)
                 .setTint(color)
                 .setScale(scale)
                 .setAlpha(baseAlpha);
@@ -930,14 +957,16 @@ export class BattleScene extends Scene {
             })
             .setOrigin(0.5);
         this.coachBanner.add([coachBg, this.coachText]);
-        this.tweens.add({
-            targets: this.coachBanner,
-            y: coachBaseY - 6,
-            duration: 620,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.easeInOut'
-        });
+        if (!prefersReducedMotion()) {
+            this.tweens.add({
+                targets: this.coachBanner,
+                y: coachBaseY - 6,
+                duration: 620,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut'
+            });
+        }
     }
 
     private buildHandZone(w: number): void {
@@ -1067,65 +1096,35 @@ export class BattleScene extends Scene {
         this.enemyTurnLockBanner.setVisible(state.status === 'ENEMY_TURN');
         this.enemyTurnLockText.setText(config.ui.copy.enemyTurnLockLabel);
 
-        // Hero Bars & Shield (with trailing damage bar)
-        const heroPct = Math.max(0, Math.min(1, state.heroHp / state.heroMaxHp));
-        const nextHeroW = Math.max(0, Math.round(232 * heroPct));
-        this.heroHpFill.setDisplaySize(nextHeroW, 30);
-        if (nextHeroW < this.lastHeroHpW) {
-            this.tweens.killTweensOf(this.heroHpTrail);
-            this.heroHpTrail.setDisplaySize(this.lastHeroHpW, 30);
-            this.tweens.add({
-                targets: this.heroHpTrail,
-                displayWidth: nextHeroW,
-                delay: 110,
-                duration: 340,
-                ease: 'Cubic.easeOut'
-            });
-        } else {
-            this.tweens.killTweensOf(this.heroHpTrail);
-            this.heroHpTrail.setDisplaySize(nextHeroW, 30);
-        }
-        this.lastHeroHpW = nextHeroW;
+        // Hero Bars & Shield (with modern 16-bit segmented HP bar)
         const hpPfx = config.ui.copy.hpPrefix ? `${config.ui.copy.hpPrefix} ` : '';
-        this.heroHpText.setText(`${hpPfx}${state.heroHp}/${state.heroMaxHp}`);
+        this.heroHpBar.update(state.heroHp, state.heroMaxHp, `${hpPfx}${state.heroHp}/${state.heroMaxHp}`);
         this.heroShieldBadge.setVisible(state.heroShield > 0);
         this.heroShieldText.setText(String(state.heroShield));
 
-        // Enemy Sprite, Name, Bars & Shield (with trailing damage bar)
+        // Enemy Sprite, Name, Bars & Shield
         const enemyDef = state.wave.enemyDef;
-        const enemyPct = Math.max(0, Math.min(1, state.wave.enemyHp / state.wave.enemyMaxHp));
-        const nextEnemyW = Math.max(0, Math.round(232 * enemyPct));
+        let enemySwapped = false;
         if (this.enemySprite.texture.key !== enemyDef.spriteKey) {
+            enemySwapped = true;
             this.enemySprite.setTexture(enemyDef.spriteKey);
             const enemyScale = config.ui.layout.battle.enemyScale;
             this.enemySprite.setDisplaySize(156 * enemyScale, 156 * enemyScale);
-            playEntityAnim(this, this.enemySprite, enemyDef.spriteKey, 'idle');
-            this.tweens.killTweensOf(this.enemyHpTrail);
-            this.enemyHpTrail.setDisplaySize(nextEnemyW, 30);
-            this.lastEnemyHpW = nextEnemyW;
+            if (!prefersReducedMotion()) {
+                playEntityAnim(this, this.enemySprite, enemyDef.spriteKey, 'idle');
+            }
         }
         this.enemyNameText.setText(enemyDef.name);
-        this.enemyHpFill.setDisplaySize(nextEnemyW, 30);
-        if (nextEnemyW < this.lastEnemyHpW) {
-            this.tweens.killTweensOf(this.enemyHpTrail);
-            this.enemyHpTrail.setDisplaySize(this.lastEnemyHpW, 30);
-            this.tweens.add({
-                targets: this.enemyHpTrail,
-                displayWidth: nextEnemyW,
-                delay: 110,
-                duration: 340,
-                ease: 'Cubic.easeOut'
-            });
-        } else {
-            this.tweens.killTweensOf(this.enemyHpTrail);
-            this.enemyHpTrail.setDisplaySize(nextEnemyW, 30);
-        }
-        this.lastEnemyHpW = nextEnemyW;
-        this.enemyHpText.setText(`${hpPfx}${state.wave.enemyHp}/${state.wave.enemyMaxHp}`);
+        this.enemyHpBar.update(
+            state.wave.enemyHp,
+            state.wave.enemyMaxHp,
+            `${hpPfx}${state.wave.enemyHp}/${state.wave.enemyMaxHp}`,
+            !enemySwapped
+        );
         this.enemyShieldBadge.setVisible(state.wave.enemyShield > 0);
         this.enemyShieldText.setText(String(state.wave.enemyShield));
 
-        // Enemy Intent (icon + value + colorblind-safe short tag)
+        // Enemy Intent (icon + value + colorblind-safe short tag + heavy-attack danger glow)
         const intent = state.wave.currentIntent;
         const intentColor =
             intent.type === 'BLOCK'
@@ -1134,7 +1133,9 @@ export class BattleScene extends Scene {
                   ? p.primaryDark
                   : p.danger;
         const intentTag = config.ui.copy.intentShortTags[intent.type];
-        this.intentBg.setFillStyle(hexToNumber(intentColor));
+        const intentColNum = hexToNumber(intentColor);
+        this.intentBg.setFillStyle(intentColNum);
+        this.intentHi.setFillStyle(shiftColorNumber(intentColNum, 0.35), 0.72);
         this.intentIcon.setTexture(intent.iconKey);
         this.intentValueText.setText(`${intent.value} ${intentTag}`);
 
@@ -1143,10 +1144,12 @@ export class BattleScene extends Scene {
             this.intentPulseTween = undefined;
             this.intentContainer.setScale(1);
         }
-        if (intent.type === 'HEAVY_ATTACK') {
+        const isHeavyIntent = intent.type === 'HEAVY_ATTACK';
+        this.intentGlow?.setVisible(isHeavyIntent);
+        if (isHeavyIntent && !prefersReducedMotion()) {
             this.intentPulseTween = this.tweens.add({
                 targets: this.intentContainer,
-                scale: 1.08,
+                scale: 1.07,
                 duration: 420,
                 yoyo: true,
                 repeat: -1,
@@ -1206,7 +1209,7 @@ export class BattleScene extends Scene {
                 this.endTurnBtn.clearTintColor();
             }
         }
-        if (shouldPulse) {
+        if (shouldPulse && !prefersReducedMotion()) {
             this.endTurnPulseTween = this.tweens.add({
                 targets: this.endTurnBtn.container,
                 scale: 1.05,
@@ -1333,6 +1336,12 @@ export class BattleScene extends Scene {
         const spacing = count <= 1 ? 0 : Math.min(layout.fanSpacingPx, maxSpan / (count - 1));
         const baseY = this.handTopY + Math.round(this.handHeight * 0.44);
 
+        const shouldDealAnim = this.shouldAnimateHandDeal && !prefersReducedMotion();
+        this.shouldAnimateHandDeal = false;
+        if (shouldDealAnim && state.hand.length > 0 && state.status === 'PLAYER_TURN') {
+            AudioManager.playSfx(this, 'sfx_card_draw', { volume: 0.75 });
+        }
+
         state.hand.forEach((cardInstance, idx) => {
             const t = idx - (count - 1) / 2;
             const cx = w / 2 + t * spacing;
@@ -1353,7 +1362,46 @@ export class BattleScene extends Scene {
             );
             this.handCardEntries.push(entry);
             this.handContainer.add(entry.container);
+
+            if (shouldDealAnim) {
+                const targetY = entry.baseY;
+                const targetAlpha = entry.container.alpha;
+                entry.container.setY(targetY + 46).setAlpha(0);
+                this.tweens.add({
+                    targets: entry.container,
+                    y: targetY,
+                    alpha: targetAlpha,
+                    delay: idx * 28,
+                    duration: 150,
+                    ease: 'Back.easeOut'
+                });
+            }
         });
+    }
+
+    private requestExitBattle(): void {
+        if (this.isAnimating || this.exitConfirmOverlay) return;
+        if (this.pileModalOverlay) {
+            this.pileModalOverlay.destroy(true);
+            this.pileModalOverlay = undefined;
+            AudioManager.playSfx(this, 'sfx_ui_tap');
+            return;
+        }
+        AudioManager.playSfx(this, 'sfx_ui_tap');
+        const config = GameStore.getConfig();
+        const state = this.engine.getState();
+        if (
+            state.status === 'PLAYER_TURN' &&
+            (state.turn > 1 || state.heroHp < state.heroMaxHp || state.energy < state.maxEnergy)
+        ) {
+            this.openExitConfirmModal();
+            return;
+        }
+        if (config.ui.layout.orderBoard.enableOrderBoard) {
+            this.scene.start('OrderBoardScene');
+        } else {
+            this.scene.start('TitleScene');
+        }
     }
 
     private setupHandGestureListeners(): void {
@@ -1454,11 +1502,38 @@ export class BattleScene extends Scene {
         this.input.on('pointercancel', cancelGesture);
         this.input.on('gameout', cancelGesture);
 
+        // Keyboard parity: Escape -> Exit/Close, 1-4 -> Play card, E -> End Turn
+        const onBattleKeyDown = (ev: KeyboardEvent) => {
+            if (this.exitConfirmOverlay || this.pileModalOverlay) return;
+            if (ev.key === 'Escape') {
+                ev.preventDefault();
+                this.requestExitBattle();
+                return;
+            }
+            if (this.isAnimating || this.engine.getState().status !== 'PLAYER_TURN') return;
+            if (ev.key >= '1' && ev.key <= '4') {
+                const idx = Number(ev.key) - 1;
+                const entry = this.handCardEntries[idx];
+                if (!entry) return;
+                if (entry.canAfford) {
+                    ev.preventDefault();
+                    this.handlePlayCard(entry.handIndex, entry.container);
+                } else {
+                    AudioManager.playSfx(this, 'sfx_denied');
+                }
+            } else if ((ev.key === 'e' || ev.key === 'E') && !GameStore.getConfig().ui.layout.battle.autoEndTurn) {
+                ev.preventDefault();
+                this.handleEndTurn();
+            }
+        };
+        this.input.keyboard?.on('keydown', onBattleKeyDown);
+
         this.events.once('shutdown', () => {
             this.input.off('pointermove', onPointerMove);
             this.input.off('pointerup', onPointerUp);
             this.input.off('pointercancel', cancelGesture);
             this.input.off('gameout', cancelGesture);
+            this.input.keyboard?.off('keydown', onBattleKeyDown);
             if (this.tooltipHideTimer) {
                 this.tooltipHideTimer.remove(false);
                 this.tooltipHideTimer = undefined;
@@ -1899,8 +1974,27 @@ export class BattleScene extends Scene {
                 canAfford
             };
 
+            if (!canAfford) {
+                AudioManager.playSfx(this, 'sfx_denied');
+                if (!prefersReducedMotion()) {
+                    this.tweens.killTweensOf(entry.container);
+                    entry.container.setX(entry.baseX);
+                    this.tweens.add({
+                        targets: entry.container,
+                        x: entry.baseX + 6,
+                        duration: 42,
+                        yoyo: true,
+                        repeat: 2,
+                        onComplete: () => {
+                            if (entry.container.scene) entry.container.setX(entry.baseX);
+                        }
+                    });
+                }
+                return;
+            }
+
             if (!wasInspected) {
-                AudioManager.playSfx(this, 'sfx_ui_tap');
+                AudioManager.playSfx(this, 'sfx_card_select');
                 this.setInspectedCard(handIndex);
             }
         });
@@ -2184,11 +2278,12 @@ export class BattleScene extends Scene {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
         const font = resolveFontFamily(config);
+        const reducedMotion = prefersReducedMotion();
 
         const floatTxt = this.add
             .text(x, y, text, {
                 fontFamily: font,
-                fontSize: `${Math.round(24 * scaleBoost)}px`,
+                fontSize: `${Math.round(25 * scaleBoost)}px`,
                 fontStyle: 'bold',
                 color: colorHex,
                 stroke: p.ink,
@@ -2197,23 +2292,53 @@ export class BattleScene extends Scene {
             .setOrigin(0.5);
         this.fxLayer.add(floatTxt);
 
+        if (reducedMotion) {
+            this.tweens.add({
+                targets: floatTxt,
+                y: y - 24,
+                alpha: 0,
+                duration: 580,
+                ease: 'Quad.easeOut',
+                onComplete: () => floatTxt.destroy()
+            });
+            return;
+        }
+
+        floatTxt.setScale(0.68);
         this.tweens.add({
             targets: floatTxt,
-            y: y - 72,
-            scale: 1.18,
-            alpha: 0,
-            duration: 750,
-            ease: 'Cubic.easeOut',
-            onComplete: () => floatTxt.destroy()
+            scale: 1.22,
+            duration: 90,
+            ease: 'Back.easeOut',
+            onComplete: () => {
+                if (!floatTxt.scene) return;
+                this.tweens.add({
+                    targets: floatTxt,
+                    y: y - 78,
+                    scale: 1.0,
+                    alpha: 0,
+                    duration: 640,
+                    ease: 'Cubic.easeOut',
+                    onComplete: () => floatTxt.destroy()
+                });
+            }
         });
     }
 
-    private spawnPixelParticles(x: number, y: number, colorHex: string, count = 6): void {
+    private spawnPixelParticles(
+        x: number,
+        y: number,
+        colorHex: string,
+        count = 6,
+        preferredTex = 'fx_pixel_particle'
+    ): void {
+        if (prefersReducedMotion()) return;
+        const texKey = this.textures.exists(preferredTex) ? preferredTex : 'fx_pixel_particle';
         const tint = hexToNumber(colorHex);
         for (let i = 0; i < count; i++) {
             const angle = ((Math.PI * 2) / count) * i + Math.random() * 0.35;
-            const dist = 36 + Math.random() * 44;
-            const part = this.add.image(x, y, 'fx_pixel_particle').setTint(tint).setScale(1.6);
+            const dist = 38 + Math.random() * 48;
+            const part = this.add.image(x, y, texKey).setTint(tint).setScale(1.5);
             this.fxLayer.add(part);
 
             this.tweens.add({
@@ -2221,12 +2346,173 @@ export class BattleScene extends Scene {
                 x: x + Math.cos(angle) * dist,
                 y: y + Math.sin(angle) * dist,
                 alpha: 0,
-                scale: 0.5,
-                duration: 420,
+                scale: 0.45,
+                duration: 380,
                 ease: 'Quad.easeOut',
                 onComplete: () => part.destroy()
             });
         }
+    }
+
+    private spawnCardPlayTrail(
+        fromX: number,
+        fromY: number,
+        toX: number,
+        toY: number,
+        colorHex: string
+    ): void {
+        if (prefersReducedMotion()) return;
+        const texKey = this.textures.exists('fx_spark') ? 'fx_spark' : 'fx_pixel_particle';
+        const tint = hexToNumber(colorHex);
+        for (let i = 0; i < 4; i++) {
+            const t = (i + 1) / 5;
+            const mx = PhaserMath.Linear(fromX, toX, t) + (Math.random() - 0.5) * 18;
+            const my = PhaserMath.Linear(fromY, toY, t) - Math.sin(t * Math.PI) * 32;
+            const mote = this.add.image(mx, my, texKey).setTint(tint).setScale(1.25).setAlpha(0);
+            this.fxLayer.add(mote);
+            this.tweens.add({
+                targets: mote,
+                alpha: 0.9,
+                scale: 0.5,
+                delay: i * 18,
+                duration: 180,
+                yoyo: true,
+                ease: 'Quad.easeOut',
+                onComplete: () => mote.destroy()
+            });
+        }
+    }
+
+    private spawnSlashVfx(
+        x: number,
+        y: number,
+        colorHex: string,
+        isHeavy: boolean,
+        facingRight: boolean
+    ): void {
+        if (prefersReducedMotion()) return;
+        const tint = hexToNumber(colorHex);
+
+        if (this.textures.exists('fx_slash')) {
+            const slash = this.add
+                .image(x, y - 6, 'fx_slash')
+                .setTint(tint)
+                .setFlipX(!facingRight)
+                .setAngle(facingRight ? -24 : 24)
+                .setScale(isHeavy ? 2.4 : 1.85)
+                .setAlpha(0.95);
+            this.fxLayer.add(slash);
+            this.tweens.add({
+                targets: slash,
+                angle: facingRight ? 28 : -28,
+                scale: isHeavy ? 2.85 : 2.2,
+                alpha: 0,
+                duration: isHeavy ? 220 : 175,
+                ease: 'Cubic.easeOut',
+                onComplete: () => slash.destroy()
+            });
+        }
+
+        if (this.textures.exists('fx_ring')) {
+            const ring = this.add
+                .image(x, y, 'fx_ring')
+                .setTint(tint)
+                .setScale(0.75)
+                .setAlpha(0.85);
+            this.fxLayer.add(ring);
+            this.tweens.add({
+                targets: ring,
+                scale: isHeavy ? 3.4 : 2.5,
+                alpha: 0,
+                duration: isHeavy ? 260 : 210,
+                ease: 'Cubic.easeOut',
+                onComplete: () => ring.destroy()
+            });
+        }
+    }
+
+    private spawnShieldVfx(x: number, y: number, colorHex: string): void {
+        if (prefersReducedMotion()) return;
+        const tint = hexToNumber(colorHex);
+        if (this.textures.exists('fx_shield')) {
+            const emblem = this.add.image(x, y - 10, 'fx_shield').setTint(tint).setScale(2.0).setAlpha(0.95);
+            this.fxLayer.add(emblem);
+            this.tweens.add({
+                targets: emblem,
+                y: y - 34,
+                scale: 2.8,
+                alpha: 0,
+                duration: 290,
+                ease: 'Cubic.easeOut',
+                onComplete: () => emblem.destroy()
+            });
+        }
+        if (this.textures.exists('fx_ring')) {
+            const ring = this.add.image(x, y, 'fx_ring').setTint(tint).setScale(1.1).setAlpha(0.8);
+            this.fxLayer.add(ring);
+            this.tweens.add({
+                targets: ring,
+                scale: 3.1,
+                alpha: 0,
+                duration: 280,
+                ease: 'Cubic.easeOut',
+                onComplete: () => ring.destroy()
+            });
+        }
+        this.spawnPixelParticles(x, y, colorHex, 7, 'fx_spark');
+    }
+
+    private spawnHealVfx(x: number, y: number, colorHex: string): void {
+        if (prefersReducedMotion()) return;
+        const tint = hexToNumber(colorHex);
+        const plusKey = this.textures.exists('fx_plus') ? 'fx_plus' : 'fx_pixel_particle';
+        for (let i = 0; i < 6; i++) {
+            const px = x + (i - 2.5) * 24;
+            const py = y + 26 + (i % 2) * 14;
+            const plus = this.add.image(px, py, plusKey).setTint(tint).setScale(1.5).setAlpha(0.95);
+            this.fxLayer.add(plus);
+            this.tweens.add({
+                targets: plus,
+                y: py - 74 - (i % 3) * 14,
+                alpha: 0,
+                scale: 0.9,
+                delay: i * 28,
+                duration: 460,
+                ease: 'Cubic.easeOut',
+                onComplete: () => plus.destroy()
+            });
+        }
+        if (this.textures.exists('fx_glow')) {
+            const glow = this.add.image(x, y, 'fx_glow').setTint(tint).setDisplaySize(190, 190).setAlpha(0.5);
+            this.fxLayer.add(glow);
+            this.tweens.add({
+                targets: glow,
+                scaleX: glow.scaleX * 1.25,
+                scaleY: glow.scaleY * 1.25,
+                alpha: 0,
+                duration: 360,
+                ease: 'Quad.easeOut',
+                onComplete: () => glow.destroy()
+            });
+        }
+    }
+
+    private spawnBuffVfx(x: number, y: number, colorHex: string): void {
+        if (prefersReducedMotion()) return;
+        const tint = hexToNumber(colorHex);
+        if (this.textures.exists('fx_ring')) {
+            const ring = this.add.image(x, y, 'fx_ring').setTint(tint).setScale(0.9).setAlpha(0.9);
+            this.fxLayer.add(ring);
+            this.tweens.add({
+                targets: ring,
+                scale: 3.3,
+                alpha: 0,
+                duration: 300,
+                ease: 'Cubic.easeOut',
+                onComplete: () => ring.destroy()
+            });
+        }
+        this.spawnPixelParticles(x, y - 12, colorHex, 9, 'fx_star');
     }
 
     private handlePlayCard(
@@ -2238,6 +2524,11 @@ export class BattleScene extends Scene {
         const outcome = this.engine.playCard(handIndex);
         if (!outcome) return;
 
+        if (this.autoEndTurnTimer) {
+            this.autoEndTurnTimer.remove(false);
+            this.autoEndTurnTimer = undefined;
+        }
+        this.activeCardGesture = null;
         this.disarmEndTurn();
         BattleScene.coachCardDone = true;
         this.coachBanner?.setVisible(false);
@@ -2246,20 +2537,7 @@ export class BattleScene extends Scene {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
         const juice = config.rules.juice;
-
-        const customCardSfx = outcome.card.def.sfxKey;
-        AudioManager.playSfx(this, customCardSfx || 'sfx_card_play');
-        triggerHaptic(config, 10);
-
-        // Pop played card upward cleanly
-        this.tweens.add({
-            targets: cardContainer,
-            y: cardContainer.y - 36,
-            scale: 0.85,
-            alpha: 0,
-            duration: juice.cardPlayAnimMs,
-            ease: 'Quad.easeOut'
-        });
+        const reducedMotion = prefersReducedMotion();
 
         const hasAttack = outcome.damageDealt > 0;
         const hasBlock = outcome.shieldGained > 0;
@@ -2267,15 +2545,41 @@ export class BattleScene extends Scene {
         const hasBuff = outcome.multiplierApplied !== null;
         const enemyDef = this.engine.getState().wave.enemyDef;
 
+        const customCardSfx = outcome.card.def.sfxKey;
+        AudioManager.playSfx(this, customCardSfx || 'sfx_card_play');
+        triggerHaptic(config, 10);
+
+        // Quick card-play telegraph arc + pixel spark trail toward target
+        const targetX = hasAttack ? this.enemyBaseX : this.heroBaseX;
+        const targetY = hasAttack ? this.enemyBaseY : this.heroBaseY;
+        const trailHex = this.getCardAccentHex(outcome.card.def.category, hasBuff);
+        this.spawnCardPlayTrail(cardContainer.x, cardContainer.y, targetX, targetY, trailHex);
+
+        this.tweens.killTweensOf(cardContainer);
+        this.tweens.add({
+            targets: cardContainer,
+            x: reducedMotion ? cardContainer.x : PhaserMath.Linear(cardContainer.x, targetX, 0.35),
+            y: reducedMotion ? cardContainer.y - 16 : PhaserMath.Linear(cardContainer.y, targetY, 0.35) - 24,
+            scale: 0.72,
+            alpha: 0,
+            duration: juice.cardPlayAnimMs,
+            ease: 'Quad.easeOut'
+        });
+
         if (hasAttack) {
             const fullyBlocked = outcome.blockedByEnemyShield > 0 && outcome.hpDamageDealt === 0;
+            const isHeavyHit = outcome.wasCrit || outcome.hpDamageDealt >= 10;
             if (fullyBlocked) {
                 AudioManager.playSfx(this, enemyDef.blockSfxKey || 'sfx_block');
             } else {
                 if (outcome.blockedByEnemyShield > 0) {
                     AudioManager.playSfx(this, enemyDef.blockSfxKey || 'sfx_block');
                 }
-                AudioManager.playSfx(this, customCardSfx || 'sfx_hit');
+                AudioManager.playSfx(
+                    this,
+                    customCardSfx || (isHeavyHit ? 'sfx_heavy_hit' : 'sfx_hit'),
+                    { intensity: isHeavyHit ? 1 : Math.min(0.85, Math.max(0.35, outcome.hpDamageDealt / 10)) }
+                );
             }
             const floatLabel = outcome.wasCrit
                 ? formatCopy(config.ui.copy.floatCritFormat, { value: outcome.hpDamageDealt })
@@ -2285,19 +2589,20 @@ export class BattleScene extends Scene {
                 attackerSprite: this.heroSprite,
                 attackerKey: config.hero.spriteKey,
                 attackerBaseX: this.heroBaseX,
-                lungeDeltaX: 52,
-                lungeDurationMs: 90,
+                lungeDeltaX: 54,
+                lungeDurationMs: 85,
                 defenderContainer: this.enemyContainer,
                 defenderSprite: this.enemySprite,
                 defenderKey: enemyDef.spriteKey,
                 defenderBaseX: this.enemyBaseX,
                 knockbackDeltaX: fullyBlocked ? Math.round(juice.knockbackPx * 0.45) : juice.knockbackPx,
-                returnDurationMs: 140,
+                returnDurationMs: 135,
+                shakeBoost: isHeavyHit ? 1.4 : 1,
                 onImpact: () => {
-                    triggerHaptic(config, outcome.wasCrit ? [16, 18, 22] : 16);
+                    triggerHaptic(config, outcome.wasCrit ? [16, 18, 24] : 16);
                     this.refreshAllUI(false);
                     if (fullyBlocked) {
-                        this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.shieldBar, 9);
+                        this.spawnShieldVfx(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
                         this.spawnFloatingText(
                             this.enemyBaseX,
                             this.enemyBaseY - 76,
@@ -2306,22 +2611,35 @@ export class BattleScene extends Scene {
                         );
                     } else {
                         if (outcome.blockedByEnemyShield > 0) {
-                            this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.shieldBar, 6);
+                            this.spawnShieldVfx(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
                             this.spawnFloatingText(
                                 this.enemyBaseX,
-                                this.enemyBaseY - 114,
+                                this.enemyBaseY - 118,
                                 config.ui.copy.floatBlockedText,
                                 p.shieldBar,
-                                0.9
+                                0.88
                             );
                         }
-                        this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.accent, 6);
+                        this.spawnSlashVfx(
+                            this.enemyBaseX,
+                            this.enemyBaseY,
+                            outcome.wasCrit ? p.accent : p.textLight,
+                            isHeavyHit,
+                            true
+                        );
+                        this.spawnPixelParticles(
+                            this.enemyBaseX,
+                            this.enemyBaseY,
+                            outcome.wasCrit ? p.accent : p.hpBarEnemy,
+                            isHeavyHit ? 10 : 7,
+                            outcome.wasCrit ? 'fx_star' : 'fx_spark'
+                        );
                         this.spawnFloatingText(
                             this.enemyBaseX,
                             this.enemyBaseY - 76,
                             floatLabel,
                             outcome.wasCrit ? p.accent : p.hpBarEnemy,
-                            outcome.wasCrit ? 1.2 : 1
+                            outcome.wasCrit ? 1.24 : 1.04
                         );
                     }
                 },
@@ -2338,19 +2656,19 @@ export class BattleScene extends Scene {
                 formatCopy(config.ui.copy.floatBlockFormat, { value: outcome.shieldGained }),
                 p.shieldBar
             );
-            this.spawnPixelParticles(this.heroBaseX, this.heroBaseY, p.shieldBar, 8);
+            this.spawnShieldVfx(this.heroBaseX, this.heroBaseY, p.shieldBar);
         }
 
         if (hasBuff && outcome.multiplierApplied) {
             AudioManager.playSfx(this, customCardSfx || 'sfx_buff');
             this.spawnFloatingText(
                 this.heroBaseX,
-                this.heroBaseY - 90,
+                this.heroBaseY - 94,
                 formatCopy(config.ui.copy.buffActiveBadge, { multiplier: outcome.multiplierApplied }),
                 p.accent,
-                1.1
+                1.12
             );
-            this.spawnPixelParticles(this.heroBaseX, this.heroBaseY, p.accent, 9);
+            this.spawnBuffVfx(this.heroBaseX, this.heroBaseY, p.accent);
         }
 
         if (hasHeal) {
@@ -2362,7 +2680,7 @@ export class BattleScene extends Scene {
                 formatCopy(config.ui.copy.floatHealFormat, { value: healDef }),
                 p.success
             );
-            this.spawnPixelParticles(this.heroBaseX, this.heroBaseY, p.success, 8);
+            this.spawnHealVfx(this.heroBaseX, this.heroBaseY, p.success);
         }
 
         this.time.delayedCall(110, () => {
@@ -2407,7 +2725,7 @@ export class BattleScene extends Scene {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
 
-        AudioManager.playSfx(this, 'sfx_serve');
+        AudioManager.playSfx(this, 'sfx_wave_clear');
         this.showTurnBanner(config.ui.copy.waveClearBanner, p.success);
         playEntityAnim(this, this.enemySprite, this.engine.getState().wave.enemyDef.spriteKey, 'dead');
 
@@ -2415,8 +2733,8 @@ export class BattleScene extends Scene {
             this.tweens.add({
                 targets: this.enemyContainer,
                 alpha: 0,
-                scale: 0.4,
-                duration: 200,
+                scale: prefersReducedMotion() ? 1 : 0.4,
+                duration: prefersReducedMotion() ? 120 : 200,
                 onComplete: () => {
                     const healed = this.engine.advanceToNextWave();
                     const nextWaveState = this.engine.getState().wave;
@@ -2429,6 +2747,7 @@ export class BattleScene extends Scene {
                             formatCopy(config.ui.copy.floatHealFormat, { value: healed }),
                             p.success
                         );
+                        this.spawnHealVfx(this.heroBaseX, this.heroBaseY, p.success);
                     }
 
                     if (nextWaveState.enemyShield > 0) {
@@ -2441,10 +2760,11 @@ export class BattleScene extends Scene {
                             }),
                             p.shieldBar
                         );
-                        this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.shieldBar, 8);
+                        this.spawnShieldVfx(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
                     }
 
                     this.isAnimating = false;
+                    this.shouldAnimateHandDeal = true;
                     this.refreshAllUI(true);
                 }
             });
@@ -2513,7 +2833,7 @@ export class BattleScene extends Scene {
         this.disarmEndTurn();
         BattleScene.coachEndDone = true;
         this.coachBanner?.setVisible(false);
-        AudioManager.playSfx(this, 'sfx_ui_tap');
+        AudioManager.playSfx(this, 'sfx_turn_enemy');
         this.isAnimating = true;
         this.engine.beginEnemyTurn();
         this.refreshAllUI(true);
@@ -2554,26 +2874,32 @@ export class BattleScene extends Scene {
                     );
                 }
                 if (this.engine.getState().wave.enemyShield > 0) {
-                    this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.shieldBar, 6);
+                    this.spawnShieldVfx(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
                 }
                 this.finishEnemyTurnCycle();
                 return;
             }
 
-            AudioManager.playSfx(this, currentEnemyDef.attackSfxKey || 'sfx_enemy_hit');
+            const isHeavyEnemy = intent.type === 'HEAVY_ATTACK';
+            AudioManager.playSfx(
+                this,
+                currentEnemyDef.attackSfxKey || (isHeavyEnemy ? 'sfx_heavy_hit' : 'sfx_enemy_hit'),
+                isHeavyEnemy ? { pitch: -3, intensity: 1 } : { intensity: 0.7 }
+            );
             this.playAttackImpactSequence({
                 attackerContainer: this.enemyContainer,
                 attackerSprite: this.enemySprite,
                 attackerKey: currentEnemyDef.spriteKey,
                 attackerBaseX: this.enemyBaseX,
-                lungeDeltaX: -52,
-                lungeDurationMs: 100,
+                lungeDeltaX: -54,
+                lungeDurationMs: 95,
                 defenderContainer: this.heroContainer,
                 defenderSprite: this.heroSprite,
                 defenderKey: config.hero.spriteKey,
                 defenderBaseX: this.heroBaseX,
                 knockbackDeltaX: -juice.knockbackPx,
-                returnDurationMs: 150,
+                returnDurationMs: 145,
+                shakeBoost: isHeavyEnemy ? 1.35 : 1,
                 onImpact: () => {
                     if (enemyOutcome.hpDamageTaken === 0) {
                         this.spawnFloatingText(
@@ -2582,17 +2908,19 @@ export class BattleScene extends Scene {
                             config.ui.copy.floatBlockedText,
                             p.shieldBar
                         );
-                        this.spawnPixelParticles(this.heroBaseX, this.heroBaseY, p.shieldBar, 8);
+                        this.spawnShieldVfx(this.heroBaseX, this.heroBaseY, p.shieldBar);
                     } else {
+                        this.spawnSlashVfx(this.heroBaseX, this.heroBaseY, p.danger, isHeavyEnemy, false);
                         this.spawnFloatingText(
                             this.heroBaseX,
                             this.heroBaseY - 76,
                             formatCopy(config.ui.copy.floatDamageFormat, {
                                 value: enemyOutcome.hpDamageTaken
                             }),
-                            p.danger
+                            p.danger,
+                            isHeavyEnemy ? 1.18 : 1
                         );
-                        this.spawnPixelParticles(this.heroBaseX, this.heroBaseY, p.danger, 9);
+                        this.spawnPixelParticles(this.heroBaseX, this.heroBaseY, p.danger, isHeavyEnemy ? 11 : 8, 'fx_spark');
                     }
                     this.refreshAllUI(false);
                 },
@@ -2620,25 +2948,29 @@ export class BattleScene extends Scene {
         defenderBaseX: number;
         knockbackDeltaX: number;
         returnDurationMs: number;
+        shakeBoost?: number;
         onImpact: () => void;
         onDone: () => void;
     }): void {
         const juice = GameStore.getConfig().rules.juice;
         const flashColor = hexToNumber(juice.hitFlashColor, 0xffffff);
+        const reducedMotion = prefersReducedMotion();
 
         playEntityAnim(this, opts.attackerSprite, opts.attackerKey, 'attack');
         this.tweens.add({
             targets: opts.attackerContainer,
-            x: opts.attackerBaseX + opts.lungeDeltaX,
-            scale: 1.06,
+            x: opts.attackerBaseX + (reducedMotion ? Math.round(opts.lungeDeltaX * 0.35) : opts.lungeDeltaX),
+            scale: reducedMotion ? 1 : 1.06,
             duration: opts.lungeDurationMs,
             ease: 'Quad.easeOut',
             onComplete: () => {
                 opts.defenderSprite.setTint(flashColor).setTintMode(TintModes.FILL);
                 playEntityAnim(this, opts.defenderSprite, opts.defenderKey, 'hit');
-                opts.defenderContainer.x = opts.defenderBaseX + opts.knockbackDeltaX;
-                if (!prefersReducedMotion()) {
-                    this.cameras.main.shake(juice.cameraShakeDurationMs, juice.cameraShakeIntensity);
+                opts.defenderContainer.x =
+                    opts.defenderBaseX + (reducedMotion ? Math.round(opts.knockbackDeltaX * 0.35) : opts.knockbackDeltaX);
+                if (!reducedMotion) {
+                    const boost = opts.shakeBoost ?? 1;
+                    this.cameras.main.shake(juice.cameraShakeDurationMs, juice.cameraShakeIntensity * boost);
                 }
                 opts.onImpact();
 
@@ -2681,9 +3013,11 @@ export class BattleScene extends Scene {
             }
         });
 
-        this.time.delayedCall(220, () => {
+        this.time.delayedCall(200, () => {
             const nextOutcome = this.engine.startNextPlayerTurn();
             this.isAnimating = false;
+            this.shouldAnimateHandDeal = true;
+            AudioManager.playSfx(this, 'sfx_turn_player', { volume: 0.7 });
             this.refreshAllUI(true);
             if (nextOutcome.enemyShieldGained > 0) {
                 const latestConfig = GameStore.getConfig();
@@ -2698,7 +3032,7 @@ export class BattleScene extends Scene {
                     }),
                     p.shieldBar
                 );
-                this.spawnPixelParticles(this.enemyBaseX, this.enemyBaseY, p.shieldBar, 8);
+                this.spawnShieldVfx(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
             }
         });
     }
@@ -2782,39 +3116,42 @@ export class BattleScene extends Scene {
             .setDepth(32)
             .setAlpha(0);
 
+        const reducedMotion = prefersReducedMotion();
         this.tweens.add({
             targets: dropBadge,
             x: w / 2,
             y: centerStageY,
-            scale: 0.45,
-            angle: 360,
-            duration: 440,
+            scale: reducedMotion ? 0.65 : 0.45,
+            angle: reducedMotion ? 0 : 360,
+            duration: reducedMotion ? 160 : 420,
             ease: 'Quad.easeIn',
             onComplete: () => {
                 dropBadge.destroy(true);
-                const shockwave = this.add
-                    .circle(w / 2, centerStageY, 44, hexToNumber(p.accent), 0.35)
-                    .setStrokeStyle(5, hexToNumber(p.accent))
-                    .setDepth(30);
-                this.tweens.add({
-                    targets: shockwave,
-                    scale: 2.3,
-                    alpha: 0,
-                    duration: 360,
-                    ease: 'Cubic.easeOut',
-                    onComplete: () => shockwave.destroy()
-                });
+                if (!reducedMotion) {
+                    const shockwave = this.add
+                        .circle(w / 2, centerStageY, 44, hexToNumber(p.accent), 0.35)
+                        .setStrokeStyle(5, hexToNumber(p.accent))
+                        .setDepth(30);
+                    this.tweens.add({
+                        targets: shockwave,
+                        scale: 2.3,
+                        alpha: 0,
+                        duration: 340,
+                        ease: 'Cubic.easeOut',
+                        onComplete: () => shockwave.destroy()
+                    });
+                }
                 this.tweens.add({
                     targets: payoffText,
                     alpha: 1,
                     y: centerStageY + 108,
-                    duration: 200,
-                    ease: 'Back.easeOut'
+                    duration: reducedMotion ? 100 : 190,
+                    ease: reducedMotion ? 'Quad.easeOut' : 'Back.easeOut'
                 });
-                this.spawnPixelParticles(w / 2, centerStageY, p.accent, 10);
+                this.spawnPixelParticles(w / 2, centerStageY, p.accent, 12, 'fx_star');
                 triggerHaptic(config, [18, 24, 30]);
                 AudioManager.playSfx(this, 'sfx_victory');
-                this.time.delayedCall(380, () => {
+                this.time.delayedCall(360, () => {
                     this.scene.start('ResultScene');
                 });
             }

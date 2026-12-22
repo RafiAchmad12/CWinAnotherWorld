@@ -1,5 +1,50 @@
 import type { ThemePalette } from '../types/config';
 
+export function parseHexRgb(hex: string): [number, number, number] {
+    const clean = (hex || '#000000').trim().replace('#', '');
+    if (clean.length === 3) {
+        const r = parseInt(clean[0] + clean[0], 16) || 0;
+        const g = parseInt(clean[1] + clean[1], 16) || 0;
+        const b = parseInt(clean[2] + clean[2], 16) || 0;
+        return [r, g, b];
+    }
+    const r = parseInt(clean.slice(0, 2), 16) || 0;
+    const g = parseInt(clean.slice(2, 4), 16) || 0;
+    const b = parseInt(clean.slice(4, 6), 16) || 0;
+    return [r, g, b];
+}
+
+export function rgbToHex(r: number, g: number, b: number): string {
+    const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+    const toHex = (n: number) => clamp(n).toString(16).padStart(2, '0');
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+export function mixHex(hexA: string, hexB: string, t: number): string {
+    const clamped = Math.max(0, Math.min(1, t));
+    const [r1, g1, b1] = parseHexRgb(hexA);
+    const [r2, g2, b2] = parseHexRgb(hexB);
+    return rgbToHex(
+        r1 + (r2 - r1) * clamped,
+        g1 + (g2 - g1) * clamped,
+        b1 + (b2 - b1) * clamped
+    );
+}
+
+export function lightenHex(hex: string, amount: number): string {
+    return mixHex(hex, '#FFFFFF', amount);
+}
+
+export function darkenHex(hex: string, amount: number): string {
+    return mixHex(hex, '#000000', amount);
+}
+
+export function hexToRgba(hex: string, alpha: number): string {
+    const [r, g, b] = parseHexRgb(hex);
+    const a = Math.max(0, Math.min(1, alpha));
+    return `rgba(${r},${g},${b},${a.toFixed(3)})`;
+}
+
 const DEFAULT_CHAR_PALETTE: Record<string, string | null> = {
     '.': null,
     K: '#1E1410', // outline ink
@@ -28,17 +73,17 @@ const DEFAULT_CHAR_PALETTE: Record<string, string | null> = {
 export const BUILTIN_PIXEL_SPRITES: Record<string, string[]> = {
     hero_barista: [
         '.....KKKKKK.....',
-        '....KBBBBBBK....',
+        '....KBBCCBBK....',
         '...KBBBBBBBBKK..',
         '....KSSSSSSK....',
         '....KSKWKWSK....',
         '....KSSSSSSK....',
         '...KKGGGGGGKK...',
+        '..KWWGGYYGGWWK..',
         '..KWWGGGGGGWWK..',
-        '..KWWGGGGGGWWK..',
-        '..KSSGGGGGGKKM..',
-        '...KKGGGGGGKMMK.',
-        '....KGGGGGGKKMK.',
+        '..KSSGGggGGKKM..',
+        '...KKGGggGGKMMK.',
+        '....KggGGggKKmK.',
         '....KbbKKbbK.K..',
         '....KbbKKbbK....',
         '...KKbbKKbbKK...',
@@ -54,9 +99,9 @@ export const BUILTIN_PIXEL_SPRITES: Record<string, string[]> = {
         '...KKRRRRRRKK...',
         '..KRRWWWRRWWKK..',
         '..KRRWWWRRWWKMK.',
-        '..KSSRRRRRRKMMK.',
-        '...KKRRRRRRKMMK.',
-        '....KRRRRRRK.K..',
+        '..KSSRRrrRRKMMK.',
+        '...KKRRrrRRKmMK.',
+        '....KrrRRrrK.K..',
         '....KmmKKmmK.K..',
         '....KmmKKmmK....',
         '...KKmmKKmmKK...',
@@ -67,14 +112,14 @@ export const BUILTIN_PIXEL_SPRITES: Record<string, string[]> = {
         '.KBBBK....KBBBK.',
         '.KBCBK.KK.KBCBK.',
         '..KBBBBBBBBBBK..',
-        '.KBBBBBBBBBBBBK.',
+        '.KBBCCBBBBCCBBK.',
         '.KBBKWWBBWWKBBK.',
         '.KBBKWKBBKWKBBK.',
         '.KBBBBCCCCBBBBK.',
         '.KBBBCKWWKCBBBK.',
         '..KBBBCCCCBBBK..',
         '..KBBBBbbBBBBK..',
-        '.KBBBBbBBbBBBBK.',
+        '.KBBBBbCCbBBBBK.',
         '.KBBKBBbbBBKBBK.',
         '..KK.KBBBBK.KK..',
         '.....KbbKbbK....',
@@ -86,7 +131,7 @@ export const BUILTIN_PIXEL_SPRITES: Record<string, string[]> = {
         '...KWWWWWWWWK...',
         '...KKWWWWWWKK...',
         '..KGGGGGGGGGGK..',
-        '.KGGGGGGGGGGGGK.',
+        '.KGGWWGGGGGGGGK.',
         '.KGGKWWGGWWKGGK.',
         '.KGGKWKGGKWKGGK.',
         '.KGGGGGGGGGGGGK.',
@@ -102,14 +147,14 @@ export const BUILTIN_PIXEL_SPRITES: Record<string, string[]> = {
         '....KKKKKKKK....',
         '...KYYYYYYYYK...',
         '..KYYCCCCCCYYK..',
-        '.KYYYYYYYYYYYYK.',
+        '.KYYWWYYYYYYYYK.',
         '.KYYKRRYYRRKYYK.',
         '.KYYKYYKKYYKYYK.',
         'KYYCCCCCCCCCCYYK',
         'KYYYYYYYYYYYYYYK',
         'KyyYYCCCCCCYYyyK',
         'KyyKYYYYYYYYKyyK',
-        '.KK.KYYYYYYK.KK.',
+        '.KK.KYYyyYYK.KK.',
         '....KCCYYCCK....',
         '...KYYK..KYYK...',
         '...KyyK..KyyK...',
@@ -120,7 +165,7 @@ export const BUILTIN_PIXEL_SPRITES: Record<string, string[]> = {
         '..KK........KK..',
         '.KPPK.KKKK.KPPK.',
         '..KBBBBBBBBBBK..',
-        '.KBBBBBBBBBBBBK.',
+        '.KBBCCBBBBBBBBK.',
         '.KBBKWWBBWWKBBK.',
         '.KBBKWKBBKWKBBK.',
         '.KBBPPPPPPPPBBK.',
@@ -128,7 +173,7 @@ export const BUILTIN_PIXEL_SPRITES: Record<string, string[]> = {
         '..KKPPPPPPPPKK..',
         '..KBBBBBBBBBBK..',
         '.KBBPPPPPPPPBBK.',
-        '.KBBBBBBBBBBBBK.',
+        '.KBBbbBBBBbbBBK.',
         '..KBBKBBBBKBBK..',
         '...KK.KbbK.KK...',
         '......KbbK......',
@@ -224,10 +269,10 @@ export const BUILTIN_PIXEL_SPRITES: Record<string, string[]> = {
     ],
     icon_portafilter: [
         '....KKKKK...',
-        '...KMMMMMK..',
+        '...KMWMMMK..',
         '...KmmmmmK..',
         '....KKKKK...',
-        '.....KBBK...',
+        '.....KCBK...',
         '.....KBBK...',
         '.....KBBK...',
         '.....KBBK...',
@@ -546,6 +591,13 @@ export const BUILTIN_PIXEL_SPRITES: Record<string, string[]> = {
     ]
 };
 
+export interface ShadedPixelGrid {
+    width: number;
+    height: number;
+    pixels: Array<Array<string | null>>;
+    inkMask: boolean[][];
+}
+
 function hashString(input: string): number {
     let hash = 2166136261;
     for (let i = 0; i < input.length; i++) {
@@ -556,8 +608,8 @@ function hashString(input: string): number {
 }
 
 /**
- * Generates a deterministic symmetrical pixel-art creature/icon matrix for any
- * unknown custom asset key added by a client in gameconfig/*.json without a PNG.
+ * Generates a deterministic symmetrical 16-bit pixel-art creature/icon matrix with
+ * distinct silhouette contrast, directional shading tones, and crisp ink outline.
  */
 export function generateDeterministicMatrix(
     key: string,
@@ -568,42 +620,118 @@ export function generateDeterministicMatrix(
     const size = isHeroOrEnemy ? 16 : 12;
     const half = size / 2;
 
+    const bodyCandidates = [
+        palette.primary,
+        palette.cardUtility,
+        palette.cardDefend,
+        palette.cardAttack,
+        palette.cardBuff
+    ];
+    const baseBody = bodyCandidates[seed % bodyCandidates.length];
+    const secondaryBody = bodyCandidates[(seed + 2) % bodyCandidates.length];
+
     const colorMap: Record<string, string | null> = {
         ...DEFAULT_CHAR_PALETTE,
         K: palette.ink,
-        A: seed % 2 === 0 ? palette.primary : palette.cardUtility,
-        a: palette.primaryDark,
-        H: palette.accent,
+        A: baseBody,
+        H: lightenHex(baseBody, 0.3),
+        a: darkenHex(baseBody, 0.28),
+        d: darkenHex(baseBody, 0.48),
+        C: mixHex(secondaryBody, palette.accent, 0.45),
         E: palette.textLight
     };
 
     const grid: string[][] = Array.from({ length: size }, () => Array(size).fill('.'));
     let s = seed || 1;
-    const nextBit = () => {
+    const nextRand = () => {
         s = (s * 1664525 + 1013904223) >>> 0;
-        return (s >>> 24) & 1;
+        return (s >>> 16) / 65536;
     };
 
-    const marginTop = 2;
-    const marginBot = size - 2;
-    for (let y = marginTop; y < marginBot; y++) {
-        for (let x = 2; x < half; x++) {
-            const distCenter = Math.abs(y - half) / half + Math.abs(x - half) / half;
-            const fill = distCenter < 0.9 || (distCenter < 1.2 && nextBit() === 1);
-            if (fill) {
-                const ch = y > size * 0.65 ? 'a' : y < size * 0.35 ? 'H' : 'A';
+    if (isHeroOrEnemy) {
+        // Grounded creature/character silhouette: distinct crown/ears, expressive head, torso, feet
+        const crestStyle = seed % 3;
+        for (let y = 2; y < size - 2; y++) {
+            const ny = (y - 7.5) / 6.2;
+            const rowHalfSpan =
+                y <= 4
+                    ? 4.2 - Math.abs(y - 3.5) * 0.9
+                    : y <= 11
+                      ? 5.6 - Math.abs(ny) * 1.4
+                      : 4.5 - (y - 11) * 0.6;
+            for (let x = 2; x < half; x++) {
+                const dx = half - 0.5 - x;
+                const fill =
+                    dx <= rowHalfSpan - 0.9 ||
+                    (dx <= rowHalfSpan + 0.4 && nextRand() > 0.46);
+                if (!fill) continue;
+                let ch = 'A';
+                if (y <= 4 || (y <= 6 && x >= 4)) {
+                    ch = 'H';
+                } else if (y >= 11) {
+                    ch = 'a';
+                } else if (x >= 5 && y >= 8 && y <= 10) {
+                    ch = 'C';
+                }
                 grid[y][x] = ch;
                 grid[y][size - 1 - x] = ch;
             }
         }
-    }
 
-    // Add cute eyes on creatures
-    if (isHeroOrEnemy) {
+        // Distinctive ears/horns/crown silhouette contrast
+        if (crestStyle === 0) {
+            grid[1][3] = 'H';
+            grid[2][3] = 'H';
+            grid[1][size - 4] = 'H';
+            grid[2][size - 4] = 'H';
+        } else if (crestStyle === 1) {
+            grid[1][6] = 'C';
+            grid[1][7] = 'C';
+            grid[1][8] = 'C';
+            grid[1][9] = 'C';
+        } else {
+            grid[2][2] = 'C';
+            grid[3][2] = 'A';
+            grid[2][size - 3] = 'C';
+            grid[3][size - 3] = 'A';
+        }
+
+        // Grounded legs/feet notch
+        grid[size - 3][half - 1] = '.';
+        grid[size - 3][half] = '.';
+        grid[size - 2][half - 1] = '.';
+        grid[size - 2][half] = '.';
+        grid[size - 2][4] = 'd';
+        grid[size - 2][5] = 'd';
+        grid[size - 2][size - 5] = 'd';
+        grid[size - 2][size - 6] = 'd';
+
+        // Crisp 2-pixel expressive eyes
+        grid[5][5] = 'E';
+        grid[5][6] = 'K';
         grid[6][5] = 'E';
-        grid[6][10] = 'E';
         grid[6][6] = 'K';
-        grid[6][9] = 'K';
+        grid[5][size - 6] = 'E';
+        grid[5][size - 7] = 'K';
+        grid[6][size - 6] = 'E';
+        grid[6][size - 7] = 'K';
+    } else {
+        // Crisp 12x12 item/emblem silhouette with clear rim and highlight
+        for (let y = 2; y < size - 2; y++) {
+            for (let x = 2; x < half; x++) {
+                const dist = Math.hypot((x - (half - 0.5)) / 4.2, (y - (half - 0.5)) / 4.2);
+                const fill = dist < 0.78 || (dist < 1.05 && nextRand() > 0.45);
+                if (!fill) continue;
+                let ch = 'A';
+                if (y <= 3 || (x === 3 && y <= 5)) ch = 'H';
+                else if (y >= size - 4) ch = 'a';
+                else if (dist < 0.42) ch = 'C';
+                grid[y][x] = ch;
+                grid[y][size - 1 - x] = ch;
+            }
+        }
+        // Subtle top-left specular gleam
+        grid[3][4] = 'E';
     }
 
     // Add dark ink outline around filled pixels
@@ -643,4 +771,186 @@ export function resolvePaletteMap(
         K: palette.ink,
         ...(customPalette ?? {})
     };
+}
+
+/**
+ * Upscales a pixel matrix 2x using EPX / Scale2x for rounded 16-bit pixel corners,
+ * then applies top-left directional highlight and bottom-right shadow auto-shading
+ * while keeping the dark ink outline crisp.
+ */
+export function upscaleAndShadeMatrix(
+    matrix: string[],
+    colorMap: Record<string, string | null>,
+    inkHex: string
+): ShadedPixelGrid {
+    const srcH = matrix.length;
+    const srcW = matrix[0]?.length ?? 12;
+    const normInk = inkHex.trim().toLowerCase();
+
+    const srcChars: string[][] = [];
+    for (let y = 0; y < srcH; y++) {
+        const row = matrix[y] ?? '';
+        const chars: string[] = [];
+        for (let x = 0; x < srcW; x++) {
+            const ch = row[x] ?? '.';
+            chars.push(colorMap[ch] ? ch : '.');
+        }
+        srcChars.push(chars);
+    }
+
+    const dstW = srcW * 2;
+    const dstH = srcH * 2;
+    const epxChars: string[][] = Array.from({ length: dstH }, () => Array(dstW).fill('.'));
+
+    const charAt = (x: number, y: number): string => {
+        if (x < 0 || y < 0 || x >= srcW || y >= srcH) return '.';
+        return srcChars[y][x];
+    };
+
+    // Pass 1: EPX / Scale2x corner-rounding upscale
+    for (let y = 0; y < srcH; y++) {
+        for (let x = 0; x < srcW; x++) {
+            const P = charAt(x, y);
+            const A = charAt(x, y - 1);
+            const B = charAt(x + 1, y);
+            const C = charAt(x - 1, y);
+            const D = charAt(x, y + 1);
+
+            let p1 = P;
+            let p2 = P;
+            let p3 = P;
+            let p4 = P;
+
+            if (C === A && C !== D && A !== B) p1 = A;
+            if (A === B && A !== C && B !== D) p2 = B;
+            if (D === C && D !== B && C !== A) p3 = C;
+            if (B === D && B !== A && D !== C) p4 = D;
+
+            epxChars[y * 2][x * 2] = p1;
+            epxChars[y * 2][x * 2 + 1] = p2;
+            epxChars[y * 2 + 1][x * 2] = p3;
+            epxChars[y * 2 + 1][x * 2 + 1] = p4;
+        }
+    }
+
+    // Resolve base hex colors and ink mask
+    const baseHex: Array<Array<string | null>> = Array.from({ length: dstH }, () =>
+        Array(dstW).fill(null)
+    );
+    const inkMask: boolean[][] = Array.from({ length: dstH }, () => Array(dstW).fill(false));
+
+    for (let y = 0; y < dstH; y++) {
+        for (let x = 0; x < dstW; x++) {
+            const ch = epxChars[y][x];
+            const col = colorMap[ch] ?? null;
+            baseHex[y][x] = col;
+            if (col && (ch === 'K' || col.trim().toLowerCase() === normInk)) {
+                inkMask[y][x] = true;
+            }
+        }
+    }
+
+    const isBorderOrEmpty = (x: number, y: number): boolean => {
+        if (x < 0 || y < 0 || x >= dstW || y >= dstH) return true;
+        return baseHex[y][x] === null || inkMask[y][x];
+    };
+
+    // Pass 2: 16-bit top-left auto-shading (highlight top/left edges, shade bottom/right edges)
+    const shaded: Array<Array<string | null>> = Array.from({ length: dstH }, () =>
+        Array(dstW).fill(null)
+    );
+
+    for (let y = 0; y < dstH; y++) {
+        const yFrac = y / Math.max(1, dstH - 1);
+        for (let x = 0; x < dstW; x++) {
+            const col = baseHex[y][x];
+            if (!col) continue;
+
+            if (inkMask[y][x]) {
+                shaded[y][x] = col;
+                continue;
+            }
+
+            const topEdge = isBorderOrEmpty(x, y - 1);
+            const leftEdge = isBorderOrEmpty(x - 1, y);
+            const botEdge = isBorderOrEmpty(x, y + 1);
+            const rightEdge = isBorderOrEmpty(x + 1, y);
+
+            let out = col;
+            if ((topEdge || leftEdge) && !(botEdge && rightEdge)) {
+                const hiAmt = topEdge && leftEdge ? 0.22 : 0.13;
+                out = lightenHex(col, hiAmt);
+            } else if (botEdge || rightEdge) {
+                const shAmt = botEdge && rightEdge ? 0.24 : 0.15;
+                out = darkenHex(col, shAmt);
+            } else if (yFrac < 0.35) {
+                out = lightenHex(col, 0.05);
+            } else if (yFrac > 0.72) {
+                out = darkenHex(col, 0.07);
+            }
+
+            shaded[y][x] = out;
+        }
+    }
+
+    return {
+        width: dstW,
+        height: dstH,
+        pixels: shaded,
+        inkMask
+    };
+}
+
+/**
+ * Produces a gentle eye-blink copy of a character matrix by closing bright eye pixels
+ * in the upper-middle face rows for idle animation frame 2.
+ */
+export function createBlinkMatrix(matrix: string[]): string[] {
+    const rows = matrix.length;
+    const cols = matrix[0]?.length ?? 16;
+    const out = matrix.map((r) => r.split(''));
+
+    const minY = Math.max(2, Math.floor(rows * 0.2));
+    const maxY = Math.min(rows - 4, Math.ceil(rows * 0.56));
+    const eyeChars = new Set(['W', 'E', 'Y', 'R']);
+
+    for (let y = minY; y <= maxY; y++) {
+        for (let x = 2; x < cols - 2; x++) {
+            const ch = matrix[y]?.[x];
+            if (!ch || !eyeChars.has(ch)) continue;
+            const left = matrix[y]?.[x - 1];
+            const right = matrix[y]?.[x + 1];
+            const above = matrix[y - 1]?.[x];
+            if (left === 'K' || right === 'K') {
+                // Close eyelid using skin/face char from row above if available, else dark ink blink slit
+                out[y][x] = above && above !== '.' && !eyeChars.has(above) ? above : 'K';
+            }
+        }
+    }
+
+    return out.map((r) => r.join(''));
+}
+
+export function renderShadedGridToContext(
+    ctx: CanvasRenderingContext2D,
+    grid: ShadedPixelGrid,
+    offsetX: number,
+    offsetY: number,
+    scale: number,
+    solidFillOverride?: string
+): void {
+    for (let y = 0; y < grid.height; y++) {
+        const row = grid.pixels[y];
+        for (let x = 0; x < grid.width; x++) {
+            const color = row[x];
+            if (!color) continue;
+            ctx.fillStyle = solidFillOverride ?? color;
+            ctx.fillRect(
+                offsetX + x * scale,
+                offsetY + y * scale,
+                scale,
+                scale
+            );
+        }
+    }
 }

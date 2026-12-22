@@ -1,26 +1,45 @@
 import { Cameras, GameObjects, Scene } from 'phaser';
 import { formatCopy, hexToNumber } from '../config/ConfigLoader';
 import {
+    createAtmosphereVignette,
+    createBeveledBadge,
     createEntityDisplay,
+    createFocusRing,
     createNineSliceButton,
     createPanel,
     createPixelSceneBackdrop,
     fadeInScene,
+    pickReadableTextColor,
+    prefersReducedMotion,
     resolveBodyFontFamily,
-    resolveFontFamily
+    resolveFontFamily,
+    shiftColorNumber,
+    triggerHaptic
 } from '../graphics/ThemedUI';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
 import type { TaskDef } from '../types/config';
 
+interface TicketEntry {
+    task: TaskDef;
+    index: number;
+    unlocked: boolean;
+    centerY: number;
+    container: GameObjects.Container;
+    focusRing: GameObjects.Graphics;
+}
+
 export class OrderBoardScene extends Scene {
     private listContainer!: GameObjects.Container;
     private listCam?: Cameras.Scene2D.Camera;
     private scrollThumb?: GameObjects.Rectangle;
+    private topFadeEdge?: GameObjects.Rectangle;
+    private bottomFadeEdge?: GameObjects.Rectangle;
     private scrollTrackTop = 0;
     private scrollThumbRange = 0;
     private listTopBound = 186;
     private listBottomBound = 1146;
+    private viewportHeight = 800;
     private scrollY = 0;
     private maxScroll = 0;
     private isDragging = false;
@@ -30,6 +49,9 @@ export class OrderBoardScene extends Scene {
     private lastPointerY = 0;
     private lastMoveTime = 0;
     private scrollVelocity = 0;
+    private isLaunching = false;
+    private ticketEntries: TicketEntry[] = [];
+    private focusedTicketIdx = -1;
 
     constructor() {
         super('OrderBoardScene');
@@ -42,9 +64,11 @@ export class OrderBoardScene extends Scene {
         const h = this.scale.height || config.render.logicalHeight;
         const safe = GameStore.getSafeInsets();
         const font = resolveFontFamily(config);
+        const bodyFont = resolveBodyFontFamily(config);
+        const reducedMotion = prefersReducedMotion();
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
-        fadeInScene(this, config, 180);
+        fadeInScene(this, config, 150);
         AudioManager.startBgm(this, 'bgm_board', config);
 
         const listTop = 186 + safe.top;
@@ -52,13 +76,18 @@ export class OrderBoardScene extends Scene {
         const viewportHeight = Math.max(240, listBottom - listTop);
         this.listTopBound = listTop;
         this.listBottomBound = listBottom;
+        this.viewportHeight = viewportHeight;
         this.scrollY = 0;
         this.isDragging = false;
         this.dragDistance = 0;
         this.scrollVelocity = 0;
+        this.isLaunching = false;
+        this.ticketEntries = [];
+        this.focusedTicketIdx = -1;
 
-        // 1. Backdrop
+        // 1. Backdrop + subtle atmosphere vignette
         createPixelSceneBackdrop(this, 'bg_board', config);
+        createAtmosphereVignette(this, 13, 0.2);
 
         // 2. Header Backdrop Strip & Panel
         this.add
@@ -67,10 +96,15 @@ export class OrderBoardScene extends Scene {
         this.add.rectangle(w / 2, listTop - 2, w, 4, hexToNumber(p.ink)).setDepth(19);
 
         const headerY = 94 + safe.top;
+        const headerShadow = this.add
+            .rectangle(w / 2 + 4, headerY + 5, 668, 136, hexToNumber(p.ink), 0.35)
+            .setDepth(19.5);
+        headerShadow.setVisible(true);
         createPanel(this, w / 2, headerY, 668, 136, config.ui.components.panel).setDepth(20);
 
+        const hasHint = Boolean(config.ui.copy.taskBoardHint.trim());
         this.add
-            .text(56, headerY, config.ui.copy.taskBoardTitle, {
+            .text(56, hasHint ? headerY - 16 : headerY, config.ui.copy.taskBoardTitle, {
                 fontFamily: font,
                 fontSize: '26px',
                 fontStyle: 'bold',
@@ -80,25 +114,43 @@ export class OrderBoardScene extends Scene {
             .setOrigin(0, 0.5)
             .setDepth(21);
 
+        if (hasHint) {
+            this.add
+                .text(56, headerY + 20, config.ui.copy.taskBoardHint, {
+                    fontFamily: bodyFont,
+                    fontSize: '15px',
+                    fontStyle: 'bold',
+                    color: p.textMuted,
+                    wordWrap: { width: 420 }
+                })
+                .setOrigin(0, 0.5)
+                .setDepth(21);
+        }
+
         const doneCount = config.tasks.filter((t) => GameStore.isTaskCompleted(t.id)).length;
+        const allDone = config.tasks.length > 0 && doneCount >= config.tasks.length;
         const progressStr = formatCopy(config.ui.copy.taskProgressFormat, {
             done: doneCount,
             total: config.tasks.length
         });
-
-        this.add
-            .rectangle(594, headerY, 174, 56, hexToNumber(p.accent))
-            .setStrokeStyle(4, hexToNumber(p.ink))
-            .setDepth(21);
-        this.add
-            .text(594, headerY, progressStr, {
-                fontFamily: font,
-                fontSize: '17px',
-                fontStyle: 'bold',
-                color: p.ink
-            })
-            .setOrigin(0.5)
-            .setDepth(22);
+        const progFill = allDone ? p.success : p.accent;
+        const progBadge = createBeveledBadge({
+            scene: this,
+            x: 590,
+            y: headerY,
+            width: 168,
+            height: 58,
+            fillHex: progFill,
+            inkHex: p.ink,
+            text: progressStr,
+            textColorHex: pickReadableTextColor(progFill, p.textLight, p.ink),
+            fontFamily: font,
+            fontSize: 18,
+            iconKey: allDone ? config.ui.icons.check : config.ui.icons.starFilled,
+            iconSize: 22,
+            shadowOffset: 3
+        });
+        progBadge.container.setDepth(22);
 
         // 3. Footer Backdrop, Navigation & Sound Toggle
         const footerH = h - listBottom;
@@ -118,6 +170,7 @@ export class OrderBoardScene extends Scene {
             label: config.ui.copy.backToTitleButton,
             fontFamily: font,
             fontSize: Math.max(14, config.ui.components.secondaryButton.fontSize - 2),
+            focusColorHex: p.accent,
             onClick: () => {
                 AudioManager.playSfx(this, 'sfx_ui_tap');
                 this.scene.start('TitleScene');
@@ -142,11 +195,12 @@ export class OrderBoardScene extends Scene {
             fontSize: Math.max(14, config.ui.components.secondaryButton.fontSize - 2),
             iconKey: soundIconKey(),
             iconSize: 24,
+            focusColorHex: p.accent,
             onClick: () => {
                 AudioManager.unlock();
                 GameStore.toggleSound();
                 AudioManager.syncSoundState(this, config);
-                AudioManager.playSfx(this, 'sfx_ui_tap');
+                AudioManager.playSfx(this, 'sfx_ui_toggle');
                 soundBtn.setLabel(soundLabel());
                 if (soundBtn.icon) {
                     soundBtn.icon.setTexture(soundIconKey());
@@ -158,47 +212,95 @@ export class OrderBoardScene extends Scene {
         // 4. Scrollable Dynamic Order List (hardware-clipped via dedicated Camera viewport)
         const cardH = 196;
         const cardGap = 20;
-        let currentY = cardH / 2 + 12;
+        let currentY = cardH / 2 + 16;
 
         // Pre-build scrollbar chrome before creating listContainer
-        const estimatedTotal = config.tasks.length * (cardH + cardGap);
+        const estimatedTotal = config.tasks.length * (cardH + cardGap) + 16;
         this.maxScroll = Math.max(0, estimatedTotal - cardGap + 14 - viewportHeight);
         this.scrollThumb = undefined;
+        this.topFadeEdge = undefined;
+        this.bottomFadeEdge = undefined;
 
         if (this.maxScroll > 0) {
-            const trackX = w - 16;
-            const trackHeight = viewportHeight - 16;
+            const trackX = w - 15;
+            const trackHeight = viewportHeight - 20;
             const thumbHeight = Math.max(56, Math.round((viewportHeight / estimatedTotal) * trackHeight));
-            this.scrollTrackTop = listTop + 8 + thumbHeight / 2;
+            this.scrollTrackTop = listTop + 10 + thumbHeight / 2;
             this.scrollThumbRange = Math.max(1, trackHeight - thumbHeight);
 
             this.add
-                .rectangle(trackX, listTop + viewportHeight / 2, 10, trackHeight, hexToNumber(p.ink), 0.35)
+                .rectangle(trackX, listTop + viewportHeight / 2, 10, trackHeight, hexToNumber(p.ink), 0.42)
+                .setStrokeStyle(2, hexToNumber(p.ink))
                 .setDepth(14);
             this.scrollThumb = this.add
                 .rectangle(trackX, this.scrollTrackTop, 10, thumbHeight, hexToNumber(p.accent))
                 .setStrokeStyle(2, hexToNumber(p.ink))
                 .setDepth(15);
 
-            // Subtle two-step bottom fade edge above footer
-            this.add
-                .rectangle(w / 2, listBottom - 18, w, 16, hexToNumber(p.bgStage), 0.16)
-                .setDepth(16);
-            this.add
-                .rectangle(w / 2, listBottom - 6, w, 12, hexToNumber(p.bgStage), 0.34)
-                .setDepth(16);
+            // Dynamic top & bottom scroll-edge depth indicators
+            this.topFadeEdge = this.add
+                .rectangle(w / 2, listTop + 8, w, 16, hexToNumber(p.ink), 0.28)
+                .setDepth(16)
+                .setVisible(false);
+            this.bottomFadeEdge = this.add
+                .rectangle(w / 2, listBottom - 8, w, 16, hexToNumber(p.ink), 0.28)
+                .setDepth(16)
+                .setVisible(true);
         }
 
         const chromeObjects = [...this.children.list];
 
         this.listContainer = this.add.container(0, 0).setDepth(2);
-        config.tasks.forEach((task, idx) => {
-            const cardContainer = this.buildOrderTicket(task, idx, w / 2 - 8, currentY, cardH);
-            this.listContainer.add(cardContainer);
-            currentY += cardH + cardGap;
-        });
 
-        const totalContentHeight = Math.max(0, currentY - cardGap + 14);
+        if (config.tasks.length === 0) {
+            const emptyPanel = createPanel(this, w / 2, viewportHeight / 2, 560, 180, config.ui.components.panel);
+            const emptyText = this.add
+                .text(w / 2, viewportHeight / 2, config.ui.copy.emptyPileText, {
+                    fontFamily: font,
+                    fontSize: '20px',
+                    fontStyle: 'bold',
+                    color: p.textMuted,
+                    align: 'center'
+                })
+                .setOrigin(0.5);
+            this.listContainer.add([emptyPanel, emptyText]);
+        } else {
+            // Identify the first unlocked, uncompleted task as the "Up Next" featured ticket
+            const nextRecommendedId = config.tasks.find(
+                (t, i) => !GameStore.isTaskCompleted(t.id) && GameStore.isTaskUnlocked(t, i)
+            )?.id;
+
+            config.tasks.forEach((task, idx) => {
+                const entry = this.buildOrderTicket(
+                    task,
+                    idx,
+                    w / 2 - 8,
+                    currentY,
+                    cardH,
+                    task.id === nextRecommendedId
+                );
+                this.ticketEntries.push(entry);
+                this.listContainer.add(entry.container);
+
+                // Subtle staggered entrance on first load (skipped under Reduce Motion)
+                if (!reducedMotion && idx < 5) {
+                    entry.container.setAlpha(0);
+                    entry.container.setX(w / 2 - 28);
+                    this.tweens.add({
+                        targets: entry.container,
+                        x: w / 2 - 8,
+                        alpha: entry.unlocked ? 1 : 0.78,
+                        delay: idx * 35,
+                        duration: 170,
+                        ease: 'Cubic.easeOut'
+                    });
+                }
+
+                currentY += cardH + cardGap;
+            });
+        }
+
+        const totalContentHeight = Math.max(0, currentY - cardGap + 18);
         this.maxScroll = Math.max(0, totalContentHeight - viewportHeight);
 
         this.cameras.main.ignore(this.listContainer);
@@ -209,7 +311,7 @@ export class OrderBoardScene extends Scene {
         // Scroll support (wheel + touch drag)
         const onWheel = (_pointer: unknown, _objs: unknown, _dx: number, dy: number) => {
             if (this.maxScroll <= 0) return;
-            this.applyScroll(this.scrollY + dy * 0.6);
+            this.applyScroll(this.scrollY + dy * 0.65);
         };
 
         const onPointerDown = (pointer: Phaser.Input.Pointer) => {
@@ -250,14 +352,36 @@ export class OrderBoardScene extends Scene {
         this.input.on('pointercancel', stopDrag);
         this.input.on('gameout', stopDrag);
 
+        const moveFocus = (delta: number) => {
+            const unlocked = this.ticketEntries.filter((e) => e.unlocked);
+            if (unlocked.length === 0) return;
+            if (this.focusedTicketIdx < 0) {
+                this.setFocusedTicket(unlocked[0].index);
+                return;
+            }
+            const curPos = unlocked.findIndex((e) => e.index === this.focusedTicketIdx);
+            const nextPos = Math.max(0, Math.min(unlocked.length - 1, (curPos < 0 ? 0 : curPos) + delta));
+            this.setFocusedTicket(unlocked[nextPos].index);
+        };
+
         const onKeyDown = (ev: KeyboardEvent) => {
             if (ev.key === 'Escape') {
                 AudioManager.playSfx(this, 'sfx_ui_tap');
                 this.scene.start('TitleScene');
-            } else if (ev.key === 'ArrowDown' && this.maxScroll > 0) {
-                this.applyScroll(this.scrollY + 120);
-            } else if (ev.key === 'ArrowUp' && this.maxScroll > 0) {
-                this.applyScroll(this.scrollY - 120);
+            } else if (ev.key === 'ArrowDown') {
+                ev.preventDefault();
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                moveFocus(1);
+            } else if (ev.key === 'ArrowUp') {
+                ev.preventDefault();
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                moveFocus(-1);
+            } else if ((ev.key === 'Enter' || ev.key === ' ') && this.focusedTicketIdx >= 0) {
+                ev.preventDefault();
+                const focused = this.ticketEntries[this.focusedTicketIdx];
+                if (focused && focused.unlocked) {
+                    this.launchOrder(focused.task, focused.container);
+                }
             }
         };
         this.input.keyboard?.on('keydown', onKeyDown);
@@ -275,6 +399,9 @@ export class OrderBoardScene extends Scene {
                 this.listCam = undefined;
             }
             this.scrollThumb = undefined;
+            this.topFadeEdge = undefined;
+            this.bottomFadeEdge = undefined;
+            this.ticketEntries = [];
             this.isDragging = false;
             this.scrollVelocity = 0;
         });
@@ -296,6 +423,21 @@ export class OrderBoardScene extends Scene {
         this.scrollVelocity *= Math.pow(0.92, frameScale);
     }
 
+    private setFocusedTicket(index: number): void {
+        this.focusedTicketIdx = index;
+        for (const entry of this.ticketEntries) {
+            entry.focusRing.setVisible(entry.index === index);
+        }
+        const focused = this.ticketEntries[index];
+        if (!focused || this.maxScroll <= 0) return;
+        const margin = 124;
+        if (focused.centerY - margin < this.scrollY) {
+            this.applyScroll(focused.centerY - margin);
+        } else if (focused.centerY + margin > this.scrollY + this.viewportHeight) {
+            this.applyScroll(focused.centerY + margin - this.viewportHeight);
+        }
+    }
+
     private applyScroll(nextScroll: number): void {
         this.scrollY = Math.max(0, Math.min(this.maxScroll, nextScroll));
         if (this.listCam) {
@@ -305,6 +447,62 @@ export class OrderBoardScene extends Scene {
             const ratio = this.scrollY / this.maxScroll;
             this.scrollThumb.y = this.scrollTrackTop + ratio * this.scrollThumbRange;
         }
+        if (this.topFadeEdge) {
+            this.topFadeEdge.setVisible(this.scrollY > 8);
+        }
+        if (this.bottomFadeEdge) {
+            this.bottomFadeEdge.setVisible(this.scrollY < this.maxScroll - 8);
+        }
+    }
+
+    private launchOrder(task: TaskDef, ticketContainer: GameObjects.Container): void {
+        if (this.isLaunching) return;
+        this.isLaunching = true;
+        const config = GameStore.getConfig();
+        AudioManager.unlock();
+        AudioManager.playSfx(this, 'sfx_whoosh');
+        triggerHaptic(config, 14);
+
+        if (prefersReducedMotion()) {
+            this.scene.start('BattleScene', { taskId: task.id });
+            return;
+        }
+
+        this.tweens.add({
+            targets: ticketContainer,
+            scaleX: 1.03,
+            scaleY: 0.96,
+            duration: 95,
+            ease: 'Quad.easeOut',
+            onComplete: () => {
+                this.scene.start('BattleScene', { taskId: task.id });
+            }
+        });
+    }
+
+    private drawPixelPadlock(
+        x: number,
+        y: number,
+        bodyColor: number,
+        inkColor: number
+    ): GameObjects.Graphics {
+        const g = this.add.graphics();
+        // Shackle
+        g.fillStyle(inkColor, 1);
+        g.fillRect(x - 9, y - 14, 18, 12);
+        g.fillStyle(bodyColor, 1);
+        g.fillRect(x - 6, y - 11, 12, 9);
+        g.fillStyle(inkColor, 1);
+        g.fillRect(x - 3, y - 8, 6, 6);
+        // Body
+        g.fillStyle(inkColor, 1);
+        g.fillRect(x - 13, y - 3, 26, 20);
+        g.fillStyle(bodyColor, 1);
+        g.fillRect(x - 10, y, 20, 14);
+        // Keyhole
+        g.fillStyle(inkColor, 1);
+        g.fillRect(x - 2, y + 4, 4, 7);
+        return g;
     }
 
     private buildOrderTicket(
@@ -312,8 +510,9 @@ export class OrderBoardScene extends Scene {
         index: number,
         centerX: number,
         centerY: number,
-        height: number
-    ): GameObjects.Container {
+        height: number,
+        isRecommended: boolean
+    ): TicketEntry {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
         const font = resolveFontFamily(config);
@@ -330,28 +529,75 @@ export class OrderBoardScene extends Scene {
 
         const container = this.add.container(centerX, centerY);
         const ticketWidth = 644;
+        const inkNum = hexToNumber(p.ink);
+
+        // Grounded drop shadow under ticket
+        const ticketShadow = this.add.rectangle(4, 6, ticketWidth, height, inkNum, 0.36);
         const panelBg = createPanel(this, 0, 0, ticketWidth, height, config.ui.components.panel);
 
         if (isDone) {
             panelBg.setTint(hexToNumber(p.ticketDoneTint));
         } else if (!isUnlocked) {
             panelBg.setTint(hexToNumber(p.ticketLockedTint));
-            container.setAlpha(0.75);
+            container.setAlpha(0.78);
         }
-        container.add(panelBg);
+        container.add([ticketShadow, panelBg]);
 
-        // Left menu icon box
+        // Status accent stripe along left inner rim (unmistakable state coding: gold / green / muted)
+        const stripeColorHex = !isUnlocked
+            ? p.textMuted
+            : isDone
+              ? p.success
+              : isRecommended
+                ? p.accent
+                : p.primary;
+        const statusStripe = this.add
+            .rectangle(-ticketWidth / 2 + 13, 0, 10, height - 28, hexToNumber(stripeColorHex))
+            .setStrokeStyle(2, inkNum);
+        container.add(statusStripe);
+
+        // Keyboard focus ring
+        const focusRing = createFocusRing(this, ticketWidth, height, p.accent, p.ink);
+        container.add(focusRing);
+
+        // Left menu icon box with inner bevel + top shine
         const minimal = config.ui.layout.orderBoard.minimalTickets;
-        const iconBox = this.add
-            .rectangle(-248, 0, 112, 112, hexToNumber(p.secondary))
-            .setStrokeStyle(4, hexToNumber(p.ink));
-        const menuSprite = this.add.image(-248, 0, task.menuIconKey).setDisplaySize(86, 86);
-        container.add([iconBox, menuSprite]);
+        const iconFillNum = hexToNumber(p.secondary);
+        const iconShadow = this.add.rectangle(-242, 4, 112, 112, inkNum, 0.25);
+        const iconBox = this.add.rectangle(-246, 0, 112, 112, iconFillNum).setStrokeStyle(4, inkNum);
+        const iconHi = this.add.rectangle(-246, -50, 102, 5, shiftColorNumber(iconFillNum, 0.38), 0.72);
+        const menuSprite = this.add.image(-246, 0, task.menuIconKey).setDisplaySize(86, 86);
+        if (!isUnlocked) {
+            menuSprite.setAlpha(0.55);
+        }
+        container.add([iconShadow, iconBox, iconHi, menuSprite]);
+
+        // Subtle order number tag on top-left corner of icon frame
+        const numFill = isDone ? p.success : isUnlocked ? p.accent : p.textMuted;
+        const numBadge = this.add
+            .rectangle(-286, -42, 40, 26, hexToNumber(numFill))
+            .setStrokeStyle(3, inkNum);
+        const numTxt = this.add
+            .text(-286, -42, `#${task.levelNumber}`, {
+                fontFamily: font,
+                fontSize: '13px',
+                fontStyle: 'bold',
+                color: pickReadableTextColor(numFill, p.textLight, p.ink)
+            })
+            .setOrigin(0.5);
+        container.add([numBadge, numTxt]);
+
+        if (!isUnlocked) {
+            const padlock = this.drawPixelPadlock(-246, 4, hexToNumber(p.secondary), inkNum);
+            container.add(padlock);
+        }
+
+        const bestRes = isDone ? GameStore.getBestTaskResult(task.id) : undefined;
 
         if (minimal) {
-            // Minimal icon-first ticket: Menu Icon | Title + Stars | Enemy Mini-Sprite | Big Play CTA
+            // Minimal icon-first ticket: Menu Icon | Title + Stars (+ Best Score) | Enemy Mini-Sprite | Big Play CTA
             const titleTxt = this.add
-                .text(-174, -22, `${task.menuName}`, {
+                .text(-172, -26, `${task.menuName}`, {
                     fontFamily: font,
                     fontSize: '21px',
                     fontStyle: 'bold',
@@ -366,25 +612,47 @@ export class OrderBoardScene extends Scene {
                 for (let s = 0; s < maxStars; s++) {
                     const starKey =
                         s < task.difficulty ? config.ui.icons.starFilled : config.ui.icons.starEmpty;
-                    const starImg = this.add
-                        .image(-160 + s * 28, 30, starKey)
-                        .setDisplaySize(24, 24);
+                    const starImg = this.add.image(-158 + s * 28, 22, starKey).setDisplaySize(24, 24);
                     container.add(starImg);
                 }
             }
 
+            if (bestRes) {
+                const bestTxt = this.add
+                    .text(-172, 56, `${bestRes.score} ${config.ui.copy.receiptLabels.scoreUnit}`, {
+                        fontFamily: font,
+                        fontSize: '15px',
+                        fontStyle: 'bold',
+                        color: p.primaryDark
+                    })
+                    .setOrigin(0, 0.5);
+                container.add(bestTxt);
+            } else if (task.waves.length > 1) {
+                const waveTxt = this.add
+                    .text(-172, 56, formatCopy(config.ui.copy.taskWaveFormat, { waves: task.waves.length }), {
+                        fontFamily: bodyFont,
+                        fontSize: '15px',
+                        fontStyle: 'bold',
+                        color: p.textMuted
+                    })
+                    .setOrigin(0, 0.5);
+                container.add(waveTxt);
+            }
+
             if (config.ui.layout.orderBoard.showEnemyPreview) {
                 const enemyBadge = this.add
-                    .rectangle(106, 0, 74, 74, hexToNumber(p.bgStage), 0.16)
-                    .setStrokeStyle(3, hexToNumber(p.ink));
-                const previewSprite = createEntityDisplay(this, 106, 0, enemy.spriteKey, 60, 60, false);
+                    .rectangle(104, 0, 78, 78, hexToNumber(p.bgStage), 0.16)
+                    .setStrokeStyle(3, inkNum);
+                const previewSprite = createEntityDisplay(this, 104, 0, enemy.spriteKey, 62, 62, false);
+                if (!isUnlocked) {
+                    previewSprite.setAlpha(0.5);
+                }
                 container.add([enemyBadge, previewSprite]);
             }
         } else {
-            // Full detailed ticket layout (legacy / Dev Studio toggle)
-            const titlePrefix = `#${task.levelNumber} `;
+            // Full detailed ticket layout (legacy / Studio toggle)
             const titleTxt = this.add
-                .text(-174, -44, `${titlePrefix}${task.menuName}`, {
+                .text(-172, -44, `#${task.levelNumber} ${task.menuName}`, {
                     fontFamily: font,
                     fontSize: '22px',
                     fontStyle: 'bold',
@@ -395,14 +663,14 @@ export class OrderBoardScene extends Scene {
             container.add(titleTxt);
 
             if (config.ui.layout.orderBoard.showEnemyPreview) {
-                const previewSprite = createEntityDisplay(this, -158, 2, enemy.spriteKey, 36, 36, false);
+                const previewSprite = createEntityDisplay(this, -156, 2, enemy.spriteKey, 36, 36, false);
                 const enemyLabel = formatCopy(config.ui.copy.taskEnemyFormat, { enemyName: enemy.name });
                 const waveSuffix =
                     task.waves.length > 1
                         ? ` • ${formatCopy(config.ui.copy.taskWaveFormat, { waves: task.waves.length })}`
                         : '';
                 const enemyTxt = this.add
-                    .text(-132, 2, `${enemyLabel}${waveSuffix}`, {
+                    .text(-130, 2, `${enemyLabel}${waveSuffix}`, {
                         fontFamily: bodyFont,
                         fontSize: '16px',
                         fontStyle: 'bold',
@@ -413,8 +681,7 @@ export class OrderBoardScene extends Scene {
                 container.add([previewSprite, enemyTxt]);
             }
 
-            // Difficulty Stars + Enemy HP + Optional Reward Points
-            let metaX = -174;
+            let metaX = -172;
             if (config.ui.layout.orderBoard.showDifficultyStars) {
                 const maxStars = Math.max(3, task.difficulty);
                 for (let s = 0; s < maxStars; s++) {
@@ -427,7 +694,6 @@ export class OrderBoardScene extends Scene {
             }
 
             const hpStr = formatCopy(config.ui.copy.taskHpFormat, { maxHp: totalHp });
-            const bestRes = isDone ? GameStore.getBestTaskResult(task.id) : undefined;
             const ptsStr = bestRes
                 ? ` • ${bestRes.score} ${config.ui.copy.receiptLabels.scoreUnit}`
                 : config.ui.layout.orderBoard.showRewardPoints && task.rewardPoints > 0
@@ -454,62 +720,104 @@ export class OrderBoardScene extends Scene {
 
         const ctaBtn = createNineSliceButton({
             scene: this,
-            x: 236,
+            x: 234,
             y: isDone ? 18 : 0,
             width: 152,
             height: isDone ? 74 : 84,
-            component: isDone || !isUnlocked
-                ? config.ui.components.secondaryButton
-                : config.ui.components.primaryButton,
+            component:
+                isDone || !isUnlocked
+                    ? config.ui.components.secondaryButton
+                    : config.ui.components.primaryButton,
             label: ctaLabel,
             fontFamily: font,
-            fontSize: Math.max(14, (isDone || !isUnlocked ? config.ui.components.secondaryButton.fontSize : config.ui.components.primaryButton.fontSize) - (isDone || !isUnlocked ? 2 : 5)),
+            fontSize: Math.max(
+                14,
+                (isDone || !isUnlocked
+                    ? config.ui.components.secondaryButton.fontSize
+                    : config.ui.components.primaryButton.fontSize) -
+                    (isDone || !isUnlocked ? 2 : 5)
+            ),
+            focusColorHex: p.accent,
             onClick: () => {
-                if (!isUnlocked || this.dragDistance > 12) return;
+                if (!isUnlocked) {
+                    AudioManager.playSfx(this, 'sfx_denied');
+                    return;
+                }
+                if (this.dragDistance > 12) return;
                 const ptr = this.input.activePointer;
                 if (ptr.y < this.listTopBound || ptr.y > this.listBottomBound) return;
-                AudioManager.unlock();
-                AudioManager.playSfx(this, 'sfx_ui_tap');
-                this.scene.start('BattleScene', { taskId: task.id });
+                this.launchOrder(task, container);
             }
         });
         if (!isUnlocked) {
             ctaBtn.setEnabled(false);
         } else if (isDone) {
             ctaBtn.setTintColor(p.success);
-            ctaBtn.labelText.setColor(p.ink);
+            ctaBtn.labelText.setColor(pickReadableTextColor(p.success, p.textLight, p.ink));
         }
         container.add(ctaBtn.container);
 
         if (isDone) {
-            const doneBadgeBg = this.add
-                .rectangle(236, -54, 136, 28, hexToNumber(p.success))
-                .setStrokeStyle(2, hexToNumber(p.ink));
-            const checkImg = this.add.image(186, -54, config.ui.icons.check).setDisplaySize(18, 18);
-            const doneBadgeTxt = this.add
-                .text(246, -54, config.ui.copy.taskCtaDone, {
-                    fontFamily: font,
-                    fontSize: '14px',
-                    fontStyle: 'bold',
-                    color: p.ink
-                })
-                .setOrigin(0.5);
-            container.add([doneBadgeBg, checkImg, doneBadgeTxt]);
+            const doneBadge = createBeveledBadge({
+                scene: this,
+                x: 234,
+                y: -52,
+                width: 140,
+                height: 32,
+                fillHex: p.success,
+                inkHex: p.ink,
+                text: config.ui.copy.taskCtaDone,
+                textColorHex: pickReadableTextColor(p.success, p.textLight, p.ink),
+                fontFamily: font,
+                fontSize: 14,
+                iconKey: config.ui.icons.check,
+                iconSize: 18,
+                shadowOffset: 2
+            });
+            container.add(doneBadge.container);
         }
 
-        if (isUnlocked) {
-            container.setSize(ticketWidth, height);
-            container.setInteractive({ useHandCursor: true });
+        container.setSize(ticketWidth, height);
+        container.setInteractive({ useHandCursor: isUnlocked });
 
+        if (isUnlocked) {
+            container.on('pointerover', (pointer: Phaser.Input.Pointer) => {
+                if (pointer.wasTouch || this.isDragging) return;
+                focusRing.setVisible(true);
+            });
+            container.on('pointerout', () => {
+                if (this.focusedTicketIdx !== index) {
+                    focusRing.setVisible(false);
+                }
+            });
             container.on('pointerup', (pointer: Phaser.Input.Pointer) => {
                 if (this.dragDistance > 12) return;
                 if (pointer.y < this.listTopBound || pointer.y > this.listBottomBound) return;
-                AudioManager.unlock();
-                AudioManager.playSfx(this, 'sfx_ui_tap');
-                this.scene.start('BattleScene', { taskId: task.id });
+                this.launchOrder(task, container);
+            });
+        } else {
+            container.on('pointerup', () => {
+                if (this.dragDistance > 12) return;
+                AudioManager.playSfx(this, 'sfx_denied');
+                if (!prefersReducedMotion()) {
+                    this.tweens.add({
+                        targets: container,
+                        x: centerX + 5,
+                        duration: 45,
+                        yoyo: true,
+                        repeat: 2
+                    });
+                }
             });
         }
 
-        return container;
+        return {
+            task,
+            index,
+            unlocked: isUnlocked,
+            centerY,
+            container,
+            focusRing
+        };
     }
 }

@@ -3,7 +3,16 @@ import type { GameConfig } from '../types/config';
 export interface AvailableAssetsResult {
     images: Set<string>;
     spritesheets: Set<string>;
+    staticForSheets: Set<string>;
     audio: Set<string>;
+}
+
+function isForceFallbackEnabled(): boolean {
+    if (typeof window === 'undefined' || !window.location?.search) {
+        return false;
+    }
+    const params = new URLSearchParams(window.location.search);
+    return params.get('fallback') === '1' || params.get('forceFallback') === '1';
 }
 
 async function isRealAssetAvailable(url: string): Promise<boolean> {
@@ -40,13 +49,26 @@ async function isRealAssetAvailable(url: string): Promise<boolean> {
 export async function probeAvailableAssets(config: GameConfig): Promise<AvailableAssetsResult> {
     const images = new Set<string>();
     const spritesheets = new Set<string>();
+    const staticForSheets = new Set<string>();
     const audio = new Set<string>();
+
+    if (isForceFallbackEnabled()) {
+        return { images, spritesheets, staticForSheets, audio };
+    }
 
     const tasks: Array<Promise<void>> = [];
     const sheets = config.assets.spritesheets;
 
     for (const [key, url] of Object.entries(config.assets.images)) {
-        if (!url || sheets[key]) continue;
+        if (!url) continue;
+        if (sheets[key]) {
+            tasks.push(
+                isRealAssetAvailable(url).then((ok) => {
+                    if (ok) staticForSheets.add(key);
+                })
+            );
+            continue;
+        }
         tasks.push(
             isRealAssetAvailable(url).then((ok) => {
                 if (ok) images.add(key);
@@ -73,5 +95,5 @@ export async function probeAvailableAssets(config: GameConfig): Promise<Availabl
     }
 
     await Promise.allSettled(tasks);
-    return { images, spritesheets, audio };
+    return { images, spritesheets, staticForSheets, audio };
 }

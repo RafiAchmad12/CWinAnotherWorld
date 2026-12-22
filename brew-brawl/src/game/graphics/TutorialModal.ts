@@ -3,11 +3,15 @@ import { hexToNumber } from '../config/ConfigLoader';
 import { AudioManager } from '../systems/AudioManager';
 import type { GameConfig } from '../types/config';
 import {
+    createBeveledBadge,
     createEntityDisplay,
     createNineSliceButton,
     createPanel,
+    pickReadableTextColor,
+    prefersReducedMotion,
     resolveBodyFontFamily,
-    resolveFontFamily
+    resolveFontFamily,
+    shiftColorNumber
 } from './ThemedUI';
 
 export interface TutorialModalHandle {
@@ -18,7 +22,20 @@ interface TutorialSlide {
     title: string;
     body: string;
     tip: string;
-    renderVisual: (scene: Scene, container: GameObjects.Container, config: GameConfig, font: string) => void;
+    renderVisual: (
+        scene: Scene,
+        container: GameObjects.Container,
+        config: GameConfig,
+        font: string,
+        reducedMotion: boolean
+    ) => void;
+}
+
+function shortTagFromLabel(label: string, fallbackSymbol: string): string {
+    const clean = label.replace(/\s+/g, ' ').trim();
+    if (!clean) return fallbackSymbol;
+    const firstWord = clean.split(' ')[0] ?? clean;
+    return firstWord.slice(0, 4).toUpperCase();
 }
 
 function addIconOrBadge(
@@ -31,23 +48,35 @@ function addIconOrBadge(
     fallbackText: string,
     fallbackColorHex: string,
     font: string,
-    inkHex: string
+    inkHex: string,
+    lightHex: string
 ): void {
-    const box = scene.add
-        .rectangle(x, y, size + 24, size + 24, hexToNumber(fallbackColorHex))
-        .setStrokeStyle(4, hexToNumber(inkHex));
-    container.add(box);
+    const boxSize = size + 26;
+    const fillNum = hexToNumber(fallbackColorHex);
+    const inkNum = hexToNumber(inkHex);
+
+    const shadow = scene.add.rectangle(x + 3, y + 4, boxSize, boxSize, inkNum, 0.35);
+    const box = scene.add.rectangle(x, y, boxSize, boxSize, fillNum).setStrokeStyle(4, inkNum);
+    const hiStrip = scene.add
+        .rectangle(x, y - boxSize / 2 + 5, boxSize - 10, 4, shiftColorNumber(fillNum, 0.34), 0.7)
+        .setOrigin(0.5);
+    const loStrip = scene.add
+        .rectangle(x, y + boxSize / 2 - 5, boxSize - 10, 4, shiftColorNumber(fillNum, -0.28), 0.55)
+        .setOrigin(0.5);
+
+    container.add([shadow, box, hiStrip, loStrip]);
 
     if (textureKey && scene.textures.exists(textureKey)) {
         const img = scene.add.image(x, y, textureKey).setDisplaySize(size, size);
         container.add(img);
     } else {
+        const textColor = pickReadableTextColor(fallbackColorHex, lightHex, inkHex);
         const lbl = scene.add
             .text(x, y, fallbackText, {
                 fontFamily: font,
-                fontSize: '20px',
+                fontSize: '18px',
                 fontStyle: 'bold',
-                color: inkHex
+                color: textColor
             })
             .setOrigin(0.5);
         container.add(lbl);
@@ -65,16 +94,20 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                 const p = cfg.theme.palette;
                 const task = cfg.tasks[0];
                 const enemy = cfg.enemies[0];
+                const inkNum = hexToNumber(p.ink);
+                const stageNum = hexToNumber(p.bgStage);
 
+                const heroShadow = scene.add.rectangle(-146, 4, 126, 126, inkNum, 0.35);
                 const heroBox = scene.add
-                    .rectangle(-145, 0, 128, 128, hexToNumber(p.bgStage))
-                    .setStrokeStyle(4, hexToNumber(p.ink));
-                const heroSprite = createEntityDisplay(scene, -145, -4, cfg.hero.spriteKey, 86, 86, true);
+                    .rectangle(-150, 0, 126, 126, stageNum)
+                    .setStrokeStyle(4, inkNum);
+                const heroFloor = scene.add.rectangle(-150, 44, 118, 28, hexToNumber(p.bgFloor), 0.9);
+                const heroSprite = createEntityDisplay(scene, -150, -4, cfg.hero.spriteKey, 86, 86, true);
 
-                const arrowTxt = scene.add
-                    .text(-46, 0, 'vs', {
+                const vsTxt = scene.add
+                    .text(-52, 0, '×', {
                         fontFamily: font,
-                        fontSize: '24px',
+                        fontSize: '30px',
                         fontStyle: 'bold',
                         color: p.accent,
                         stroke: p.ink,
@@ -82,12 +115,14 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     })
                     .setOrigin(0.5);
 
+                const enemyShadow = scene.add.rectangle(50, 4, 126, 126, inkNum, 0.35);
                 const enemyBox = scene.add
-                    .rectangle(52, 0, 128, 128, hexToNumber(p.bgStage))
-                    .setStrokeStyle(4, hexToNumber(p.ink));
+                    .rectangle(46, 0, 126, 126, stageNum)
+                    .setStrokeStyle(4, inkNum);
+                const enemyFloor = scene.add.rectangle(46, 44, 118, 28, hexToNumber(p.bgFloor), 0.9);
                 const enemySprite = createEntityDisplay(
                     scene,
-                    52,
+                    46,
                     -4,
                     enemy?.spriteKey ?? cfg.hero.spriteKey,
                     86,
@@ -96,9 +131,9 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                 );
 
                 const dropArrow = scene.add
-                    .text(136, 0, '->', {
+                    .text(132, 0, '»', {
                         fontFamily: font,
-                        fontSize: '24px',
+                        fontSize: '30px',
                         fontStyle: 'bold',
                         color: p.textLight,
                         stroke: p.ink,
@@ -106,7 +141,18 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     })
                     .setOrigin(0.5);
 
-                container.add([heroBox, heroSprite, arrowTxt, enemyBox, enemySprite, dropArrow]);
+                container.add([
+                    heroShadow,
+                    heroBox,
+                    heroFloor,
+                    heroSprite,
+                    vsTxt,
+                    enemyShadow,
+                    enemyBox,
+                    enemyFloor,
+                    enemySprite,
+                    dropArrow
+                ]);
 
                 addIconOrBadge(
                     scene,
@@ -115,10 +161,11 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     0,
                     task?.menuIconKey ?? '',
                     64,
-                    'MENU',
+                    shortTagFromLabel(cfg.ui.copy.receiptLabels.menu, '+'),
                     p.accent,
                     font,
-                    p.ink
+                    p.ink,
+                    p.textLight
                 );
             }
         },
@@ -126,7 +173,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
             title: tutSlides[1]?.title ?? '',
             body: tutSlides[1]?.body ?? '',
             tip: tutSlides[1]?.tip ?? '',
-            renderVisual: (scene, container, cfg, font) => {
+            renderVisual: (scene, container, cfg, font, reducedMotion) => {
                 const p = cfg.theme.palette;
                 const icons = cfg.ui.icons;
                 const vLabels = cfg.ui.copy.tutorialUi.visualLabels;
@@ -137,36 +184,76 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     c.effects.some((e) => e.type === 'BUFF_NEXT_ATTACK_MULTIPLIER')
                 );
                 const items: Array<{ x: number; key: string; code: string; label: string; color: string }> = [
-                    { x: -186, key: atkCard?.iconKey ?? icons.energy, code: 'SRG', label: vLabels.attack, color: p.cardAttack },
-                    { x: -62, key: defCard?.iconKey ?? icons.shield, code: 'PRS', label: vLabels.block, color: p.cardDefend },
-                    { x: 62, key: healCard?.iconKey ?? icons.energy, code: 'PLH', label: vLabels.heal, color: p.cardUtility },
-                    { x: 186, key: buffCard?.iconKey ?? icons.buff, code: '2x', label: vLabels.buff, color: p.cardBuff }
+                    {
+                        x: -186,
+                        key: atkCard?.iconKey ?? icons.energy,
+                        code: shortTagFromLabel(vLabels.attack, '!'),
+                        label: vLabels.attack,
+                        color: p.cardAttack
+                    },
+                    {
+                        x: -62,
+                        key: defCard?.iconKey ?? icons.shield,
+                        code: shortTagFromLabel(vLabels.block, '#'),
+                        label: vLabels.block,
+                        color: p.cardDefend
+                    },
+                    {
+                        x: 62,
+                        key: healCard?.iconKey ?? icons.energy,
+                        code: shortTagFromLabel(vLabels.heal, '+'),
+                        label: vLabels.heal,
+                        color: p.cardUtility
+                    },
+                    {
+                        x: 186,
+                        key: buffCard?.iconKey ?? icons.buff,
+                        code: shortTagFromLabel(vLabels.buff, '2x'),
+                        label: vLabels.buff,
+                        color: p.cardBuff
+                    }
                 ];
 
                 const bodyFont = resolveBodyFontFamily(cfg);
                 items.forEach((item, idx) => {
                     const itemGroup = scene.add.container(item.x, 0);
-                    addIconOrBadge(scene, itemGroup, 0, -26, item.key, 52, item.code, item.color, font, p.ink);
+                    addIconOrBadge(
+                        scene,
+                        itemGroup,
+                        0,
+                        -28,
+                        item.key,
+                        52,
+                        item.code,
+                        item.color,
+                        font,
+                        p.ink,
+                        p.textLight
+                    );
                     const lbl = scene.add
-                        .text(0, 42, item.label, {
+                        .text(0, 44, item.label, {
                             fontFamily: bodyFont,
                             fontSize: '15px',
                             fontStyle: 'bold',
                             color: p.textPrimary,
-                            align: 'center'
+                            align: 'center',
+                            lineSpacing: 2
                         })
                         .setOrigin(0.5);
                     itemGroup.add(lbl);
                     container.add(itemGroup);
-                    scene.tweens.add({
-                        targets: itemGroup,
-                        y: -6,
-                        duration: 750,
-                        yoyo: true,
-                        repeat: -1,
-                        ease: 'Sine.easeInOut',
-                        delay: idx * 140
-                    });
+
+                    if (!reducedMotion) {
+                        scene.tweens.add({
+                            targets: itemGroup,
+                            y: -5,
+                            duration: 780,
+                            yoyo: true,
+                            repeat: -1,
+                            ease: 'Sine.easeInOut',
+                            delay: idx * 140
+                        });
+                    }
                 });
             }
         },
@@ -174,14 +261,33 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
             title: tutSlides[2]?.title ?? '',
             body: tutSlides[2]?.body ?? '',
             tip: tutSlides[2]?.tip ?? '',
-            renderVisual: (scene, container, cfg, font) => {
+            renderVisual: (scene, container, cfg, font, reducedMotion) => {
                 const p = cfg.theme.palette;
                 const icons = cfg.ui.icons;
                 const vLabels = cfg.ui.copy.tutorialUi.visualLabels;
+                const tags = cfg.ui.copy.intentShortTags;
                 const intents: Array<{ x: number; key: string; code: string; label: string; color: string }> = [
-                    { x: -160, key: icons.intentAttack, code: 'SRG', label: vLabels.intentAttack, color: p.danger },
-                    { x: 0, key: icons.intentHeavy, code: 'BRT', label: vLabels.intentHeavy, color: p.accent },
-                    { x: 160, key: icons.intentBlock, code: 'PRS', label: vLabels.intentBlock, color: p.shieldBar }
+                    {
+                        x: -162,
+                        key: icons.intentAttack,
+                        code: shortTagFromLabel(tags.ATTACK, '!'),
+                        label: vLabels.intentAttack,
+                        color: p.danger
+                    },
+                    {
+                        x: 0,
+                        key: icons.intentHeavy,
+                        code: shortTagFromLabel(tags.HEAVY_ATTACK, '!!'),
+                        label: vLabels.intentHeavy,
+                        color: p.accent
+                    },
+                    {
+                        x: 162,
+                        key: icons.intentBlock,
+                        code: shortTagFromLabel(tags.BLOCK, '#'),
+                        label: vLabels.intentBlock,
+                        color: p.shieldBar
+                    }
                 ];
 
                 const bodyFont = resolveBodyFontFamily(cfg);
@@ -191,34 +297,39 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                         scene,
                         intentGroup,
                         0,
-                        -26,
+                        -28,
                         intent.key,
                         56,
                         intent.code,
                         intent.color,
                         font,
-                        p.ink
+                        p.ink,
+                        p.textLight
                     );
                     const lbl = scene.add
-                        .text(0, 44, intent.label, {
+                        .text(0, 46, intent.label, {
                             fontFamily: bodyFont,
                             fontSize: '15px',
                             fontStyle: 'bold',
                             color: p.textPrimary,
-                            align: 'center'
+                            align: 'center',
+                            lineSpacing: 2
                         })
                         .setOrigin(0.5);
                     intentGroup.add(lbl);
                     container.add(intentGroup);
-                    scene.tweens.add({
-                        targets: intentGroup,
-                        y: -5,
-                        duration: 820,
-                        yoyo: true,
-                        repeat: -1,
-                        ease: 'Sine.easeInOut',
-                        delay: idx * 170
-                    });
+
+                    if (!reducedMotion) {
+                        scene.tweens.add({
+                            targets: intentGroup,
+                            y: -5,
+                            duration: 840,
+                            yoyo: true,
+                            repeat: -1,
+                            ease: 'Sine.easeInOut',
+                            delay: idx * 170
+                        });
+                    }
                 });
             }
         },
@@ -229,30 +340,61 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
             renderVisual: (scene, container, cfg, font) => {
                 const p = cfg.theme.palette;
                 const icons = cfg.ui.icons;
-                addIconOrBadge(scene, container, -120, -10, icons.starFilled, 64, 'SKOR', p.accent, font, p.ink);
-                addIconOrBadge(scene, container, 0, -10, icons.check, 64, 'OK', p.success, font, p.ink);
                 addIconOrBadge(
                     scene,
                     container,
-                    120,
-                    -10,
+                    -124,
+                    -14,
+                    icons.starFilled,
+                    64,
+                    shortTagFromLabel(cfg.ui.copy.receiptLabels.score, '★'),
+                    p.accent,
+                    font,
+                    p.ink,
+                    p.textLight
+                );
+                addIconOrBadge(
+                    scene,
+                    container,
+                    0,
+                    -14,
+                    icons.check,
+                    64,
+                    '✓',
+                    p.success,
+                    font,
+                    p.ink,
+                    p.textLight
+                );
+                addIconOrBadge(
+                    scene,
+                    container,
+                    124,
+                    -14,
                     cfg.tasks[0]?.menuIconKey ?? '',
                     64,
-                    'SAJI',
+                    shortTagFromLabel(cfg.ui.copy.receiptStampVictory, '★'),
                     p.secondary,
                     font,
-                    p.ink
+                    p.ink,
+                    p.textLight
                 );
 
-                const caption = scene.add
-                    .text(0, 58, cfg.meta.gameTitle, {
-                        fontFamily: font,
-                        fontSize: '17px',
-                        fontStyle: 'bold',
-                        color: p.primaryDark
-                    })
-                    .setOrigin(0.5);
-                container.add(caption);
+                const captionBadge = createBeveledBadge({
+                    scene,
+                    x: 0,
+                    y: 66,
+                    width: 280,
+                    height: 40,
+                    fillHex: p.panelBg,
+                    inkHex: p.ink,
+                    text: cfg.meta.gameTitle,
+                    textColorHex: p.primaryDark,
+                    fontFamily: font,
+                    fontSize: 17,
+                    shadowOffset: 3
+                });
+                container.add(captionBadge.container);
             }
         }
     ];
@@ -270,6 +412,7 @@ export function openTutorialModal(
     const bodyFont = resolveBodyFontFamily(config);
     const tutUi = config.ui.copy.tutorialUi;
     const slides = buildTutorialSlides(config);
+    const reducedMotion = prefersReducedMotion();
 
     let currentIdx = 0;
     let closed = false;
@@ -283,17 +426,21 @@ export function openTutorialModal(
     root.add(backdrop);
 
     const modalW = 656;
-    const modalH = 820;
+    const modalH = 836;
     const modalX = w / 2;
     const modalY = h / 2;
 
-    const panel = createPanel(scene, modalX, modalY, modalW, modalH, config.ui.components.panel);
-    root.add(panel);
+    const modalCard = scene.add.container(modalX, modalY);
+    root.add(modalCard);
+
+    const panelShadow = scene.add.rectangle(8, 10, modalW, modalH, hexToNumber(p.ink), 0.5);
+    const panel = createPanel(scene, 0, 0, modalW, modalH, config.ui.components.panel);
+    modalCard.add([panelShadow, panel]);
 
     // Header
-    const headerY = modalY - modalH / 2 + 54;
+    const headerY = -modalH / 2 + 54;
     const headerTitle = scene.add
-        .text(modalX - modalW / 2 + 36, headerY, tutUi.headerTitle, {
+        .text(-modalW / 2 + 38, headerY, tutUi.headerTitle, {
             fontFamily: font,
             fontSize: '24px',
             fontStyle: 'bold',
@@ -301,28 +448,32 @@ export function openTutorialModal(
         })
         .setOrigin(0, 0.5);
 
-    const stepBadge = scene.add
-        .rectangle(modalX + modalW / 2 - 136, headerY, 72, 40, hexToNumber(p.accent))
-        .setStrokeStyle(3, hexToNumber(p.ink));
-    const stepText = scene.add
-        .text(modalX + modalW / 2 - 136, headerY, `1/${slides.length}`, {
-            fontFamily: font,
-            fontSize: '17px',
-            fontStyle: 'bold',
-            color: p.ink
-        })
-        .setOrigin(0.5);
+    const stepBadge = createBeveledBadge({
+        scene,
+        x: modalW / 2 - 140,
+        y: headerY,
+        width: 78,
+        height: 42,
+        fillHex: p.accent,
+        inkHex: p.ink,
+        text: `1/${slides.length}`,
+        textColorHex: pickReadableTextColor(p.accent, p.textLight, p.ink),
+        fontFamily: font,
+        fontSize: 17,
+        shadowOffset: 3
+    });
 
     const closeBtn = createNineSliceButton({
         scene,
-        x: modalX + modalW / 2 - 54,
+        x: modalW / 2 - 54,
         y: headerY,
         width: 68,
         height: 56,
         component: config.ui.components.hudButton,
-        label: 'X',
+        label: '×',
         fontFamily: font,
-        fontSize: 22,
+        fontSize: 28,
+        focusColorHex: p.accent,
         onClick: () => {
             AudioManager.unlock();
             AudioManager.playSfx(scene, 'sfx_ui_tap');
@@ -330,20 +481,30 @@ export function openTutorialModal(
         }
     });
 
-    const dividerTop = scene.add.rectangle(modalX, headerY + 42, modalW - 64, 4, hexToNumber(p.ink));
+    // Double-line 16-bit header rule
+    const dividerTop = scene.add.rectangle(0, headerY + 42, modalW - 64, 4, hexToNumber(p.ink));
+    const dividerHi = scene.add.rectangle(0, headerY + 46, modalW - 64, 2, hexToNumber(p.accent), 0.45);
 
-    // Visual showcase box
-    const visualY = modalY - 120;
+    // Visual showcase box with recessed inner bevel
+    const visualY = -124;
+    const visualW = modalW - 72;
+    const visualH = 236;
     const visualBg = scene.add
-        .rectangle(modalX, visualY, modalW - 72, 230, hexToNumber(p.secondary))
+        .rectangle(0, visualY, visualW, visualH, hexToNumber(p.secondary))
         .setStrokeStyle(4, hexToNumber(p.ink));
-    const visualContent = scene.add.container(modalX, visualY);
+    const visualInnerTop = scene.add
+        .rectangle(0, visualY - visualH / 2 + 5, visualW - 8, 5, hexToNumber(p.ink), 0.14)
+        .setOrigin(0.5);
+    const visualInnerBot = scene.add
+        .rectangle(0, visualY + visualH / 2 - 4, visualW - 8, 4, 0xffffff, 0.35)
+        .setOrigin(0.5);
+    const visualContent = scene.add.container(0, visualY);
 
     // Text content
     const slideTitle = scene.add
-        .text(modalX, modalY + 46, '', {
+        .text(0, 44, '', {
             fontFamily: font,
-            fontSize: '23px',
+            fontSize: '24px',
             fontStyle: 'bold',
             color: p.primaryDark,
             align: 'center',
@@ -352,9 +513,10 @@ export function openTutorialModal(
         .setOrigin(0.5);
 
     const slideBody = scene.add
-        .text(modalX, modalY + 132, '', {
+        .text(0, 130, '', {
             fontFamily: bodyFont,
             fontSize: '21px',
+            fontStyle: 'bold',
             color: p.textPrimary,
             align: 'center',
             lineSpacing: 6,
@@ -362,34 +524,47 @@ export function openTutorialModal(
         })
         .setOrigin(0.5);
 
+    // Warm tip strip with accent bar on left
+    const tipY = 236;
+    const tipW = modalW - 80;
     const tipBox = scene.add
-        .rectangle(modalX, modalY + 236, modalW - 80, 68, hexToNumber(p.ink), 0.1)
-        .setStrokeStyle(2, hexToNumber(p.ink));
+        .rectangle(0, tipY, tipW, 70, hexToNumber(p.secondary), 0.72)
+        .setStrokeStyle(3, hexToNumber(p.ink));
+    const tipAccentBar = scene.add.rectangle(-tipW / 2 + 6, tipY, 8, 62, hexToNumber(p.accent));
     const slideTip = scene.add
-        .text(modalX, modalY + 236, '', {
+        .text(8, tipY, '', {
             fontFamily: bodyFont,
             fontSize: '17px',
             fontStyle: 'bold',
-            color: p.textMuted,
+            color: p.textPrimary,
             align: 'center',
-            wordWrap: { width: modalW - 108 }
+            wordWrap: { width: tipW - 44 }
         })
         .setOrigin(0.5);
 
-    // Step dots
-    const dotsY = modalY + 298;
+    // Interactive step pills (tappable dots)
+    const dotsY = 302;
     const dots: GameObjects.Rectangle[] = slides.map((_, idx) => {
-        const dx = modalX + (idx - (slides.length - 1) / 2) * 28;
-        return scene.add
-            .rectangle(dx, dotsY, 14, 14, hexToNumber(p.textMuted))
-            .setStrokeStyle(2, hexToNumber(p.ink));
+        const dx = (idx - (slides.length - 1) / 2) * 34;
+        const dot = scene.add
+            .rectangle(dx, dotsY, 16, 16, hexToNumber(p.secondary))
+            .setStrokeStyle(3, hexToNumber(p.ink))
+            .setInteractive({ useHandCursor: true });
+        dot.on('pointerup', () => {
+            if (idx === currentIdx) return;
+            AudioManager.unlock();
+            AudioManager.playSfx(scene, 'sfx_ui_tap');
+            currentIdx = idx;
+            renderSlide();
+        });
+        return dot;
     });
 
     // Footer buttons
-    const footerY = modalY + modalH / 2 - 58;
+    const footerY = modalH / 2 - 60;
     const prevBtn = createNineSliceButton({
         scene,
-        x: modalX - 150,
+        x: -150,
         y: footerY,
         width: 244,
         height: 76,
@@ -397,6 +572,7 @@ export function openTutorialModal(
         label: tutUi.prevButton,
         fontFamily: font,
         fontSize: Math.max(15, config.ui.components.secondaryButton.fontSize - 1),
+        focusColorHex: p.accent,
         onClick: () => {
             if (currentIdx <= 0) return;
             AudioManager.unlock();
@@ -408,7 +584,7 @@ export function openTutorialModal(
 
     const nextBtn = createNineSliceButton({
         scene,
-        x: modalX + 150,
+        x: 150,
         y: footerY,
         width: 244,
         height: 76,
@@ -416,6 +592,7 @@ export function openTutorialModal(
         label: tutUi.nextButton,
         fontFamily: font,
         fontSize: Math.max(15, config.ui.components.primaryButton.fontSize - 6),
+        focusColorHex: p.accent,
         onClick: () => {
             AudioManager.unlock();
             AudioManager.playSfx(scene, 'sfx_ui_tap');
@@ -428,17 +605,20 @@ export function openTutorialModal(
         }
     });
 
-    root.add([
+    modalCard.add([
         headerTitle,
-        stepBadge,
-        stepText,
+        stepBadge.container,
         closeBtn.container,
         dividerTop,
+        dividerHi,
         visualBg,
+        visualInnerTop,
+        visualInnerBot,
         visualContent,
         slideTitle,
         slideBody,
         tipBox,
+        tipAccentBar,
         slideTip,
         ...dots,
         prevBtn.container,
@@ -447,22 +627,47 @@ export function openTutorialModal(
 
     const renderSlide = (): void => {
         const slide = slides[currentIdx];
-        stepText.setText(`${currentIdx + 1}/${slides.length}`);
+        stepBadge.setText(`${currentIdx + 1}/${slides.length}`);
         slideTitle.setText(slide.title);
         slideBody.setText(slide.body);
         slideTip.setText(`${tutUi.tipPrefix}${slide.tip}`);
 
         visualContent.removeAll(true);
-        slide.renderVisual(scene, visualContent, config, font);
+        slide.renderVisual(scene, visualContent, config, font, reducedMotion);
+
+        if (!reducedMotion) {
+            visualContent.setAlpha(0);
+            scene.tweens.add({
+                targets: visualContent,
+                alpha: 1,
+                duration: 130,
+                ease: 'Quad.easeOut'
+            });
+        }
 
         dots.forEach((dot, idx) => {
-            dot.setFillStyle(hexToNumber(idx === currentIdx ? p.accent : p.secondary));
-            dot.setScale(idx === currentIdx ? 1.25 : 1);
+            const active = idx === currentIdx;
+            dot.setFillStyle(hexToNumber(active ? p.accent : p.secondary));
+            dot.setDisplaySize(active ? 28 : 14, 14);
         });
 
         prevBtn.setEnabled(currentIdx > 0);
         nextBtn.setLabel(currentIdx >= slides.length - 1 ? tutUi.doneButton : tutUi.nextButton);
     };
+
+    // Modal entrance animation
+    modalCard.setAlpha(0);
+    if (!reducedMotion) {
+        modalCard.setScale(0.92).setY(modalY + 24);
+    }
+    scene.tweens.add({
+        targets: modalCard,
+        alpha: 1,
+        scale: 1,
+        y: modalY,
+        duration: reducedMotion ? 90 : 180,
+        ease: reducedMotion ? 'Quad.easeOut' : 'Back.easeOut'
+    });
 
     // Mobile horizontal swipe navigation
     let swipeStartX = 0;
@@ -495,7 +700,27 @@ export function openTutorialModal(
 
     const onKeyDown = (ev: KeyboardEvent): void => {
         if (ev.key === 'Escape') {
+            AudioManager.playSfx(scene, 'sfx_ui_tap');
             close();
+        } else if (ev.key === 'ArrowRight' && currentIdx < slides.length - 1) {
+            ev.preventDefault();
+            AudioManager.playSfx(scene, 'sfx_ui_tap');
+            currentIdx += 1;
+            renderSlide();
+        } else if (ev.key === 'ArrowLeft' && currentIdx > 0) {
+            ev.preventDefault();
+            AudioManager.playSfx(scene, 'sfx_ui_tap');
+            currentIdx -= 1;
+            renderSlide();
+        } else if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            AudioManager.playSfx(scene, 'sfx_ui_tap');
+            if (currentIdx >= slides.length - 1) {
+                close();
+            } else {
+                currentIdx += 1;
+                renderSlide();
+            }
         }
     };
     scene.input.keyboard?.on('keydown', onKeyDown);

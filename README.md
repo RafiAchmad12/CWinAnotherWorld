@@ -93,7 +93,7 @@ sequenceDiagram
     G-->>U: Animasi pukulan + suara + angka pop-up
 
     Note over G,E: Jika energi habis / tak ada kartu terjangkau
-    G->>E: Auto-End Turn (jeda ~450ms)
+    G->>E: Auto-End Turn (jeda ~280ms)
     E-->>G: Aksi lawan (Serang / Tahan)
     G-->>U: Update HP & giliran baru
 
@@ -151,7 +151,8 @@ Setiap kali pelanggan menyelesaikan 1 ronde, engine memancarkan event **`shift:c
 
 - **Tipografi Modern**: Pairing lokal **`Fredoka`** (judul, angka, tombol) + **`Nunito`** (info singkat) — ramah mata di layar HP. Font retro **`Silkscreen`** tetap tersedia sebagai opsi konfigurasi JSON.
 - **4 Biome Arena Dinamis**: Padang Rumput (*breeze*), Hutan Magis (*fireflies*), Barren Lands (*dust*), dan Volcano Ridge (*embers*).
-- **Animasi 4-State**: Spritesheet `idle`, `attack`, `hit`, `dead` untuk Hero & seluruh Monster, lengkap dengan efek *hit-stop*, *camera shake*, *knockback*, dan fallback audio Web Audio 8-bit.
+- **Animasi 4-State & Audio Fallback**: Spritesheet `idle`, `attack`, `hit`, `dead` untuk Hero & seluruh Monster, efek *hit-stop*, *camera shake*, *knockback*, dan kartu `Container` tajam tanpa *RenderTexture* blur. Dilengkapi *fallback* audio Web Audio 8-bit dengan *alias SFX* & *ducking* otomatis.
+- **Splash Awal Cepat**: `BootScene` langsung menampilkan judul & brand saat probe aset berjalan sehingga WebView seluler tidak pernah tampil layar kosong.
 
 | Hero (Portal & Battle) | Monster Bahan Baku |
 | :---: | :---: |

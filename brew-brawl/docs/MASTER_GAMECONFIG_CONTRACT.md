@@ -1,6 +1,6 @@
 # Master GameConfig Data Contract (`gameconfig/masterconfig.json`)
 
-> **Status**: Kontrak Data v1.3.0 (`schemaVersion: "1.1.0"` — 3-Second Casual UX Flags, Fredoka+Nunito Typography, Prod-Safe Studio Gating & Rich Telemetry Output)  
+> **Status**: Kontrak Data v1.4.0 (`schemaVersion: "1.1.0"` — 3-Second Casual UX Flags, Apple HIG Contrast Palette, 90s Pacing Defaults, Fredoka+Nunito Typography, Prod-Safe Studio Gating & Rich Telemetry Output)  
 > **Scope**: Pure Game Engine (Input–Output Only — tanpa currency, wallet, IAP, atau business backend)  
 > **Target Engine**: Phaser `4.0.0` ("Caladan") + TypeScript + Vite  
 
@@ -60,11 +60,11 @@ flowchart LR
 ### 4.1 `meta` & `render`
 ```jsonc
 "meta": {
-  "configId": "cafe-brew-brawl-v1",
+  "configId": "brew-brawl-master-v1",
   "version": "1.1.0",
   "locale": "id-ID",
-  "brandName": "Kopi Dimensi",
-  "brandTag": "MINIGAME KAFE",
+  "brandName": "Dimensi Lain CW COFFE",
+  "brandTag": "GIM MINI KAFE",
   "gameTitle": "BREW BRAWL",
   "subtitle": "",
   "showDemoBar": true
@@ -85,7 +85,7 @@ Seluruh warna UI, gradient arena (saat background PNG belum tersedia), kartu, HP
 ```jsonc
 "theme": {
   "palette": {
-    "primary": "#D97736",
+    "primary": "#DF6C20",
     "primaryDark": "#A4471E",
     "secondary": "#F4E4C8",
     "accent": "#F2B705",
@@ -100,17 +100,17 @@ Seluruh warna UI, gradient arena (saat background PNG belum tersedia), kartu, HP
     "textPrimary": "#2B1B17",
     "textMuted": "#6E5549",
     "textLight": "#FFF8EC",
-    "cardAttack": "#E05246",
-    "cardDefend": "#3B82C4",
-    "cardUtility": "#49A078",
+    "cardAttack": "#C63A2E",
+    "cardDefend": "#2B6AA3",
+    "cardUtility": "#2E7A56",
     "cardBuff": "#E09619",
-    "hpBar": "#E05246",
+    "hpBar": "#C63A2E",
     "hpBarHero": "#4EA862",
-    "hpBarEnemy": "#E05246",
-    "shieldBar": "#3B82C4",
+    "hpBarEnemy": "#C63A2E",
+    "shieldBar": "#2B6AA3",
     "energyOrb": "#F2B705",
     "success": "#4EA862",
-    "danger": "#D94343",
+    "danger": "#C02E2E",
     "receiptBg": "#FFFDF7",
     "ticketDoneTint": "#E8F5E9",
     "ticketLockedTint": "#D0CBC6"
@@ -135,7 +135,7 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
 - `spritesheets` (opsional): `{ [key]: { url, frameWidth, frameHeight, animations: { idle, attack, hit, dead } } }` (terdaftar untuk `hero_barista` dan semua 5 monster `enemy_*`).
 - `pixelFallbacks` (opsional): `{ customPalette?: Record<string, string>, sprites?: Record<string, string[]> }` agar klien bisa menaruh pixel matrix kustom langsung di JSON saat menambah monster/level baru tanpa file PNG.
 - Key audio standar: `bgm_title`, `bgm_board`, `bgm_battle`, `sfx_ui_tap`, `sfx_card_play`, `sfx_hit`, `sfx_enemy_hit`, `sfx_block`, `sfx_buff`, `sfx_heal`, `sfx_serve`, `sfx_victory`, `sfx_defeat`.
-- `audioSettings`: `{ enabledByDefault, bgmEnabled, bgmVolume, sfxVolume, synthFallbackPreset }` (`synthFallbackPreset`: `"lofi_cafe" | "taiko_dojo" | "arcade_bright"`).
+- `audioSettings`: `{ enabledByDefault, bgmEnabled, bgmVolume, sfxVolume, synthFallbackPreset }` (`synthFallbackPreset`: `"lofi_cafe" | "taiko_dojo" | "arcade_bright"`). `AudioManager` juga memetakan alias SFX otomatis (`sfx_heavy_hit`, `sfx_card_draw`, `sfx_wave_clear`, `sfx_stamp`, `sfx_portal`, dll.) serta *ducking* BGM untuk SFX penting.
 
 ### 4.4 `ui` (`components`, `icons`, `layout`, `copy`)
 - **`ui.components`**:
@@ -147,7 +147,7 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
 - **`ui.layout`**:
   - `title`: `{ showPortalRing, showMicroGuide, showGuideAsIcon, sparkleCount, portalSheetKey, portalFrameWidth, portalFrameHeight, portalFrameCount, portalGlowColor, mascot: { enabled, interactive, assetMode, spriteKeyOverride, showAura, auraColor, idleBobPx, idleBobMs, tapBounceScale, autoCollapseMs, tapSfxKey, idleHintText, quotes } }`
   - `orderBoard`: `{ enableOrderBoard, showDifficultyStars, showEnemyPreview, showRewardPoints, minimalTickets }`
-  - `battle`: `{ hudHeightRatio, stageHeightRatio, stripHeightRatio, handHeightRatio, handMode: "fan" | "grid", handColumns, fanCardScale, fanSpacingPx, fanArchDropPx, fanAngleStep, fanInspectLiftPx, fanInspectScale, showHelperStrip, showTurnPill, showCoachBanner, showPileButtons, simpleCardFaces, cardPlayMode: "instant" | "inspect", autoEndTurn, autoEndTurnDelayMs, heroScale, enemyScale }`
+  - `battle`: `{ hudHeightRatio, stageHeightRatio, stripHeightRatio, handHeightRatio, handMode: "fan" | "grid", handColumns, fanCardScale, fanSpacingPx, fanArchDropPx, fanAngleStep, fanInspectLiftPx, fanInspectScale, showHelperStrip, showTurnPill, showCoachBanner, showPileButtons, simpleCardFaces, cardPlayMode: "instant" | "inspect", autoEndTurn, autoEndTurnDelayMs, heroScale, enemyScale }` *(default saat ini: `hudHeightRatio: 0.09`, `stageHeightRatio: 0.51`, `stripHeightRatio: 0.08`, `handHeightRatio: 0.32`, `cardPlayMode: "instant"`, `autoEndTurn: true`, `autoEndTurnDelayMs: 280`)*
 - **`ui.copy`**:
   - 100% seluruh string dan format template UI (bawaan penuh Bahasa Indonesia):
     - Title: `tagline`, `portalInviteQuote`, `portalTapHint`, `startButton`, `tutorialButton`, `microGuide` (`[{ step, label }]`)
@@ -159,7 +159,7 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
 - **`rules`**:
   - `maxEnergyPerTurn`, `handSize`, `maxHandSize`, `resetBlockEachTurn`, `resetEnemyBlockEachTurn`, `discardRemainingHandOnEndTurn`
   - `scoring`: `{ useTaskRewardAsBase, fallbackBaseScore, hpBonusPerPoint, turnPenaltyPerTurn, blockBonusPerPoint, minScore }`
-  - `juice`: `{ hitStopMs, cameraShakeIntensity, cameraShakeDurationMs, knockbackPx, cardPlayAnimMs, enemyTurnDelayMs, hitFlashColor, hapticsEnabled }`
+  - `juice`: `{ hitStopMs, cameraShakeIntensity, cameraShakeDurationMs, knockbackPx, cardPlayAnimMs, enemyTurnDelayMs, hitFlashColor, hapticsEnabled }` *(default pacing 90 detik: `hitStopMs: 40`, `cameraShakeDurationMs: 90`, `cardPlayAnimMs: 110`, `enemyTurnDelayMs: 220`)*
 - **`hero`**: `{ id, name, role, maxHp, spriteKey, portraitKey?, weaponName, startingDeck: string[] }` (`portraitKey` opsional menunjuk sprite key-art statis non-gameplay pada layar Portal)
 - **`cards[]`**: `{ id, name, category: "ATTACK" | "DEFEND" | "UTILITY", cost, iconKey, shortLabel, description, sfxKey?, effects: CardEffect[] }`
   - `CardEffect.type` dibatasi pada 5 tipe inti: `"DAMAGE" | "BLOCK" | "HEAL" | "BUFF_NEXT_ATTACK_MULTIPLIER" | "DRAW"`

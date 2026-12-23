@@ -29,10 +29,10 @@ npm run build-nolog  # Bangun bundle produksi ke dist/ (tanpa telemetri)
 | Path | Deskripsi |
 |---|---|
 | `gameconfig/masterconfig.json` | Single Source of Truth tema, copywriting, kartu, monster, level, biome, & aset. |
-| `src/game/scenes/` | 6 scene Phaser 4: `BootScene` → `PreloadScene` → `TitleScene` → `OrderBoardScene` → `BattleScene` → `ResultScene`. |
-| `src/game/systems/` | `BattleEngine` (pure combat/scoring logic), `GameStore`, `AudioManager` (8-bit Web Audio fallback), & `EventBus` I/O. |
+| `src/game/scenes/` | 6 scene Phaser 4: `BootScene` (splash awal cepat) → `PreloadScene` → `TitleScene` → `OrderBoardScene` → `BattleScene` (kartu `Container`, *auto-end turn* `280ms`) → `ResultScene`. |
+| `src/game/systems/` | `BattleEngine` (pure combat/scoring logic), `GameStore`, `AudioManager` (8-bit Web Audio fallback dengan *SFX alias* & *ducking*), & `EventBus` I/O. |
 | `src/game/ui/` | Dev Studio Non-IT Workbench (`DemoBar.ts`, `editor/EditorForms.ts`, `editor/uiPrimitives.ts`). |
-| `public/assets/` | Aset PNG 1× pixel-art, spritesheet 4-state, biome arena, kartu *Balatro*, portal, audio, dan font. |
+| `public/assets/` | Aset PNG 1× pixel-art, spritesheet 4-state, biome arena, kartu *Balatro*, portal, audio, dan font (`Fredoka`, `Nunito`, `Silkscreen`). |
 | [AGENTS.md](AGENTS.md) | Aturan pengembangan proyek, guardrail API Phaser 4, dan konvensi Git. |
 | [docs/GDD.md](docs/GDD.md) | Game Design Document resmi (alur 4 layar, mekanik tempur proaktif, katalog preset bawaan, skor & Studio). |
 | [docs/MASTER_GAMECONFIG_CONTRACT.md](docs/MASTER_GAMECONFIG_CONTRACT.md) | Kontrak skema JSON `masterconfig.json`, maskot interaktif, tipografi ganda, komponen 9-slice, & event output. |

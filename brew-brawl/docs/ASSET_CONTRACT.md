@@ -71,7 +71,7 @@ Semua ukuran di bawah dikalibrasi untuk **kanvas logis `720 × 1280 px`** (`pixe
 |---|---|---|---|---|
 | **`bg_title`** | **`180 × 320 px`** | `720 × 1280 px` (`4×`) | **`9 : 16`** | Area atas (`y 0..64`) plum gelap tenang untuk **judul teks murni `BREW BRAWL`** (tanpa kotak board). Jendela malam berbintang di kiri-tengah (di belakang portal biru), rak & meja counter lengkung crimson di kanan (`x 102..180, y 164..188`) tempat Hero bersandar, serta papan kayu gelap + pantulan biru di bawah. |
 | **`bg_board`** | **`180 × 320 px`** | `720 × 1280 px` (`4×`) | **`9 : 16`** | Tekstur papan kayu gelap bernilai kontras rendah agar deretan tiket pesanan `#FFF8EC` langsung menonjol. |
-| **`bg_battle`** *(Klasik Kafe)* | **`360 × 275 px`** | `720 × 640 px` (`stageHeightRatio: 0.50`) | `~1.31 : 1` | Fallback interior kafe malam dengan lampu Edison & uap kopi (`ambientFx: "steam"`). |
+| **`bg_battle`** *(Klasik Kafe)* | **`360 × 275 px`** | `720 × 653 px` (`stageHeightRatio: 0.51`) | `~1.31 : 1` | Fallback interior kafe malam dengan lampu Edison & uap kopi (`ambientFx: "steam"`). |
 | **`bg_battle_meadow`** *(Padang Rumput)* | **`360 × 320 px`** | `720 × 640 px` (`2×` tepat) | **`9 : 8`** | Langit biru cerah, awan piksel, gunung bersalju & bukit hijau (`ambientFx: "breeze"`). **Garis lantai di `y ≈ 200`**, jalur tanah gelap `y 224..320` agar nama & HP bar kontras. |
 | **`bg_battle_forest`** *(Hutan Magis)* | **`360 × 320 px`** | `720 × 640 px` (`2×` tepat) | **`9 : 8`** | Kanopi hutan senja, monolit rune biru, jamur bercahaya (`ambientFx: "fireflies"`), tepi rumput & tanah gelap `y 200..320`. |
 | **`bg_battle_barren`** *(Tanah Gersang)* | **`360 × 320 px`** | `720 × 640 px` (`2×` tepat) | **`9 : 8`** | Langit senja merah-amber, mesa ngarai, pohon mati & tanah retak (`ambientFx: "dust"`), lantai gelap `y 200..320`. |
@@ -104,8 +104,8 @@ Sistem 9-slice memotong gambar menjadi 9 zona berdasarkan margin `nineSlice: { l
 Untuk menjaga seluruh aset dari Artist maupun generator prosedural tetap serasi, gunakan palet baku (lihat juga [PROMPT_ASSET.md](PROMPT_ASSET.md) atau `pixelengine/palettes/brew_brawl_16bit.json` di workspace lokal):
 - **Outline Universal**: `#1E1410` (jangan gunakan `#000000` murni pada area dalam)
 - **Kertas & Sorotan**: `#FFFDF7`, `#FFF8EC`, `#E2CDAE`
-- **Tema Kafe & Aksen**: Terracotta `#D97736`, Vivid Gold `#F2B705`, Coffee `#6B4226`, Plum Malam `#3B2640` / `#26182B`
-- **Semantik Kartu & Bar**: Serang `#E05246`, Bertahan `#3B82C4`, Pulih/Matcha `#4EA862`
+- **Tema Kafe & Aksen**: Terracotta `#DF6C20`, Vivid Gold `#F2B705`, Coffee `#6B4226`, Plum Malam `#3B2640` / `#26182B`
+- **Semantik Kartu & Bar**: Serang `#C63A2E`, Bertahan `#2B6AA3`, Utilitas `#2E7A56`, Pulih/Matcha `#4EA862`
 
 ---
 

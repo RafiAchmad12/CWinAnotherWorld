@@ -18,6 +18,6 @@ Jika suatu file belum ada, engine otomatis memakai pixel-art & audio 8-bit fallb
 | `icons/ui/` | Ikon HUD & sistem UI | `icon_energy.png`, `icon_shield.png`, `icon_buff.png`, `icon_sound_on.png`, `icon_sound_off.png`, `icon_back.png`, `icon_star_filled.png`, `icon_star_empty.png`, `icon_check.png` | `24 × 24 px`, background transparan |
 | `audio/bgm/` | Musik latar loop | `bgm_title.mp3`, `bgm_board.mp3`, `bgm_battle.mp3` | `.mp3` / `.ogg` (fallback synth otomatis bila absen) |
 | `audio/sfx/` | Efek suara aksi | `sfx_ui_tap.wav`, `sfx_card_play.wav`, `sfx_hit.wav`, `sfx_enemy_hit.wav`, `sfx_block.wav`, `sfx_buff.wav`, `sfx_heal.wav`, `sfx_serve.wav`, `sfx_victory.wav`, `sfx_defeat.wav` | `.wav` / `.mp3` pendek |
-| `fonts/` | Custom pixel / display font | `Silkscreen-Regular.ttf` | `.ttf` / `.woff2` sesuai `theme.typography.fontUrl` |
+| `fonts/` | Custom display, body & pixel font | `Fredoka-Regular.ttf`, `Fredoka-Bold.ttf`, `Nunito-Regular.ttf`, `Nunito-Bold.ttf`, `Silkscreen-Regular.ttf`, `Silkscreen-Bold.ttf` | `.ttf` / `.woff2` sesuai `theme.typography` (`Fredoka` + `Nunito` default) |
 
 > **Tips Agnostik**: Jika menambah monster, kartu, biome panggung, atau level baru, taruh PNG skala `1×` di folder yang sesuai lalu daftarkan key & URL-nya di `gameconfig/masterconfig.json` (atau edit & simpan langsung via Dev Studio).

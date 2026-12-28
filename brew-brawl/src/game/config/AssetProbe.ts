@@ -38,6 +38,8 @@ async function isRealAssetAvailable(url: string): Promise<boolean> {
         return true;
     } catch {
         window.clearTimeout(timer);
+        // Slow is not missing: let the loader fetch it, and its own error path still falls back
+        if (controller.signal.aborted) return true;
         // Allow external CDN URLs to attempt Phaser load (CORS on HEAD may fail while <img> succeeds)
         if (isRemoteHttp && /\.(png|jpe?g|webp|gif|svg|mp3|wav|ogg|m4a)(\?|$)/i.test(url)) {
             return true;

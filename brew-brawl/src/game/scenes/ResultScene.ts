@@ -7,6 +7,7 @@ import {
     createNineSliceButton,
     createPanel,
     createPixelSceneBackdrop,
+    createUnitPortrait,
     fadeInScene,
     pickReadableTextColor,
     prefersReducedMotion,
@@ -15,8 +16,10 @@ import {
     shiftColorNumber,
     triggerHaptic
 } from '../graphics/ThemedUI';
+import { addHostActionButtons } from '../graphics/HostActions';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
+import type { ShiftCompletedPayload } from '../types/game';
 
 export class ResultScene extends Scene {
     constructor() {
@@ -121,17 +124,27 @@ export class ResultScene extends Scene {
         }
 
         // Header Brand Line
-        const headerTxt = this.add
-            .text(0, -receiptH / 2 + 52, config.ui.copy.receiptHeader, {
+        const brandTxt = this.add
+            .text(0, -receiptH / 2 + 34, config.meta.brandName, {
                 fontFamily: font,
-                fontSize: '18px',
+                fontSize: '26px',
+                fontStyle: 'bold',
+                color: p.primaryDark,
+                align: 'center',
+                wordWrap: { width: receiptW - 60 }
+            })
+            .setOrigin(0.5);
+        const headerTxt = this.add
+            .text(0, -receiptH / 2 + 66, config.ui.copy.receiptHeader, {
+                fontFamily: font,
+                fontSize: '22px',
                 fontStyle: 'bold',
                 color: p.textMuted,
                 align: 'center',
                 wordWrap: { width: receiptW - 60 }
             })
             .setOrigin(0.5);
-        receiptContainer.add(headerTxt);
+        receiptContainer.add([brandTxt, headerTxt]);
 
         this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, -receiptH / 2 + 90, receiptW - 72, p.ink);
 
@@ -162,7 +175,9 @@ export class ResultScene extends Scene {
         const iconBox = this.add.rectangle(0, showcaseY, 128, 128, iconFillNum).setStrokeStyle(4, inkCol);
         const iconHi = this.add.rectangle(0, showcaseY - 58, 118, 5, shiftColorNumber(iconFillNum, 0.38), 0.78);
         const showcaseKey = result.victory ? task.menuIconKey : firstEnemy.spriteKey;
-        const showcaseImg = createEntityDisplay(this, 0, showcaseY, showcaseKey, 94, 94, false);
+        const showcaseImg = result.victory
+            ? createEntityDisplay(this, 0, showcaseY, showcaseKey, 96, 96, !reducedMotion)
+            : createUnitPortrait(this, 0, showcaseY, showcaseKey, 100, config, !reducedMotion);
         receiptContainer.add([iconShadow, iconBox, iconHi, showcaseImg]);
 
         // Shift Progress Pill (Top-Left of showcase)
@@ -176,15 +191,15 @@ export class ResultScene extends Scene {
             x: -receiptW / 2 + 114,
             y: showcaseY - 12,
             width: 148,
-            height: 44,
+            height: 54,
             fillHex: p.accent,
             inkHex: p.ink,
             text: progressStr,
             textColorHex: pickReadableTextColor(p.accent, p.textLight, p.ink),
             fontFamily: font,
-            fontSize: 15,
+            fontSize: 24,
             iconKey: config.ui.icons.starFilled,
-            iconSize: 18,
+            iconSize: 32,
             shadowOffset: 3
         });
         receiptContainer.add(progBadge.container);
@@ -198,15 +213,15 @@ export class ResultScene extends Scene {
         const stampY = showcaseY - 12;
         const stampContainer = this.add.container(stampX, stampY).setAngle(-9);
         const stampBorder = this.add
-            .rectangle(0, 0, 150, 46, hexToNumber(stampColor), 1)
+            .rectangle(0, 0, 160, 58, hexToNumber(stampColor), 1)
             .setStrokeStyle(4, inkCol);
         const stampInner = this.add
-            .rectangle(0, 0, 138, 34, hexToNumber(stampColor), 0)
+            .rectangle(0, 0, 148, 46, hexToNumber(stampColor), 0)
             .setStrokeStyle(2, inkCol, 0.45);
         const stampTxt = this.add
             .text(0, 0, stampLabel, {
                 fontFamily: font,
-                fontSize: '16px',
+                fontSize: '26px',
                 fontStyle: 'bold',
                 color: pickReadableTextColor(stampColor, p.textLight, p.ink)
             })
@@ -220,11 +235,9 @@ export class ResultScene extends Scene {
         const headlineTxt = this.add
             .text(0, showcaseY + 96, headlineStr, {
                 fontFamily: font,
-                fontSize: '28px',
+                fontSize: '36px',
                 fontStyle: 'bold',
                 color: headlineColor,
-                stroke: p.ink,
-                strokeThickness: 5,
                 align: 'center',
                 wordWrap: { width: receiptW - 64 }
             })
@@ -245,7 +258,9 @@ export class ResultScene extends Scene {
         const rows: Array<[string, string]> = result.victory
             ? [
                   [labels.menu, targetSummary],
-                  [labels.turns, turnSummary],
+                  ...(config.ui.layout.result.showScoreBreakdown
+                      ? this.buildScoreRows(result, task.rewardPoints)
+                      : ([[labels.turns, turnSummary]] as Array<[string, string]>)),
                   [labels.score, `${result.score} ${labels.scoreUnit}`]
               ]
             : [
@@ -255,13 +270,13 @@ export class ResultScene extends Scene {
               ];
 
         let scoreValText: Phaser.GameObjects.Text | undefined;
-        let rowY = rowsTopY + 46;
-        const rowSpacing = 58;
+        const rowSpacing = rows.length > 4 ? 43 : 58;
+        let rowY = rowsTopY + (rows.length > 4 ? 34 : 46);
         for (const [key, val] of rows) {
             const left = this.add
                 .text(-receiptW / 2 + 44, rowY, key, {
                     fontFamily: font,
-                    fontSize: '20px',
+                    fontSize: '24px',
                     fontStyle: 'bold',
                     color: p.textMuted
                 })
@@ -270,7 +285,7 @@ export class ResultScene extends Scene {
             const right = this.add
                 .text(receiptW / 2 - 44, rowY, isScoreRow ? `0 ${labels.scoreUnit}` : val, {
                     fontFamily: isScoreRow ? font : bodyFont,
-                    fontSize: isScoreRow ? '24px' : '19px',
+                    fontSize: isScoreRow ? '34px' : '24px',
                     fontStyle: 'bold',
                     color: isScoreRow ? p.primaryDark : p.textPrimary,
                     align: 'right',
@@ -332,7 +347,7 @@ export class ResultScene extends Scene {
         const rankMeasure = this.add
             .text(0, rankY, result.rankTitle, {
                 fontFamily: font,
-                fontSize: '22px',
+                fontSize: '26px',
                 fontStyle: 'bold',
                 color: p.ink
             })
@@ -352,15 +367,15 @@ export class ResultScene extends Scene {
             text: result.rankTitle,
             textColorHex: pickReadableTextColor(rankBadgeFill, p.textLight, p.ink),
             fontFamily: font,
-            fontSize: 22,
+            fontSize: 26,
             shadowOffset: 4
         });
         receiptContainer.add(rankBadge.container);
 
         const commentTxt = this.add
-            .text(0, rankY + 62, result.rankComment, {
+            .text(0, rankY + 56, result.victory ? result.rankComment : config.ui.copy.defeatTip, {
                 fontFamily: bodyFont,
-                fontSize: '17px',
+                fontSize: '22px',
                 fontStyle: 'bold',
                 color: p.textMuted,
                 align: 'center',
@@ -369,6 +384,27 @@ export class ResultScene extends Scene {
             })
             .setOrigin(0.5);
         receiptContainer.add(commentTxt);
+
+        if (result.victory && GameStore.isLastResultRecord()) {
+            const record = createBeveledBadge({
+                scene: this,
+                x: receiptW / 2 - 118,
+                y: showcaseY + 48,
+                width: 200,
+                height: 46,
+                fillHex: p.accent,
+                inkHex: p.ink,
+                text: config.ui.copy.newRecordLabel,
+                textColorHex: p.ink,
+                fontFamily: font,
+                fontSize: 22,
+                shadowOffset: 3
+            });
+            receiptContainer.add(record.container);
+            if (!reducedMotion) {
+                this.tweens.add({ targets: record.container, scale: 1.08, duration: 420, yoyo: true, repeat: -1 });
+            }
+        }
 
         // Frictionless 1-Tap Action Buttons inside receipt bottom
         let isNavigating = false;
@@ -431,7 +467,7 @@ export class ResultScene extends Scene {
             component: config.ui.components.primaryButton,
             label: primaryLabel,
             fontFamily: font,
-            fontSize: Math.max(16, config.ui.components.primaryButton.fontSize - 3),
+            fontSize: config.ui.components.primaryButton.fontSize,
             focusColorHex: p.accent,
             onClick: primaryAction
         });
@@ -482,12 +518,14 @@ export class ResultScene extends Scene {
             this.input.keyboard?.off('keydown', onKeyDown);
         });
 
+        const hostButtons = addHostActionButtons(this, config, 'result', w / 2, h - safe.bottom - 52, result.taskId);
+
         // Footer Note
-        if (config.ui.copy.receiptFooter) {
+        if (config.ui.copy.receiptFooter && hostButtons === 0) {
             this.add
                 .text(w / 2, h - 28 - safe.bottom, config.ui.copy.receiptFooter, {
                     fontFamily: bodyFont,
-                    fontSize: '14px',
+                    fontSize: '22px',
                     fontStyle: 'bold',
                     color: p.textLight,
                     stroke: p.ink,
@@ -556,6 +594,24 @@ export class ResultScene extends Scene {
                 });
             }
         });
+    }
+
+    /** Explains the score line by line. Display only: the total always comes from the engine. */
+    private buildScoreRows(result: ShiftCompletedPayload, rewardPoints: number): Array<[string, string]> {
+        const config = GameStore.getConfig();
+        const s = config.rules.scoring;
+        const labels = config.ui.copy.receiptLabels;
+        const base = s.useTaskRewardAsBase ? rewardPoints : s.fallbackBaseScore;
+        const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+        const rows: Array<[string, string]> = [
+            [labels.scoreBase, signed(base)],
+            [`${labels.scoreHp} (${result.heroHpRemaining})`, signed(result.heroHpRemaining * s.hpBonusPerPoint)]
+        ];
+        if (result.totalDamageBlocked > 0) {
+            rows.push([`${labels.scoreBlock} (${result.totalDamageBlocked})`, signed(result.totalDamageBlocked * s.blockBonusPerPoint)]);
+        }
+        rows.push([`${labels.scoreTurns} (${result.turns})`, signed(-result.turns * s.turnPenaltyPerTurn)]);
+        return rows;
     }
 
     private spawnStampDust(x: number, y: number, colorHex: string): void {

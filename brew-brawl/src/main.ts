@@ -38,6 +38,10 @@ function mergeMissingAssetKeys(savedRaw: unknown, baseRaw: unknown): unknown {
                 for (const [k, v] of Object.entries(bMap as Record<string, unknown>)) {
                     if (!(k in sMap)) {
                         sMap[k] = v;
+                    } else if (bucket === 'spritesheets') {
+                        // Same file as the shipped config: its frame layout describes the art on disk, a saved copy may be stale
+                        const own = sMap[k] as { url?: unknown } | null;
+                        if (own && own.url === (v as { url?: unknown } | null)?.url) sMap[k] = v;
                     }
                 }
             }

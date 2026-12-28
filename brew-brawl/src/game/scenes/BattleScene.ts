@@ -154,6 +154,11 @@ export class BattleScene extends Scene {
     // Hand & Modals
     private handContainer!: GameObjects.Container;
     private fxLayer!: GameObjects.Container;
+    /** Everything the stage camera moves: room, ambience and both fighters. */
+    private world!: GameObjects.Container;
+    private stageDim!: GameObjects.Rectangle;
+    /** Labels that step aside while the camera is pushed in. */
+    private stageOverlays: (GameObjects.Container | GameObjects.Text)[] = [];
     private dropZoneOverlay!: GameObjects.Container;
     private dropZoneBg!: GameObjects.Rectangle;
     private dropZoneLabelBg!: GameObjects.Rectangle;
@@ -364,9 +369,9 @@ export class BattleScene extends Scene {
         this.targetPillText = this.add
             .text(targetX + menuIcon.displayWidth / 2, cy - 3, '', {
                 fontFamily: font,
-                fontSize: showTurnPill ? '22px' : '26px',
+                fontSize: showTurnPill ? '22px' : '28px',
                 fontStyle: 'bold',
-                color: p.textPrimary,
+                color: config.ui.components.hudButton.textColor,
                 align: 'center',
                 wordWrap: { width: targetW - 96 }
             })
@@ -421,6 +426,30 @@ export class BattleScene extends Scene {
         this.soundBtn.container.setDepth(12);
     }
 
+    /** Pushes the stage camera toward a point. HUD, hand and labels stay where they are. */
+    private focusStage(x: number, y: number, zoom: number, duration: number, ease = 'Cubic.easeOut'): void {
+        const w = this.scale.width;
+        const cy = this.stageTopY + this.stageHeight * 0.52;
+        const top = this.stageTopY * (1 - zoom);
+        const bottom = this.stripTopY * (1 - zoom);
+        const targets = [this.world, this.fxLayer];
+        this.tweens.killTweensOf(targets);
+        this.tweens.add({
+            targets,
+            scale: zoom,
+            x: PhaserMath.Clamp(w / 2 - x * zoom, w * (1 - zoom), 0),
+            y: PhaserMath.Clamp(cy - y * zoom, bottom, top),
+            duration,
+            ease
+        });
+    }
+
+    private setCinematic(on: boolean, duration: number): void {
+        this.tweens.add({ targets: this.stageDim, alpha: on ? 0.55 : 0, duration });
+        this.tweens.add({ targets: this.stageOverlays, alpha: on ? 0 : 1, duration: Math.round(duration * 0.6) });
+        if (on) this.intentTooltipContainer.setVisible(false);
+    }
+
     /** Sits just above the enemy's head, whatever the size of its art. */
     private getIntentY(): number {
         return Math.max(this.stageTopY + 96, this.enemyBaseY + this.enemyLayout.topY - 46);
@@ -440,6 +469,7 @@ export class BattleScene extends Scene {
         const p = config.theme.palette;
         const font = resolveFontFamily(config);
         const stageCenterY = this.stageTopY + this.stageHeight / 2;
+        this.world = this.add.container(0, 0).setDepth(0.6);
 
         const bgKey = task.stageOverride?.bgKey ?? 'bg_battle';
         const hasOverrideColors = Boolean(
@@ -455,6 +485,7 @@ export class BattleScene extends Scene {
                 Math.round(bgImg.width * coverScale),
                 Math.round(bgImg.height * coverScale)
             );
+            this.world.add(bgImg);
         } else {
             const top = hexToNumber(task.stageOverride?.bgStageTop ?? p.bgStageTop);
             const bot = hexToNumber(task.stageOverride?.bgStageBottom ?? p.bgStageBottom);
@@ -467,11 +498,16 @@ export class BattleScene extends Scene {
             g.fillRect(0, floorY, w, this.stageTopY + this.stageHeight - floorY);
             g.fillStyle(hexToNumber(p.ink), 1);
             g.fillRect(0, floorY, w, 6);
+            this.world.add(g);
         }
 
         // Dynamic living environmental motion per biome + subtle vignette framing
         this.spawnStageAmbientFx(w, bgKey, task.stageOverride?.ambientFx);
-        createAtmosphereVignette(this, 4.5, 0.18);
+        createAtmosphereVignette(this, 4.5, 0.12);
+        this.stageDim = this.add
+            .rectangle(w / 2, stageCenterY, w * 2, this.stageHeight * 2, hexToNumber(p.bgDark))
+            .setAlpha(0);
+        this.world.add(this.stageDim);
 
         // Bottom stage border
         this.add.rectangle(w / 2, this.stripTopY - 2, w, 4, hexToNumber(p.ink)).setDepth(5);
@@ -483,7 +519,8 @@ export class BattleScene extends Scene {
         const reducedMotion = prefersReducedMotion();
 
         // Hero Unit + Ground Shadow + Active Turn Ring
-        this.heroContainer = this.add.container(this.heroBaseX, this.heroBaseY).setDepth(6);
+        this.heroContainer = this.add.container(this.heroBaseX, this.heroBaseY);
+        this.world.add(this.heroContainer);
         const heroScale = config.ui.layout.battle.heroScale;
         this.heroTurnRing = this.add
             .ellipse(0, 72, 166 * heroScale, 38, hexToNumber(p.accent), 0.34)
@@ -557,7 +594,7 @@ export class BattleScene extends Scene {
 
         // Hero Name + Modern 16-Bit Segmented HP Bar
         const heroBarY = unitBottomY + 48;
-        this.add
+        const heroNameText = this.add
             .text(this.heroBaseX, heroBarY - 38, config.hero.name, {
                 fontFamily: font,
                 fontSize: '24px',
@@ -582,7 +619,8 @@ export class BattleScene extends Scene {
         });
 
         // Enemy Unit + Ground Shadow + Active Turn Ring
-        this.enemyContainer = this.add.container(this.enemyBaseX, this.enemyBaseY).setDepth(6);
+        this.enemyContainer = this.add.container(this.enemyBaseX, this.enemyBaseY);
+        this.world.add(this.enemyContainer);
         const enemyScale = config.ui.layout.battle.enemyScale;
         this.enemyTurnRing = this.add
             .ellipse(0, 72, 166 * enemyScale, 38, hexToNumber(p.danger), 0.36)
@@ -748,6 +786,14 @@ export class BattleScene extends Scene {
             depth: 7
         });
 
+        this.stageOverlays = [
+            heroNameText,
+            this.heroHpBar.container,
+            this.enemyNameText,
+            this.enemyHpBar.container,
+            this.intentContainer
+        ];
+
         // Optional Helper Prompt Strip (High-contrast espresso + gold border + 16px text)
         if (config.ui.layout.battle.showHelperStrip) {
             const stripY = this.stripTopY - 34;
@@ -784,7 +830,8 @@ export class BattleScene extends Scene {
         const stageH = this.stageHeight;
         const minY = stageTop + 28;
         const maxY = stageTop + Math.round(stageH * 0.72);
-        const ambientLayer = this.add.container(0, 0).setDepth(3);
+        const ambientLayer = this.add.container(0, 0);
+        this.world.add(ambientLayer);
 
         // Subtle atmospheric sunbeams on forest/meadow stages for distinct biome mood
         if ((mode === 'fireflies' || mode === 'breeze') && this.textures.exists('fx_light_shaft')) {
@@ -1728,23 +1775,18 @@ export class BattleScene extends Scene {
     ): void {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
-        const orb = this.add.image(
-            -cardW * 0.345,
-            -cardH * 0.36,
-            canAfford ? config.ui.icons.energy : config.ui.icons.energyEmpty
-        );
-        fitInBox(orb, cardW * 0.3, cardW * 0.3);
+        // The medallion for the cost is part of the baked art
         const cost = this.add
-            .text(orb.x, orb.y - 1, String(card.def.cost), {
+            .text(-cardW * 0.335, -cardH * 0.35, String(card.def.cost), {
                 fontFamily: font,
-                fontSize: `${Math.round(cardW * 0.18)}px`,
+                fontSize: `${Math.round(cardW * 0.21)}px`,
                 fontStyle: 'bold',
-                color: p.textLight,
+                color: canAfford ? p.accent : p.textMuted,
                 stroke: p.ink,
-                strokeThickness: 7
+                strokeThickness: 4
             })
             .setOrigin(0.5);
-        container.add([orb, cost]);
+        container.add(cost);
 
         if (config.ui.layout.battle.showCardNames) {
             const name = this.add
@@ -1817,9 +1859,9 @@ export class BattleScene extends Scene {
         const cardShadow = this.add.rectangle(4, 6, cardW, cardH, hexToNumber(inkHex), 0.35);
         container.add(cardShadow);
 
-        const sheetFrameIdx = isBuffCard
-            ? cardSheet.categoryFrames.BUFF
-            : cardSheet.categoryFrames[cardInstance.def.category];
+        const sheetFrameIdx =
+            cardInstance.def.frameIndex ??
+            (isBuffCard ? cardSheet.categoryFrames.BUFF : cardSheet.categoryFrames[cardInstance.def.category]);
         const sheetFrameKey = String(sheetFrameIdx);
         const hasSheetFrame =
             cardSheet.enabled &&
@@ -2566,7 +2608,8 @@ export class BattleScene extends Scene {
         const vfx = config.ui.vfx;
         const flipX = !facingRight;
         if (playVfxSheet(this, this.fxLayer, config, vfxKey ?? vfx.slash, x, y, { flipX, scale: isHeavy ? 1.25 : 1 })) {
-            playVfxSheet(this, this.fxLayer, config, vfx.impact, x, y, { scale: isHeavy ? 1.1 : 0.7 });
+            playVfxSheet(this, this.fxLayer, config, vfx.impact, x, y, { scale: isHeavy ? 0.9 : 0.8 });
+            if (isHeavy) playVfxSheet(this, this.fxLayer, config, vfx.heavy, x, y + UNIT_FOOT_Y - 90, { scale: 1.15 });
             return;
         }
         const tint = hexToNumber(colorHex);
@@ -2752,7 +2795,7 @@ export class BattleScene extends Scene {
 
         if (hasAttack) {
             const fullyBlocked = outcome.blockedByEnemyShield > 0 && outcome.hpDamageDealt === 0;
-            const isHeavyHit = outcome.wasCrit || outcome.hpDamageDealt >= 10;
+            const isHeavyHit = outcome.wasCrit || outcome.damageDealt >= juice.heavyDamageThreshold;
             const playHitSfx = () => {
                 if (outcome.blockedByEnemyShield > 0) {
                     AudioManager.playSfx(this, enemyDef.blockSfxKey || 'sfx_block');
@@ -2781,6 +2824,8 @@ export class BattleScene extends Scene {
                 knockbackDeltaX: fullyBlocked ? Math.round(juice.knockbackPx * 0.45) : juice.knockbackPx,
                 returnDurationMs: 135,
                 shakeBoost: isHeavyHit ? 1.4 : 1,
+                heavy: isHeavyHit,
+                finishing: outcome.waveCleared || outcome.victory,
                 onImpact: () => {
                     playHitSfx();
                     triggerHaptic(config, outcome.wasCrit ? [16, 18, 24] : 16);
@@ -3104,6 +3149,8 @@ export class BattleScene extends Scene {
                 knockbackDeltaX: -juice.knockbackPx,
                 returnDurationMs: 145,
                 shakeBoost: isHeavyEnemy ? 1.35 : 1,
+                heavy: isHeavyEnemy,
+                finishing: enemyOutcome.defeat,
                 onImpact: () => {
                     AudioManager.playSfx(
                         this,
@@ -3158,54 +3205,103 @@ export class BattleScene extends Scene {
         knockbackDeltaX: number;
         returnDurationMs: number;
         shakeBoost?: number;
+        /** Plays the wind-up, camera push-in and slow landing. */
+        heavy?: boolean;
+        /** The blow that ends the wave or the run lingers a little longer. */
+        finishing?: boolean;
         onImpact: () => void;
         onDone: () => void;
     }): void {
-        const juice = GameStore.getConfig().rules.juice;
+        const config = GameStore.getConfig();
+        const juice = config.rules.juice;
         const flashColor = hexToNumber(juice.hitFlashColor, 0xffffff);
         const reducedMotion = prefersReducedMotion();
+        const cinematic = Boolean(opts.heavy) && juice.heavyCinematic && !reducedMotion;
+        const clip = cinematic && this.anims.exists(`${opts.attackerKey}:heavy`) ? 'heavy' : 'attack';
+        const dir = Math.sign(opts.lungeDeltaX) || 1;
+        const lungeX = reducedMotion
+            ? Math.round(opts.lungeDeltaX * 0.35)
+            : cinematic
+              ? opts.lungeDeltaX * 2.6
+              : opts.lungeDeltaX;
+        const unitY = this.heroBaseY - 20;
 
         this.tweens.killTweensOf(opts.attackerContainer);
         this.tweens.killTweensOf(opts.defenderContainer);
-        playEntityAnim(this, opts.attackerSprite, opts.attackerKey, 'attack');
+        // The attacker always swings in front of its target
+        this.world.bringToTop(opts.attackerContainer);
+        playEntityAnim(this, opts.attackerSprite, opts.attackerKey, clip);
         // Hold the lunge back so contact lands on the frame where the art actually connects
-        const hitDelayMs = getHitDelayMs(
-            GameStore.getConfig().assets.spritesheets[opts.attackerSprite.texture.key],
-            'attack'
-        );
+        const sheet = config.assets.spritesheets[opts.attackerSprite.texture.key];
+        const windupMs = cinematic ? 420 : 0;
+        const hitDelayMs = Math.max(getHitDelayMs(sheet, clip), windupMs);
+        const lungeMs = cinematic ? 130 : opts.lungeDurationMs;
+
+        if (cinematic) {
+            this.setCinematic(true, 180);
+            this.focusStage(opts.attackerBaseX, unitY, juice.windupZoom, Math.max(200, hitDelayMs - lungeMs - 60));
+            AudioManager.playSfx(this, 'sfx_buff', { pitch: -5, intensity: 0.8 });
+            for (const delay of [60, 300]) {
+                this.time.delayedCall(delay, () => {
+                    if (!this.scene.isActive()) return;
+                    playVfxSheet(this, this.fxLayer, config, config.ui.vfx.charge, opts.attackerBaseX, unitY, { scale: 1.1 });
+                });
+            }
+        }
+
         this.tweens.add({
-            delay: Math.max(0, hitDelayMs - opts.lungeDurationMs),
+            delay: Math.max(0, hitDelayMs - lungeMs),
             targets: opts.attackerContainer,
-            x: opts.attackerBaseX + (reducedMotion ? Math.round(opts.lungeDeltaX * 0.35) : opts.lungeDeltaX),
-            scale: reducedMotion ? 1 : 1.06,
-            duration: opts.lungeDurationMs,
-            ease: 'Quad.easeOut',
+            x: opts.attackerBaseX + lungeX,
+            duration: lungeMs,
+            ease: cinematic ? 'Expo.easeIn' : 'Quad.easeOut',
+            // Driven by the lunge itself: scene timers run on another clock and can fall behind on slow phones
+            onStart: () => {
+                if (!cinematic || !this.scene.isActive()) return;
+                AudioManager.playSfx(this, 'sfx_whoosh');
+                this.focusStage(opts.defenderBaseX - dir * 40, unitY, juice.impactZoom, lungeMs, 'Quad.easeIn');
+                this.spawnAfterimages(opts.attackerContainer, opts.attackerSprite, lungeMs);
+            },
             onComplete: () => {
                 if (!this.scene.isActive()) return;
                 opts.defenderSprite.setTint(flashColor).setTintMode(TintModes.FILL);
                 playEntityAnim(this, opts.defenderSprite, opts.defenderKey, 'hit');
-                opts.defenderContainer.x =
-                    opts.defenderBaseX + (reducedMotion ? Math.round(opts.knockbackDeltaX * 0.35) : opts.knockbackDeltaX);
+                const knock = opts.knockbackDeltaX * (reducedMotion ? 0.35 : cinematic ? 2 : 1);
+                opts.defenderContainer.x = opts.defenderBaseX + Math.round(knock);
                 if (!reducedMotion) {
-                    const boost = opts.shakeBoost ?? 1;
-                    this.cameras.main.shake(juice.cameraShakeDurationMs, juice.cameraShakeIntensity * boost);
+                    const boost = (opts.shakeBoost ?? 1) * (cinematic ? 1.7 : 1);
+                    this.cameras.main.shake(juice.cameraShakeDurationMs * (cinematic ? 2.4 : 1), juice.cameraShakeIntensity * boost);
+                    opts.defenderContainer.setScale(1.12, 0.86);
+                    if (!cinematic) this.focusStage(opts.defenderBaseX, unitY, 1.07, 50);
                 }
                 opts.onImpact();
-                if (hitDelayMs > 0) opts.attackerSprite.anims.pause();
+                const freeze = opts.attackerSprite.anims.isPlaying && getHitDelayMs(sheet, clip) > 0;
+                if (freeze) opts.attackerSprite.anims.pause();
+                opts.defenderSprite.anims?.pause();
 
-                this.time.delayedCall(juice.hitStopMs, () => {
+                const holdMs = (cinematic ? juice.heavyHitStopMs : juice.hitStopMs) * (opts.finishing && !reducedMotion ? 1.8 : 1);
+                this.time.delayedCall(Math.min(60, holdMs), () => {
+                    if (this.scene.isActive()) opts.defenderSprite.clearTint();
+                });
+                this.time.delayedCall(holdMs, () => {
                     if (!this.scene.isActive()) return;
-                    if (hitDelayMs > 0) opts.attackerSprite.anims.resume();
+                    if (freeze) opts.attackerSprite.anims.resume();
+                    opts.defenderSprite.anims?.resume();
+                    const returnMs = opts.returnDurationMs * (cinematic ? 2 : 1);
+                    if (cinematic) this.setCinematic(false, returnMs);
+                    if (!reducedMotion) this.focusStage(this.scale.width / 2, unitY, 1, returnMs, 'Sine.easeInOut');
                     this.tweens.add({
                         targets: opts.attackerContainer,
                         x: opts.attackerBaseX,
-                        scale: 1,
-                        duration: opts.returnDurationMs
+                        duration: returnMs
                     });
                     this.tweens.add({
                         targets: opts.defenderContainer,
                         x: opts.defenderBaseX,
-                        duration: opts.returnDurationMs,
+                        scaleX: 1,
+                        scaleY: 1,
+                        duration: returnMs,
+                        ease: 'Back.easeOut',
                         onComplete: () => {
                             if (!this.scene.isActive()) return;
                             opts.defenderSprite.clearTint();
@@ -3215,6 +3311,25 @@ export class BattleScene extends Scene {
                 });
             }
         });
+    }
+
+    /** Tinted copies of the attacker trailing behind a dash. */
+    private spawnAfterimages(unit: GameObjects.Container, sprite: GameObjects.Sprite, durationMs: number): void {
+        const tint = hexToNumber(GameStore.getConfig().theme.palette.accent);
+        for (let i = 0; i < 3; i++) {
+            this.time.delayedCall((durationMs / 3) * i, () => {
+                if (!this.scene.isActive()) return;
+                const ghost = this.add
+                    .sprite(unit.x + sprite.x, unit.y + sprite.y, sprite.texture.key, sprite.frame.name)
+                    .setOrigin(sprite.originX, sprite.originY)
+                    .setScale(sprite.scaleX, sprite.scaleY)
+                    .setTint(tint)
+                    .setTintMode(TintModes.FILL)
+                    .setAlpha(0.5);
+                this.world.addAt(ghost, Math.max(0, this.world.getIndex(unit)));
+                this.tweens.add({ targets: ghost, alpha: 0, duration: 220, onComplete: () => ghost.destroy() });
+            });
+        }
     }
 
     private finishEnemyTurnCycle(): void {

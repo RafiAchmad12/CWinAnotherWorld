@@ -761,6 +761,8 @@ export class NonItEditorController {
                     const t = this.ensureObj(lay, 'title');
                     const ob = this.ensureObj(lay, 'orderBoard');
                     const b = this.ensureObj(lay, 'battle');
+                    // Card size on screen stays the same whatever the resolution of the card art
+                    const cellW = this.cb.getNormalized().ui.components.cardSheet.cellWidth;
                     if (mode === 'casual') {
                         t.showGuideAsIcon = true;
                         t.showMicroGuide = false;
@@ -772,7 +774,7 @@ export class NonItEditorController {
                         b.showTurnPill = false;
                         b.showCoachBanner = false;
                         b.showHelperStrip = false;
-                        b.fanCardScale = 2.3;
+                        b.fanCardScale = Number((163 / cellW).toFixed(1));
                         b.fanSpacingPx = 148;
                         b.fanAngleStep = 3.0;
                     } else {
@@ -785,7 +787,7 @@ export class NonItEditorController {
                         b.showTurnPill = true;
                         b.showCoachBanner = true;
                         b.showHelperStrip = true;
-                        b.fanCardScale = 2.5;
+                        b.fanCardScale = Number((177 / cellW).toFixed(1));
                         b.fanSpacingPx = 132;
                         b.fanAngleStep = 4.5;
                     }
@@ -901,6 +903,35 @@ export class NonItEditorController {
                     this.cb.commitMutation((d) => {
                         const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
                         this.ensureObj(lay, 'battle').showCoachBanner = val;
+                    })
+                ),
+                createSelectField(
+                    'Tampilan Pilih Level',
+                    cfg.ui.layout.orderBoard.view,
+                    [
+                        { value: 'stairs', label: 'Tangga Dungeon (pintu per level)' },
+                        { value: 'list', label: 'Daftar Tiket' }
+                    ],
+                    (val) =>
+                        this.cb.commitMutation((d) => {
+                            const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                            this.ensureObj(lay, 'orderBoard').view = val === 'stairs' ? 'stairs' : 'list';
+                        })
+                ),
+                createToggleSwitchField('Rincian Skor di Struk', cfg.ui.layout.result.showScoreBreakdown, (val) =>
+                    this.cb.commitMutation((d) => {
+                        const lay = this.ensureObj(this.ensureObj(d, 'ui'), 'layout');
+                        this.ensureObj(lay, 'result').showScoreBreakdown = val;
+                    })
+                ),
+                createToggleSwitchField('Simpan Progres di Perangkat Pemain', cfg.meta.saveProgress, (val) =>
+                    this.cb.commitMutation((d) => {
+                        this.ensureObj(d, 'meta').saveProgress = val;
+                    })
+                ),
+                createToggleSwitchField('Tombol ke Platform (Judul & Struk)', cfg.ui.hostActions.enabled, (val) =>
+                    this.cb.commitMutation((d) => {
+                        this.ensureObj(this.ensureObj(d, 'ui'), 'hostActions').enabled = val;
                     })
                 ),
                 createToggleSwitchField('Teks Bantuan di Area Pertarungan', cfg.ui.layout.battle.showHelperStrip, (val) =>
@@ -3030,6 +3061,26 @@ export class NonItEditorController {
             createNumberStepperField('Penalti Skor per Turn', cfg.rules.scoring.turnPenaltyPerTurn, 0, 100, 5, (val) =>
                 this.cb.commitMutation((d) => {
                     this.ensureObj(this.ensureObj(d, 'rules'), 'scoring').turnPenaltyPerTurn = Math.round(val);
+                })
+            ),
+            createToggleSwitchField('Kamera Sinematik Serangan Berat', cfg.rules.juice.heavyCinematic, (val) =>
+                this.cb.commitMutation((d) => {
+                    this.ensureObj(this.ensureObj(d, 'rules'), 'juice').heavyCinematic = val;
+                })
+            ),
+            createNumberStepperField('Batas Damage Serangan Berat', cfg.rules.juice.heavyDamageThreshold, 1, 99, 1, (val) =>
+                this.cb.commitMutation((d) => {
+                    this.ensureObj(this.ensureObj(d, 'rules'), 'juice').heavyDamageThreshold = Math.round(val);
+                })
+            ),
+            createNumberStepperField('Zoom Ancang-Ancang', cfg.rules.juice.windupZoom, 1, 2, 0.05, (val) =>
+                this.cb.commitMutation((d) => {
+                    this.ensureObj(this.ensureObj(d, 'rules'), 'juice').windupZoom = Number(val.toFixed(2));
+                })
+            ),
+            createNumberStepperField('Zoom Benturan', cfg.rules.juice.impactZoom, 1, 2, 0.05, (val) =>
+                this.cb.commitMutation((d) => {
+                    this.ensureObj(this.ensureObj(d, 'rules'), 'juice').impactZoom = Number(val.toFixed(2));
                 })
             ),
             createNumberStepperField('Jeda Hit-Stop Animasi (ms)', cfg.rules.juice.hitStopMs, 0, 300, 10, (val) =>

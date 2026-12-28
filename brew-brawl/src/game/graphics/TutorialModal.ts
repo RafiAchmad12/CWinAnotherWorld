@@ -4,7 +4,7 @@ import { AudioManager } from '../systems/AudioManager';
 import type { GameConfig } from '../types/config';
 import {
     createBeveledBadge,
-    createEntityDisplay,
+    createUnitPortrait,
     createNineSliceButton,
     createPanel,
     pickReadableTextColor,
@@ -85,7 +85,7 @@ function addIconOrBadge(
 
 function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
     const tutSlides = config.ui.copy.tutorialUi.slides;
-    return [
+    const slides: TutorialSlide[] = [
         {
             title: tutSlides[0]?.title ?? '',
             body: tutSlides[0]?.body ?? '',
@@ -102,7 +102,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     .rectangle(-150, 0, 126, 126, stageNum)
                     .setStrokeStyle(4, inkNum);
                 const heroFloor = scene.add.rectangle(-150, 44, 118, 28, hexToNumber(p.bgFloor), 0.9);
-                const heroSprite = createEntityDisplay(scene, -150, -4, cfg.hero.spriteKey, 86, 86, true);
+                const heroSprite = createUnitPortrait(scene, -150, 0, cfg.hero.spriteKey, 96, cfg);
 
                 const vsTxt = scene.add
                     .text(-52, 0, '×', {
@@ -120,15 +120,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     .rectangle(46, 0, 126, 126, stageNum)
                     .setStrokeStyle(4, inkNum);
                 const enemyFloor = scene.add.rectangle(46, 44, 118, 28, hexToNumber(p.bgFloor), 0.9);
-                const enemySprite = createEntityDisplay(
-                    scene,
-                    46,
-                    -4,
-                    enemy?.spriteKey ?? cfg.hero.spriteKey,
-                    86,
-                    86,
-                    true
-                );
+                const enemySprite = createUnitPortrait(scene, 46, 0, enemy?.spriteKey ?? cfg.hero.spriteKey, 96, cfg);
 
                 const dropArrow = scene.add
                     .text(132, 0, '»', {
@@ -233,7 +225,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     const lbl = scene.add
                         .text(0, 44, item.label, {
                             fontFamily: bodyFont,
-                            fontSize: '15px',
+                            fontSize: '22px',
                             fontStyle: 'bold',
                             color: p.textPrimary,
                             align: 'center',
@@ -299,7 +291,7 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                         0,
                         -28,
                         intent.key,
-                        56,
+                        72,
                         intent.code,
                         intent.color,
                         font,
@@ -307,15 +299,15 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                         p.textLight
                     );
                     const lbl = scene.add
-                        .text(0, 46, intent.label, {
+                        .text(0, 26, intent.label, {
                             fontFamily: bodyFont,
-                            fontSize: '15px',
+                            fontSize: '22px',
                             fontStyle: 'bold',
                             color: p.textPrimary,
                             align: 'center',
                             lineSpacing: 2
                         })
-                        .setOrigin(0.5);
+                        .setOrigin(0.5, 0);
                     intentGroup.add(lbl);
                     container.add(intentGroup);
 
@@ -391,13 +383,14 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
                     text: cfg.meta.gameTitle,
                     textColorHex: p.primaryDark,
                     fontFamily: font,
-                    fontSize: 17,
+                    fontSize: 22,
                     shadowOffset: 3
                 });
                 container.add(captionBadge.container);
             }
         }
     ];
+    return slides.slice(0, Math.max(1, tutSlides.length));
 }
 
 export function openTutorialModal(
@@ -442,7 +435,7 @@ export function openTutorialModal(
     const headerTitle = scene.add
         .text(-modalW / 2 + 38, headerY, tutUi.headerTitle, {
             fontFamily: font,
-            fontSize: '24px',
+            fontSize: '30px',
             fontStyle: 'bold',
             color: p.primaryDark
         })
@@ -459,7 +452,7 @@ export function openTutorialModal(
         text: `1/${slides.length}`,
         textColorHex: pickReadableTextColor(p.accent, p.textLight, p.ink),
         fontFamily: font,
-        fontSize: 17,
+        fontSize: 22,
         shadowOffset: 3
     });
 
@@ -504,7 +497,7 @@ export function openTutorialModal(
     const slideTitle = scene.add
         .text(0, 44, '', {
             fontFamily: font,
-            fontSize: '24px',
+            fontSize: '30px',
             fontStyle: 'bold',
             color: p.primaryDark,
             align: 'center',
@@ -515,7 +508,7 @@ export function openTutorialModal(
     const slideBody = scene.add
         .text(0, 130, '', {
             fontFamily: bodyFont,
-            fontSize: '21px',
+            fontSize: '26px',
             fontStyle: 'bold',
             color: p.textPrimary,
             align: 'center',
@@ -534,7 +527,7 @@ export function openTutorialModal(
     const slideTip = scene.add
         .text(8, tipY, '', {
             fontFamily: bodyFont,
-            fontSize: '17px',
+            fontSize: '22px',
             fontStyle: 'bold',
             color: p.textPrimary,
             align: 'center',

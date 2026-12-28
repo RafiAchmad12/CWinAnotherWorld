@@ -1,4 +1,6 @@
 import { Scene, Textures } from 'phaser';
+import { hexToNumber } from '../config/ConfigLoader';
+import { getContrastRatio } from './ThemedUI';
 import type {
     CardSheetConfig,
     GameConfig,
@@ -2157,10 +2159,16 @@ export function ensureProceduralFallbacks(scene: Scene, config: GameConfig, load
         comps.endTurnButton.states.idleTint.trim().toUpperCase() !== '#FFFFFF';
     const endTurnFill = endTurnUsesColorTint ? mixHex('#FFFFFF', p.panelBg, 0.14) : p.primary;
 
+    // Drawn buttons must stay readable with whatever label colour the config picked for its own art
+    const fillFor = (textColor: string) =>
+        [p.panelBg, p.bgStageBottom, p.bgDark, p.receiptBg].find(
+            (fill) => getContrastRatio(hexToNumber(fill), hexToNumber(textColor)) >= 4.5
+        ) ?? p.panelBg;
+
     ensureNineSlice(comps.primaryButton.textureKey, comps.primaryButton.nineSlice, p.primary, true);
-    ensureNineSlice(comps.secondaryButton.textureKey, comps.secondaryButton.nineSlice, p.panelBg, true);
+    ensureNineSlice(comps.secondaryButton.textureKey, comps.secondaryButton.nineSlice, fillFor(comps.secondaryButton.textColor), true);
     ensureNineSlice(comps.endTurnButton.textureKey, comps.endTurnButton.nineSlice, endTurnFill, true);
-    ensureNineSlice(comps.hudButton.textureKey, comps.hudButton.nineSlice, p.panelBg, true);
+    ensureNineSlice(comps.hudButton.textureKey, comps.hudButton.nineSlice, fillFor(comps.hudButton.textColor), true);
     ensureNineSlice(comps.panel.textureKey, comps.panel.nineSlice, p.panelBg, false);
     ensureNineSlice(comps.cardFrame.textureKey, comps.cardFrame.nineSlice, p.panelBg, false);
     ensureNineSlice(comps.receiptPaper.textureKey, comps.receiptPaper.nineSlice, p.receiptBg, false, true);

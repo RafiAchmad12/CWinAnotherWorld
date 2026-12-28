@@ -6,7 +6,9 @@ import {
     createEntityDisplay,
     createNineSliceButton,
     createPixelSceneBackdrop,
+    createPanel,
     fadeInScene,
+    layoutUnitSprite,
     pickReadableTextColor,
     playEntityAnim,
     prefersReducedMotion,
@@ -16,6 +18,7 @@ import {
     shiftColorNumber,
     triggerHaptic
 } from '../graphics/ThemedUI';
+import { addHostActionButtons } from '../graphics/HostActions';
 import { openTutorialModal, type TutorialModalHandle } from '../graphics/TutorialModal';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
@@ -94,7 +97,7 @@ export class TitleScene extends Scene {
             label: '',
             fontFamily: font,
             iconKey: soundKey(),
-            iconSize: 28,
+            iconSize: 48,
             focusColorHex: p.accent,
             onClick: () => {
                 AudioManager.unlock();
@@ -138,6 +141,7 @@ export class TitleScene extends Scene {
         }
 
         let isTransitioning = false;
+        let walkIntoGate: ((done: () => void) => void) | undefined;
         const enterAdventure = (viaPortal = false) => {
             if (isTransitioning || activeTutorial) return;
             isTransitioning = true;
@@ -154,15 +158,20 @@ export class TitleScene extends Scene {
                 }
             };
 
-            if (reducedMotion || !viaPortal) {
+            if (reducedMotion) {
                 goNext();
                 return;
             }
-            this.cameras.main.flash(110, 120, 190, 255, false);
-            this.time.delayedCall(120, () => {
-                if (!this.scene.isActive()) return;
-                goNext();
-            });
+            const flashAndGo = () => {
+                if (!viaPortal) AudioManager.playSfx(this, 'sfx_portal');
+                const glow = hexToNumber(titleLayout.portalGlowColor);
+                this.cameras.main.fade(160, (glow >> 16) & 255, (glow >> 8) & 255, glow & 255);
+                this.time.delayedCall(170, () => {
+                    if (this.scene.isActive()) goNext();
+                });
+            };
+            if (walkIntoGate) walkIntoGate(flashAndGo);
+            else flashAndGo();
         };
 
         // 2. Brand Lockup + Clean Game Title Floating Above Environment
@@ -171,31 +180,31 @@ export class TitleScene extends Scene {
         let titleCenterY = 128 + titleTopShift;
         if (hasBrandLogo) {
             const logoImg = this.add.image(w / 2, 62 + titleTopShift, 'brand_logo').setDepth(6);
-            const maxLogoW = 210;
-            const maxLogoH = 54;
+            const maxLogoW = 192;
+            const maxLogoH = 96;
             const scale = Math.min(maxLogoW / Math.max(1, logoImg.width), maxLogoH / Math.max(1, logoImg.height));
             logoImg.setScale(scale);
-            titleCenterY = 140 + titleTopShift;
+            titleCenterY = 170 + titleTopShift;
         }
 
         const titleGroup = this.add.container(w / 2, titleCenterY).setDepth(6);
         const titleShadow = this.add
             .text(5, 7, config.meta.gameTitle, {
                 fontFamily: font,
-                fontSize: '62px',
+                fontSize: '84px',
                 fontStyle: 'bold',
                 color: p.primaryDark,
                 stroke: p.ink,
                 strokeThickness: 12,
                 align: 'center',
-                wordWrap: { width: 640 }
+                wordWrap: { width: 700 }
             })
             .setOrigin(0.5);
 
         const titleMain = this.add
             .text(0, 0, config.meta.gameTitle, {
                 fontFamily: font,
-                fontSize: '62px',
+                fontSize: '84px',
                 fontStyle: 'bold',
                 color: p.accent,
                 stroke: p.ink,
@@ -209,16 +218,16 @@ export class TitleScene extends Scene {
         const subLine = [config.meta.brandName.trim(), config.meta.subtitle].filter(Boolean).join(' • ');
         if (subLine) {
             const subBg = this.add
-                .rectangle(0, 68, Math.min(580, Math.max(240, subLine.length * 13 + 48)), 34, hexToNumber(p.ink), 0.72)
-                .setStrokeStyle(3, hexToNumber(p.primaryDark));
+                .rectangle(0, 82, Math.min(640, Math.max(240, subLine.length * 15 + 56)), 46, hexToNumber(p.ink), 0.86)
+                .setStrokeStyle(4, hexToNumber(p.accent));
             const subTxt = this.add
-                .text(0, 68, subLine, {
+                .text(0, 81, subLine, {
                     fontFamily: bodyFont,
-                    fontSize: '18px',
+                    fontSize: '24px',
                     fontStyle: 'bold',
                     color: p.textLight,
                     align: 'center',
-                    wordWrap: { width: 560 }
+                    wordWrap: { width: 620 }
                 })
                 .setOrigin(0.5);
             titleGroup.add([subBg, subTxt]);
@@ -236,31 +245,28 @@ export class TitleScene extends Scene {
             ease: 'Quad.easeOut'
         });
 
-        // 3. Dynamic Swirling Blue Isekai Portal (Left-Center Stage)
-        const portalX = 224;
-        const portalY = 548 + stageOffsetY;
+        // 3. Dungeon gate at the head of the steps
+        const portalX = w / 2;
+        const portalY = 646 + stageOffsetY;
         const portalColorHex = titleLayout.portalGlowColor;
         const portalColorNum = hexToNumber(portalColorHex);
 
         if (titleLayout.showPortalRing) {
             const portalFloorGlow = this.add
-                .ellipse(portalX, portalY + 132, 236, 44, portalColorNum, 0.24)
+                .ellipse(portalX, portalY + 236, 330, 84, portalColorNum, 0.2)
                 .setDepth(2);
             const outerAura = this.textures.exists('fx_glow')
                 ? this.add
                       .image(portalX, portalY, 'fx_glow')
                       .setTint(portalColorNum)
-                      .setDisplaySize(368, 404)
+                      .setDisplaySize(640, 640)
                       .setAlpha(0.32)
                       .setDepth(2)
                 : this.add.ellipse(portalX, portalY, 326, 366, portalColorNum, 0.22).setDepth(2);
-            const midAura = this.add
-                .ellipse(portalX, portalY, 260, 302, portalColorNum, 0.3)
-                .setDepth(2);
 
             if (!reducedMotion) {
                 this.tweens.add({
-                    targets: [outerAura, midAura, portalFloorGlow],
+                    targets: [outerAura, portalFloorGlow],
                     scaleX: '*=1.06',
                     scaleY: '*=1.05',
                     alpha: '+=0.14',
@@ -278,7 +284,7 @@ export class TitleScene extends Scene {
             if (portalKey && this.textures.exists(portalKey) && this.anims.exists(spinAnim)) {
                 const portalSprite = this.add
                     .sprite(portalX, portalY, portalKey, '0')
-                    .setDisplaySize(296, 296)
+                    .setDisplaySize(380, 380)
                     .setDepth(3);
                 if (!reducedMotion) {
                     portalSprite.play(spinAnim);
@@ -296,17 +302,6 @@ export class TitleScene extends Scene {
                 portalObj = fallbackRing;
             }
 
-            if (!reducedMotion) {
-                this.tweens.add({
-                    targets: portalObj,
-                    y: portalY - 7,
-                    duration: 1600,
-                    yoyo: true,
-                    repeat: -1,
-                    ease: 'Sine.easeInOut'
-                });
-            }
-
             // Portal itself is tappable to jump straight into the adventure
             const portalBaseScaleX = portalObj.scaleX;
             const portalBaseScaleY = portalObj.scaleY;
@@ -319,7 +314,7 @@ export class TitleScene extends Scene {
             });
             portalObj.on('pointerup', () => enterAdventure(true));
 
-            if (config.ui.copy.portalTapHint) {
+            if (titleLayout.showPortalHint && config.ui.copy.portalTapHint) {
                 const tapHint = createBeveledBadge({
                     scene: this,
                     x: portalX,
@@ -355,8 +350,8 @@ export class TitleScene extends Scene {
             const sparkTex = this.textures.exists('fx_spark') ? 'fx_spark' : 'fx_pixel_particle';
             for (let i = 0; i < sparkleCount; i++) {
                 const startAngle = ((Math.PI * 2) / sparkleCount) * i;
-                const radiusX = 115 + (i % 3) * 28;
-                const radiusY = 148 + (i % 2) * 26;
+                const radiusX = 150 + (i % 3) * 28;
+                const radiusY = 170 + (i % 2) * 26;
                 const sx = portalX + Math.cos(startAngle) * radiusX;
                 const sy = portalY + Math.sin(startAngle) * radiusY;
                 const moteColor = i % 2 === 0 ? hexToNumber(p.textLight) : portalColorNum;
@@ -382,10 +377,10 @@ export class TitleScene extends Scene {
             }
         }
 
-        // 4. Dynamic Interactive Mascot (Anchored at Counter Rim, Tap to Greet/Explain)
+        // 4. Interactive mascot at the foot of the steps (tap to greet/explain)
         const mascotCfg = titleLayout.mascot;
-        const heroX = 528;
-        const counterRimY = 704 + stageOffsetY;
+        const heroX = 214;
+        const counterRimY = 1000 + stageOffsetY;
 
         if (mascotCfg.enabled) {
             const overrideKey = mascotCfg.spriteKeyOverride;
@@ -434,7 +429,8 @@ export class TitleScene extends Scene {
 
             let mascotVisual: GameObjects.Image | GameObjects.Sprite;
             if (hasIdleAnim) {
-                const spr = createEntityDisplay(this, 0, -108, mascotKey, 232, 232, !reducedMotion);
+                const spr = createEntityDisplay(this, 0, 0, mascotKey, 232, 232, !reducedMotion);
+                if (!layoutUnitSprite(spr, config.assets.spritesheets[mascotKey], 1, 0, 232).native) spr.setY(-108);
                 mascotVisual = spr;
             } else if (isPortraitTexture) {
                 const portraitImg = this.add.image(0, -120, mascotKey);
@@ -457,7 +453,26 @@ export class TitleScene extends Scene {
                 mascotVisual = img;
             }
 
-            mascotBobWrapper.add(mascotVisual);
+            const footShadow = this.add.ellipse(0, 0, 150, 26, hexToNumber(p.ink), 0.45);
+            mascotBobWrapper.add([footShadow, mascotVisual]);
+            if (hasIdleAnim && this.anims.exists(`${mascotKey}:walk`)) {
+                walkIntoGate = (done) => {
+                    const spr = mascotVisual as GameObjects.Sprite;
+                    spr.play(`${mascotKey}:walk`);
+                    footShadow.setVisible(false);
+                    this.tweens.add({
+                        targets: mascotContainer,
+                        x: portalX - 10,
+                        y: portalY + 176,
+                        scale: 0.66,
+                        duration: 520,
+                        ease: 'Sine.easeInOut',
+                        onComplete: () => {
+                            this.tweens.add({ targets: mascotContainer, alpha: 0, duration: 110, onComplete: done });
+                        }
+                    });
+                };
+            }
             mascotContainer.add(mascotBobWrapper);
 
             if (!reducedMotion && mascotCfg.idleBobPx > 0) {
@@ -488,8 +503,8 @@ export class TitleScene extends Scene {
             const panelFillNum = hexToNumber(p.panelBg);
             const inkNum = hexToNumber(p.ink);
 
-            const idleBubbleX = 502;
-            const idleBubbleY = 368 + stageOffsetY;
+            const idleBubbleX = heroX - 60;
+            const idleBubbleY = counterRimY - 268;
             const idleBubble = this.add.container(idleBubbleX, idleBubbleY).setDepth(6);
             const idleShadow = this.add.rectangle(4, 4, 92, 42, inkNum, 0.42);
             const idleTail = this.add
@@ -535,32 +550,32 @@ export class TitleScene extends Scene {
                 });
             }
 
-            const expBubbleX = 492;
-            const expBubbleY = 322 + stageOffsetY;
+            const expBubbleX = heroX + 40;
+            const expBubbleY = counterRimY - 300;
             const expBubble = this.add
                 .container(expBubbleX, expBubbleY)
                 .setDepth(7)
                 .setVisible(false)
                 .setAlpha(0)
                 .setScale(reducedMotion ? 1 : 0.78);
-            const expShadow = this.add.rectangle(4, 4, 324, 72, inkNum, 0.42);
+            const expShadow = this.add.rectangle(4, 4, 424, 84, inkNum, 0.42);
             const expTail = this.add
                 .rectangle(24, 38, 14, 14, panelFillNum)
                 .setAngle(45)
                 .setStrokeStyle(3, inkNum);
-            const expBg = this.add.rectangle(0, 0, 324, 72, panelFillNum).setStrokeStyle(4, inkNum);
+            const expBg = this.add.rectangle(0, 0, 424, 84, panelFillNum).setStrokeStyle(4, inkNum);
             const expHi = this.add
-                .rectangle(0, -31, 314, 4, shiftColorNumber(panelFillNum, 0.4), 0.75)
+                .rectangle(0, -37, 414, 4, shiftColorNumber(panelFillNum, 0.4), 0.75)
                 .setOrigin(0.5);
             const expTxt = this.add
                 .text(0, -6, '', {
                     fontFamily: bodyFont,
-                    fontSize: '16px',
+                    fontSize: '24px',
                     fontStyle: 'bold',
                     color: p.textPrimary,
                     align: 'center',
                     lineSpacing: 3,
-                    wordWrap: { width: 294 }
+                    wordWrap: { width: 390 }
                 })
                 .setOrigin(0.5);
             const expPageTxt = this.add
@@ -643,7 +658,7 @@ export class TitleScene extends Scene {
                 });
 
                 if (hasIdleAnim && mascotVisual instanceof GameObjects.Sprite) {
-                    playEntityAnim(this, mascotVisual, mascotKey, 'attack');
+                    playEntityAnim(this, mascotVisual, mascotKey, this.anims.exists(`${mascotKey}:wave`) ? 'wave' : 'attack');
                 }
                 spawnMascotSparkles();
 
@@ -655,13 +670,15 @@ export class TitleScene extends Scene {
 
                 idleBubble.setVisible(false);
                 expTxt.setText(nextQuote);
-                const boxH = Math.max(74, Math.round(expTxt.height + 36));
-                expShadow.setSize(324, boxH);
-                expBg.setSize(324, boxH);
+                const boxH = Math.max(84, Math.round(expTxt.height + 44));
+                // Grow upward so the bubble never slides over the mascot
+                expBubble.setY(expBubbleY - Math.round((boxH - 84) / 2));
+                expShadow.setSize(424, boxH);
+                expBg.setSize(424, boxH);
                 expHi.setY(-Math.round(boxH / 2) + 5);
                 expTail.setY(Math.round(boxH / 2) + 2);
                 expPageTxt.setText(quotes.length > 1 ? `${currentNum}/${quotes.length}` : '');
-                expPageTxt.setPosition(148, Math.round(boxH / 2) - 6);
+                expPageTxt.setPosition(200, Math.round(boxH / 2) - 6);
 
                 expBubble.setVisible(true);
                 this.tweens.killTweensOf(expBubble);
@@ -693,39 +710,47 @@ export class TitleScene extends Scene {
                 setInteractiveWithMinHitArea(idleBubble, 96, 46);
                 idleBubble.on('pointerup', onMascotTap);
 
-                expBubble.setSize(328, 96).setInteractive({ useHandCursor: true });
+                expBubble.setSize(428, 110).setInteractive({ useHandCursor: true });
                 expBubble.on('pointerup', onMascotTap);
             } else {
                 idleBubble.setVisible(false);
-            }
-
-            // Cozy rising coffee steam puffs from counter cup
-            if (mascotCfg.showAura && !reducedMotion) {
-                const puffKey = this.textures.exists('fx_puff') ? 'fx_puff' : 'fx_pixel_particle';
-                for (let i = 0; i < 3; i++) {
-                    const steam = this.add
-                        .image(660 + i * 7, 636 + stageOffsetY, puffKey)
-                        .setTint(hexToNumber(p.secondary))
-                        .setScale(0.75)
-                        .setAlpha(0.55)
-                        .setDepth(4);
-                    this.tweens.add({
-                        targets: steam,
-                        x: steam.x + (i % 2 === 0 ? 8 : -8),
-                        y: 590 + stageOffsetY,
-                        scale: 1.15,
-                        alpha: 0,
-                        duration: 1750,
-                        repeat: -1,
-                        delay: i * 580
-                    });
-                }
             }
 
             this.events.once('shutdown', () => {
                 if (collapseTimer) collapseTimer.remove(false);
                 if (dotTimer) dotTimer.remove(false);
             });
+        }
+
+        // Today's hunt: the next door still waiting, with its product and guardian
+        const featured =
+            config.tasks.find((task, i) => GameStore.isTaskUnlocked(task, i) && !GameStore.isTaskCompleted(task.id)) ??
+            config.tasks[0];
+        if (titleLayout.showFeaturedMenu && featured) {
+            const fx = w - 196;
+            const fy = 930 + stageOffsetY;
+            this.add
+                .text(fx, fy - 66, config.ui.copy.featuredLabel, {
+                    fontFamily: font,
+                    fontSize: '22px',
+                    fontStyle: 'bold',
+                    color: p.primaryDark
+                })
+                .setOrigin(0.5)
+                .setDepth(6);
+            createEntityDisplay(this, fx - 100, fy + 16, featured.menuIconKey, 96, 96, !reducedMotion).setDepth(6);
+            this.add
+                .text(fx + 54, fy + 16, featured.menuName, {
+                    fontFamily: font,
+                    fontSize: '26px',
+                    fontStyle: 'bold',
+                    color: p.textPrimary,
+                    align: 'center',
+                    wordWrap: { width: 176 }
+                })
+                .setOrigin(0.5)
+                .setDepth(6);
+            createPanel(this, fx, fy, 336, 184, config.ui.components.panel).setDepth(5);
         }
 
         // 5. Primary CTA Button (& optional secondary Tutorial Button when not using top icon)
@@ -803,6 +828,8 @@ export class TitleScene extends Scene {
                 ease: reducedMotion ? 'Quad.easeOut' : 'Back.easeOut'
             });
         }
+
+        addHostActionButtons(this, config, 'title', w / 2, h - safe.bottom - 44);
 
         // Keyboard focus parity (Tab/Arrows toggle focus ring; Enter/Space activates)
         let focusIndex = 0; // 0 = startBtn, 1 = tutorialBtn (if shown)

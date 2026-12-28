@@ -23,6 +23,8 @@ export interface CardDef {
     sfxKey?: string;
     /** Optional VFX sheet key played on the target instead of the default for its effect. */
     vfxKey?: string;
+    /** Card-sheet cell for this card. Unset uses the cell of its category. */
+    frameIndex?: number;
     effects: CardEffect[];
 }
 
@@ -176,6 +178,19 @@ export interface UiVfxMap {
     shield: string;
     heal: string;
     buff: string;
+    /** Ground-shaking burst for heavy blows. */
+    heavy: string;
+    /** Energy gathering around an attacker during a wind-up. */
+    charge: string;
+}
+
+/** Texture keys for the stair map. Missing textures fall back to the ticket list. */
+export interface StageMapAssets {
+    door: string;
+    floor: string;
+    stairs: string;
+    lampOn: string;
+    lampOff: string;
 }
 
 export type HostActionPlacement = 'title' | 'result' | 'both';
@@ -387,6 +402,8 @@ export interface UiLayoutConfig {
         showRewardPoints: boolean;
         minimalTickets: boolean;
         featureNextTicket: boolean;
+        /** 'stairs' shows every task as a door on a staircase, 'list' keeps the ticket list. */
+        view: 'list' | 'stairs';
     };
     battle: {
         hudHeightRatio: number;
@@ -519,6 +536,13 @@ export interface JuiceRules {
     enemyTurnDelayMs: number;
     hitFlashColor: string;
     hapticsEnabled: boolean;
+    /** Wind-up, camera push-in and slow landing for heavy blows. Presentation only. */
+    heavyCinematic: boolean;
+    /** Player damage (before shields) from which a blow counts as heavy. */
+    heavyDamageThreshold: number;
+    windupZoom: number;
+    impactZoom: number;
+    heavyHitStopMs: number;
 }
 
 export interface RulesConfig {
@@ -569,6 +593,7 @@ export interface GameConfig {
         icons: UiIconsMap;
         layout: UiLayoutConfig;
         vfx: UiVfxMap;
+        stageMap: StageMapAssets;
         hostActions: HostActionsConfig;
         copy: UiCopy;
     };

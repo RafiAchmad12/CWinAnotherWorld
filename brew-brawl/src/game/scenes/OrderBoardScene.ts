@@ -3,7 +3,7 @@ import { formatCopy, hexToNumber } from '../config/ConfigLoader';
 import {
     createAtmosphereVignette,
     createBeveledBadge,
-    createEntityDisplay,
+    createUnitPortrait,
     createFocusRing,
     createNineSliceButton,
     createPanel,
@@ -16,6 +16,7 @@ import {
     shiftColorNumber,
     triggerHaptic
 } from '../graphics/ThemedUI';
+import { canShowStageMap, StageMap } from '../graphics/StageMap';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
 import type { TaskDef } from '../types/config';
@@ -70,6 +71,13 @@ export class OrderBoardScene extends Scene {
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 150);
         AudioManager.startBgm(this, 'bgm_board', config);
+
+        this.maxScroll = 0;
+        if (canShowStageMap(this, config)) {
+            createPixelSceneBackdrop(this, 'bg_board', config);
+            new StageMap(this, () => this.scene.start('TitleScene'));
+            return;
+        }
 
         const listTop = 186 + safe.top;
         const listBottom = h - 134 - safe.bottom;
@@ -643,7 +651,7 @@ export class OrderBoardScene extends Scene {
                 const enemyBadge = this.add
                     .rectangle(104, 0, 78, 78, hexToNumber(p.bgStage), 0.16)
                     .setStrokeStyle(3, inkNum);
-                const previewSprite = createEntityDisplay(this, 104, 0, enemy.spriteKey, 62, 62, false);
+                const previewSprite = createUnitPortrait(this, 104, 0, enemy.spriteKey, 62, config, false);
                 if (!isUnlocked) {
                     previewSprite.setAlpha(0.5);
                 }
@@ -663,7 +671,7 @@ export class OrderBoardScene extends Scene {
             container.add(titleTxt);
 
             if (config.ui.layout.orderBoard.showEnemyPreview) {
-                const previewSprite = createEntityDisplay(this, -156, 2, enemy.spriteKey, 36, 36, false);
+                const previewSprite = createUnitPortrait(this, -156, 2, enemy.spriteKey, 36, config, false);
                 const enemyLabel = formatCopy(config.ui.copy.taskEnemyFormat, { enemyName: enemy.name });
                 const waveSuffix =
                     task.waves.length > 1

@@ -5,7 +5,7 @@ import { GameStore } from '../systems/GameStore';
 
 async function loadFontFace(fontFamily: string, url: string, weight: string): Promise<void> {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 1400);
+    const timer = window.setTimeout(() => controller.abort(), 4000);
     try {
         const res = await fetch(url, { signal: controller.signal });
         if (!res.ok) return;

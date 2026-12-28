@@ -116,13 +116,17 @@ export type GameOutputEvent =
               enemyMaxHp: number;
           };
       }
-    | { type: 'shift:completed'; payload: ShiftCompletedPayload };
+    | { type: 'shift:completed'; payload: ShiftCompletedPayload }
+    | {
+          type: 'host:action';
+          payload: { configId: string; actionId: string; source: 'title' | 'result'; taskId?: string };
+      };
 
 export type GameOutputListener = (event: GameOutputEvent) => void;
 
 export type StudioSceneTarget = 'TitleScene' | 'OrderBoardScene' | 'BattleScene' | 'ResultScene';
 
-export type UnitAnimState = 'idle' | 'attack' | 'hit' | 'dead' | 'guard' | 'cast' | 'cheer';
+export type UnitAnimState = 'idle' | 'attack' | 'hit' | 'dead' | 'guard' | 'cast' | 'cheer' | 'heavy' | 'walk';
 
 export interface TextureFrameSourceInfo {
     source: HTMLImageElement | HTMLCanvasElement;

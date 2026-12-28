@@ -28,6 +28,7 @@ import type {
     UiCopy,
     UiIconsMap,
     UiLayoutConfig,
+    StageMapAssets,
     UiVfxMap,
     UnlockRule
 } from '../types/config';
@@ -294,7 +295,19 @@ function normalizeUiVfx(rawVfx: Record<string, unknown>): UiVfxMap {
         steam: asString(rawVfx.steam, ''),
         shield: asString(rawVfx.shield, ''),
         heal: asString(rawVfx.heal, ''),
-        buff: asString(rawVfx.buff, '')
+        buff: asString(rawVfx.buff, ''),
+        heavy: asString(rawVfx.heavy, ''),
+        charge: asString(rawVfx.charge, '')
+    };
+}
+
+function normalizeStageMap(raw: Record<string, unknown>): StageMapAssets {
+    return {
+        door: asString(raw.door, ''),
+        floor: asString(raw.floor, ''),
+        stairs: asString(raw.stairs, ''),
+        lampOn: asString(raw.lampOn, ''),
+        lampOff: asString(raw.lampOff, '')
     };
 }
 
@@ -364,7 +377,7 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
         }
     ];
     const tutorialSlides =
-        rawTutSlides.length >= 4
+        rawTutSlides.length >= 3
             ? rawTutSlides.slice(0, 4).map((s, idx) => {
                   const rec = asRecord(s);
                   const fb = defaultTutSlides[idx];
@@ -558,7 +571,8 @@ function normalizeUiLayout(rawLayout: Record<string, unknown>, rawCopy: Record<s
             showEnemyPreview: asBoolean(board.showEnemyPreview, true),
             showRewardPoints: asBoolean(board.showRewardPoints, true),
             minimalTickets: asBoolean(board.minimalTickets, true),
-            featureNextTicket: asBoolean(board.featureNextTicket, true)
+            featureNextTicket: asBoolean(board.featureNextTicket, true),
+            view: asString(board.view, 'list') === 'stairs' ? 'stairs' : 'list'
         },
         battle: {
             hudHeightRatio: asNumber(battle.hudHeightRatio, 0.1),
@@ -567,7 +581,7 @@ function normalizeUiLayout(rawLayout: Record<string, unknown>, rawCopy: Record<s
             handHeightRatio: asNumber(battle.handHeightRatio, 0.32),
             handMode: asString(battle.handMode, 'fan').toLowerCase() === 'grid' ? 'grid' : 'fan',
             handColumns: Math.max(1, Math.min(3, asNumber(battle.handColumns, 2))),
-            fanCardScale: Math.max(1.5, Math.min(3.5, asNumber(battle.fanCardScale, 2.3))),
+            fanCardScale: Math.max(1.5, Math.min(5, asNumber(battle.fanCardScale, 2.3))),
             fanSpacingPx: Math.max(80, Math.min(200, asNumber(battle.fanSpacingPx, 148))),
             fanArchDropPx: Math.max(0, Math.min(28, asNumber(battle.fanArchDropPx, 8))),
             fanAngleStep: Math.max(0, Math.min(12, asNumber(battle.fanAngleStep, 3.0))),
@@ -635,6 +649,7 @@ function normalizeCards(rawCards: unknown): CardDef[] {
             description: asString(rec.description, ''),
             sfxKey: typeof rec.sfxKey === 'string' && rec.sfxKey.length > 0 ? rec.sfxKey : undefined,
             vfxKey: typeof rec.vfxKey === 'string' && rec.vfxKey.length > 0 ? rec.vfxKey : undefined,
+            frameIndex: typeof rec.frameIndex === 'number' && rec.frameIndex >= 0 ? Math.floor(rec.frameIndex) : undefined,
             effects
         };
     });
@@ -920,7 +935,12 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
             cardPlayAnimMs: Math.max(40, asNumber(rawJuice.cardPlayAnimMs, 150)),
             enemyTurnDelayMs: Math.max(60, asNumber(rawJuice.enemyTurnDelayMs, 360)),
             hitFlashColor: asString(rawJuice.hitFlashColor, '#FFFFFF'),
-            hapticsEnabled: asBoolean(rawJuice.hapticsEnabled, true)
+            hapticsEnabled: asBoolean(rawJuice.hapticsEnabled, true),
+            heavyCinematic: asBoolean(rawJuice.heavyCinematic, true),
+            heavyDamageThreshold: Math.max(1, asNumber(rawJuice.heavyDamageThreshold, 10)),
+            windupZoom: Math.max(1, Math.min(2, asNumber(rawJuice.windupZoom, 1.32))),
+            impactZoom: Math.max(1, Math.min(2, asNumber(rawJuice.impactZoom, 1.5))),
+            heavyHitStopMs: Math.max(0, asNumber(rawJuice.heavyHitStopMs, 130))
         }
     };
 
@@ -982,6 +1002,7 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
             icons: uiIcons,
             layout: normalizeUiLayout(asRecord(rawUi.layout), asRecord(rawUi.copy), palette),
             vfx: normalizeUiVfx(asRecord(rawUi.vfx)),
+            stageMap: normalizeStageMap(asRecord(rawUi.stageMap)),
             hostActions: normalizeHostActions(asRecord(rawUi.hostActions)),
             copy: normalizeUiCopy(asRecord(rawUi.copy))
         },

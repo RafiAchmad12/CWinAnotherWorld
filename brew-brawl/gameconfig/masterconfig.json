@@ -17,39 +17,39 @@
     "roundPixels": true,
     "logicalWidth": 720,
     "logicalHeight": 1280,
-    "backgroundColor": "#231917"
+    "backgroundColor": "#0A0D2C"
   },
   "theme": {
     "palette": {
-      "primary": "#DF6C20",
-      "primaryDark": "#A4471E",
-      "secondary": "#F4E4C8",
-      "accent": "#F2B705",
-      "bgDark": "#231917",
-      "bgStage": "#3B2823",
-      "bgStageTop": "#3B2640",
-      "bgStageBottom": "#6D4330",
-      "bgFloor": "#2C1B14",
-      "panelBg": "#FFF8EC",
-      "panelBorder": "#3E2723",
-      "ink": "#1E1410",
-      "textPrimary": "#2B1B17",
-      "textMuted": "#6E5549",
-      "textLight": "#FFF8EC",
-      "cardAttack": "#C63A2E",
-      "cardDefend": "#2B6AA3",
-      "cardUtility": "#2E7A56",
-      "cardBuff": "#E09619",
-      "hpBar": "#C63A2E",
-      "hpBarHero": "#4EA862",
-      "hpBarEnemy": "#C63A2E",
-      "shieldBar": "#2B6AA3",
-      "energyOrb": "#F2B705",
-      "success": "#4EA862",
-      "danger": "#C02E2E",
-      "receiptBg": "#FFFDF7",
-      "ticketDoneTint": "#E8F5E9",
-      "ticketLockedTint": "#D0CBC6"
+      "primary": "#E0912A",
+      "primaryDark": "#8A3A1C",
+      "secondary": "#D0E4FF",
+      "accent": "#FFC94A",
+      "bgDark": "#0A0D2C",
+      "bgStage": "#10174A",
+      "bgStageTop": "#10174A",
+      "bgStageBottom": "#1F3488",
+      "bgFloor": "#0A0D2C",
+      "panelBg": "#FFF4D8",
+      "panelBorder": "#A85A1C",
+      "ink": "#141026",
+      "textPrimary": "#2A1A3C",
+      "textMuted": "#6A5470",
+      "textLight": "#FFFFFF",
+      "cardAttack": "#D83A3A",
+      "cardDefend": "#2F74D0",
+      "cardUtility": "#11925C",
+      "cardBuff": "#EF9A1E",
+      "hpBar": "#E84A44",
+      "hpBarHero": "#16B868",
+      "hpBarEnemy": "#E84A44",
+      "shieldBar": "#2F74D0",
+      "energyOrb": "#FFC94A",
+      "success": "#0F8A5C",
+      "danger": "#C8283C",
+      "receiptBg": "#FFFAF0",
+      "ticketDoneTint": "#D0FFD0",
+      "ticketLockedTint": "#8090C0"
     },
     "typography": {
       "fontFamily": "Fredoka",
@@ -115,56 +115,80 @@
       "drop_matcha_powder": "./assets/items/drop_matcha_powder.png",
       "drop_golden_dough": "./assets/items/drop_golden_dough.png",
       "drop_chashu_slice": "./assets/items/drop_chashu_slice.png",
-      "drop_shoyu_kelp": "./assets/items/drop_shoyu_kelp.png"
+      "drop_shoyu_kelp": "./assets/items/drop_shoyu_kelp.png",
+      "map_floor": "./assets/map/map_floor.png",
+      "map_stairs": "./assets/map/map_stairs.png",
+      "map_lamp_on": "./assets/map/map_lamp_on.png",
+      "map_lamp_off": "./assets/map/map_lamp_off.png",
+      "icon_lock": "./assets/icons/ui/icon_lock.png"
     },
     "spritesheets": {
       "hero_barista": {
         "url": "./assets/characters/hero/hero_barista_sheet.png",
-        "frameWidth": 144,
-        "frameHeight": 120,
-        "displayScale": 2,
-        "anchorY": 0.9,
+        "frameWidth": 120,
+        "frameHeight": 88,
+        "displayScale": 5,
+        "anchorY": 0.8409090909090909,
         "animations": {
           "idle": {
             "start": 0,
             "end": 7,
-            "frameRate": 9,
+            "frameRate": 8,
+            "repeat": -1
+          },
+          "walk": {
+            "start": 8,
+            "end": 15,
+            "frameRate": 12,
             "repeat": -1
           },
           "attack": {
-            "start": 8,
-            "end": 15,
-            "frameRate": 16,
+            "start": 16,
+            "end": 25,
+            "frameRate": 18,
             "repeat": 0,
             "hitFrame": 4
           },
-          "hit": {
-            "start": 16,
-            "end": 19,
+          "heavy": {
+            "start": 26,
+            "end": 43,
+            "frameRate": 15,
+            "repeat": 0,
+            "hitFrame": 11
+          },
+          "guard": {
+            "start": 44,
+            "end": 51,
             "frameRate": 14,
             "repeat": 0
           },
-          "guard": {
-            "start": 20,
-            "end": 23,
+          "hit": {
+            "start": 52,
+            "end": 57,
+            "frameRate": 16,
+            "repeat": 0
+          },
+          "cast": {
+            "start": 58,
+            "end": 66,
+            "frameRate": 13,
+            "repeat": 0
+          },
+          "cheer": {
+            "start": 67,
+            "end": 74,
             "frameRate": 12,
             "repeat": 0
           },
           "dead": {
-            "start": 24,
-            "end": 27,
-            "frameRate": 8,
+            "start": 75,
+            "end": 82,
+            "frameRate": 10,
             "repeat": 0
           },
-          "cast": {
-            "start": 28,
-            "end": 33,
-            "frameRate": 12,
-            "repeat": 0
-          },
-          "cheer": {
-            "start": 34,
-            "end": 39,
+          "wave": {
+            "start": 83,
+            "end": 90,
             "frameRate": 10,
             "repeat": 0
           }
@@ -172,219 +196,267 @@
       },
       "enemy_bean_grizzly": {
         "url": "./assets/characters/enemies/enemy_bean_grizzly_sheet.png",
-        "frameWidth": 144,
-        "frameHeight": 120,
-        "displayScale": 2,
-        "anchorY": 0.9,
+        "frameWidth": 120,
+        "frameHeight": 88,
+        "displayScale": 5,
+        "anchorY": 0.8409090909090909,
         "animations": {
           "idle": {
             "start": 0,
             "end": 7,
-            "frameRate": 9,
+            "frameRate": 8,
             "repeat": -1
           },
           "attack": {
             "start": 8,
             "end": 15,
-            "frameRate": 16,
+            "frameRate": 18,
             "repeat": 0,
             "hitFrame": 4
           },
-          "hit": {
+          "heavy": {
             "start": 16,
-            "end": 19,
+            "end": 33,
+            "frameRate": 15,
+            "repeat": 0,
+            "hitFrame": 11
+          },
+          "guard": {
+            "start": 34,
+            "end": 40,
             "frameRate": 14,
             "repeat": 0
           },
-          "guard": {
-            "start": 20,
-            "end": 23,
-            "frameRate": 12,
+          "hit": {
+            "start": 41,
+            "end": 46,
+            "frameRate": 16,
             "repeat": 0
           },
           "dead": {
-            "start": 24,
-            "end": 27,
-            "frameRate": 8,
+            "start": 47,
+            "end": 53,
+            "frameRate": 10,
             "repeat": 0
           }
         }
       },
       "enemy_leaf_slime": {
         "url": "./assets/characters/enemies/enemy_leaf_slime_sheet.png",
-        "frameWidth": 144,
-        "frameHeight": 120,
-        "displayScale": 2,
-        "anchorY": 0.9,
+        "frameWidth": 120,
+        "frameHeight": 88,
+        "displayScale": 5,
+        "anchorY": 0.8409090909090909,
         "animations": {
           "idle": {
             "start": 0,
             "end": 7,
-            "frameRate": 9,
+            "frameRate": 8,
             "repeat": -1
           },
           "attack": {
             "start": 8,
             "end": 15,
-            "frameRate": 16,
+            "frameRate": 18,
             "repeat": 0,
             "hitFrame": 4
           },
-          "hit": {
+          "heavy": {
             "start": 16,
-            "end": 19,
+            "end": 33,
+            "frameRate": 15,
+            "repeat": 0,
+            "hitFrame": 11
+          },
+          "guard": {
+            "start": 34,
+            "end": 40,
             "frameRate": 14,
             "repeat": 0
           },
-          "guard": {
-            "start": 20,
-            "end": 23,
-            "frameRate": 12,
+          "hit": {
+            "start": 41,
+            "end": 46,
+            "frameRate": 16,
             "repeat": 0
           },
           "dead": {
-            "start": 24,
-            "end": 27,
-            "frameRate": 8,
+            "start": 47,
+            "end": 53,
+            "frameRate": 10,
             "repeat": 0
           }
         }
       },
       "enemy_butter_golem": {
         "url": "./assets/characters/enemies/enemy_butter_golem_sheet.png",
-        "frameWidth": 144,
-        "frameHeight": 120,
-        "displayScale": 2,
-        "anchorY": 0.9,
+        "frameWidth": 120,
+        "frameHeight": 88,
+        "displayScale": 5,
+        "anchorY": 0.8409090909090909,
         "animations": {
           "idle": {
             "start": 0,
             "end": 7,
-            "frameRate": 9,
+            "frameRate": 8,
             "repeat": -1
           },
           "attack": {
             "start": 8,
             "end": 15,
-            "frameRate": 16,
+            "frameRate": 18,
             "repeat": 0,
             "hitFrame": 4
           },
-          "hit": {
+          "heavy": {
             "start": 16,
-            "end": 19,
+            "end": 33,
+            "frameRate": 15,
+            "repeat": 0,
+            "hitFrame": 11
+          },
+          "guard": {
+            "start": 34,
+            "end": 40,
             "frameRate": 14,
             "repeat": 0
           },
-          "guard": {
-            "start": 20,
-            "end": 23,
-            "frameRate": 12,
+          "hit": {
+            "start": 41,
+            "end": 46,
+            "frameRate": 16,
             "repeat": 0
           },
           "dead": {
-            "start": 24,
-            "end": 27,
-            "frameRate": 8,
+            "start": 47,
+            "end": 53,
+            "frameRate": 10,
             "repeat": 0
           }
         }
       },
       "enemy_chashu_boar": {
         "url": "./assets/characters/enemies/enemy_chashu_boar_sheet.png",
-        "frameWidth": 144,
-        "frameHeight": 120,
-        "displayScale": 2,
-        "anchorY": 0.9,
+        "frameWidth": 120,
+        "frameHeight": 88,
+        "displayScale": 5,
+        "anchorY": 0.8409090909090909,
         "animations": {
           "idle": {
             "start": 0,
             "end": 7,
-            "frameRate": 9,
+            "frameRate": 8,
             "repeat": -1
           },
           "attack": {
             "start": 8,
             "end": 15,
-            "frameRate": 16,
+            "frameRate": 18,
             "repeat": 0,
             "hitFrame": 4
           },
-          "hit": {
+          "heavy": {
             "start": 16,
-            "end": 19,
+            "end": 33,
+            "frameRate": 15,
+            "repeat": 0,
+            "hitFrame": 11
+          },
+          "guard": {
+            "start": 34,
+            "end": 40,
             "frameRate": 14,
             "repeat": 0
           },
-          "guard": {
-            "start": 20,
-            "end": 23,
-            "frameRate": 12,
+          "hit": {
+            "start": 41,
+            "end": 46,
+            "frameRate": 16,
             "repeat": 0
           },
           "dead": {
-            "start": 24,
-            "end": 27,
-            "frameRate": 8,
+            "start": 47,
+            "end": 53,
+            "frameRate": 10,
             "repeat": 0
           }
         }
       },
       "enemy_nori_kraken": {
         "url": "./assets/characters/enemies/enemy_nori_kraken_sheet.png",
-        "frameWidth": 144,
-        "frameHeight": 120,
-        "displayScale": 2,
-        "anchorY": 0.9,
+        "frameWidth": 120,
+        "frameHeight": 88,
+        "displayScale": 5,
+        "anchorY": 0.8409090909090909,
         "animations": {
           "idle": {
             "start": 0,
             "end": 7,
-            "frameRate": 9,
+            "frameRate": 8,
             "repeat": -1
           },
           "attack": {
             "start": 8,
             "end": 15,
-            "frameRate": 16,
+            "frameRate": 18,
             "repeat": 0,
             "hitFrame": 4
           },
-          "hit": {
+          "heavy": {
             "start": 16,
-            "end": 19,
+            "end": 33,
+            "frameRate": 15,
+            "repeat": 0,
+            "hitFrame": 11
+          },
+          "guard": {
+            "start": 34,
+            "end": 40,
             "frameRate": 14,
             "repeat": 0
           },
-          "guard": {
-            "start": 20,
-            "end": 23,
-            "frameRate": 12,
+          "hit": {
+            "start": 41,
+            "end": 46,
+            "frameRate": 16,
             "repeat": 0
           },
           "dead": {
-            "start": 24,
-            "end": 27,
-            "frameRate": 8,
+            "start": 47,
+            "end": 53,
+            "frameRate": 10,
             "repeat": 0
           }
         }
       },
       "hero_barista_portrait": {
         "url": "./assets/characters/hero/hero_barista_portrait_sheet.png",
-        "frameWidth": 168,
-        "frameHeight": 136,
-        "displayScale": 2,
+        "frameWidth": 120,
+        "frameHeight": 88,
+        "displayScale": 5,
+        "anchorY": 0.8409090909090909,
         "animations": {
           "idle": {
             "start": 0,
             "end": 7,
-            "frameRate": 9,
+            "frameRate": 8,
             "repeat": -1
           },
-          "wave": {
+          "walk": {
             "start": 8,
             "end": 15,
+            "frameRate": 12,
+            "repeat": -1
+          },
+          "cheer": {
+            "start": 16,
+            "end": 23,
+            "frameRate": 12,
+            "repeat": 0
+          },
+          "wave": {
+            "start": 24,
+            "end": 31,
             "frameRate": 10,
             "repeat": 0
           }
@@ -392,9 +464,9 @@
       },
       "menu_americano": {
         "url": "./assets/items/menu_americano_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -406,9 +478,9 @@
       },
       "menu_matcha": {
         "url": "./assets/items/menu_matcha_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -420,9 +492,9 @@
       },
       "menu_croissant": {
         "url": "./assets/items/menu_croissant_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -434,9 +506,9 @@
       },
       "menu_tonkotsu": {
         "url": "./assets/items/menu_tonkotsu_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -448,9 +520,9 @@
       },
       "menu_shoyu": {
         "url": "./assets/items/menu_shoyu_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -462,9 +534,9 @@
       },
       "drop_dark_roast": {
         "url": "./assets/items/drop_dark_roast_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -476,9 +548,9 @@
       },
       "drop_matcha_powder": {
         "url": "./assets/items/drop_matcha_powder_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -490,9 +562,9 @@
       },
       "drop_golden_dough": {
         "url": "./assets/items/drop_golden_dough_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -504,9 +576,9 @@
       },
       "drop_chashu_slice": {
         "url": "./assets/items/drop_chashu_slice_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -518,9 +590,9 @@
       },
       "drop_shoyu_kelp": {
         "url": "./assets/items/drop_shoyu_kelp_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -532,9 +604,9 @@
       },
       "icon_portafilter": {
         "url": "./assets/icons/cards/card_portafilter_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -546,9 +618,9 @@
       },
       "icon_steam": {
         "url": "./assets/icons/cards/card_steam_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -560,9 +632,9 @@
       },
       "icon_tray": {
         "url": "./assets/icons/cards/card_tray_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -574,9 +646,9 @@
       },
       "icon_apron": {
         "url": "./assets/icons/cards/card_apron_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -588,9 +660,9 @@
       },
       "icon_doubleshot": {
         "url": "./assets/icons/cards/card_doubleshot_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -602,9 +674,9 @@
       },
       "icon_quicksip": {
         "url": "./assets/icons/cards/card_quicksip_sheet.png",
-        "frameWidth": 48,
-        "frameHeight": 48,
-        "displayScale": 2,
+        "frameWidth": 24,
+        "frameHeight": 24,
+        "displayScale": 4,
         "animations": {
           "idle": {
             "start": 0,
@@ -616,9 +688,9 @@
       },
       "vfx_slash": {
         "url": "./assets/vfx/vfx_slash.png",
-        "frameWidth": 96,
-        "frameHeight": 96,
-        "displayScale": 2,
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 5,
         "animations": {
           "play": {
             "start": 0,
@@ -630,9 +702,9 @@
       },
       "vfx_impact": {
         "url": "./assets/vfx/vfx_impact.png",
-        "frameWidth": 96,
-        "frameHeight": 96,
-        "displayScale": 2,
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 5,
         "animations": {
           "play": {
             "start": 0,
@@ -644,9 +716,9 @@
       },
       "vfx_steam": {
         "url": "./assets/vfx/vfx_steam.png",
-        "frameWidth": 96,
-        "frameHeight": 96,
-        "displayScale": 2,
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 5,
         "animations": {
           "play": {
             "start": 0,
@@ -658,9 +730,9 @@
       },
       "vfx_shield": {
         "url": "./assets/vfx/vfx_shield.png",
-        "frameWidth": 96,
-        "frameHeight": 96,
-        "displayScale": 2,
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 5,
         "animations": {
           "play": {
             "start": 0,
@@ -672,9 +744,9 @@
       },
       "vfx_heal": {
         "url": "./assets/vfx/vfx_heal.png",
-        "frameWidth": 96,
-        "frameHeight": 96,
-        "displayScale": 2,
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 5,
         "animations": {
           "play": {
             "start": 0,
@@ -686,15 +758,75 @@
       },
       "vfx_buff": {
         "url": "./assets/vfx/vfx_buff.png",
-        "frameWidth": 96,
-        "frameHeight": 96,
-        "displayScale": 2,
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 5,
         "animations": {
           "play": {
             "start": 0,
             "end": 5,
             "frameRate": 18,
             "repeat": 0
+          }
+        }
+      },
+      "vfx_heavy": {
+        "url": "./assets/vfx/vfx_heavy.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 5,
+        "animations": {
+          "play": {
+            "start": 0,
+            "end": 5,
+            "frameRate": 18,
+            "repeat": 0
+          }
+        }
+      },
+      "vfx_charge": {
+        "url": "./assets/vfx/vfx_charge.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 5,
+        "animations": {
+          "play": {
+            "start": 0,
+            "end": 5,
+            "frameRate": 18,
+            "repeat": 0
+          }
+        }
+      },
+      "map_door": {
+        "url": "./assets/map/map_door_sheet.png",
+        "frameWidth": 26,
+        "frameHeight": 49,
+        "displayScale": 4,
+        "animations": {
+          "locked": {
+            "start": 0,
+            "end": 0,
+            "frameRate": 1,
+            "repeat": 0
+          },
+          "idle": {
+            "start": 1,
+            "end": 4,
+            "frameRate": 5,
+            "repeat": -1
+          },
+          "open": {
+            "start": 5,
+            "end": 10,
+            "frameRate": 16,
+            "repeat": 0
+          },
+          "cleared": {
+            "start": 11,
+            "end": 14,
+            "frameRate": 6,
+            "repeat": -1
           }
         }
       }
@@ -732,14 +864,14 @@
           "top": 16,
           "bottom": 16
         },
-        "textColor": "#FFF8EC",
+        "textColor": "#2A1430",
         "strokeColor": "#1E1410",
-        "strokeThickness": 4,
-        "fontSize": 24,
+        "strokeThickness": 0,
+        "fontSize": 30,
         "states": {
           "idleTint": "#FFFFFF",
-          "hoverTint": "#FFE8D1",
-          "pressedTint": "#D9C3B0",
+          "hoverTint": "#FFF4D0",
+          "pressedTint": "#E0C080",
           "pressedScale": 0.96,
           "disabledAlpha": 0.45
         }
@@ -752,14 +884,14 @@
           "top": 16,
           "bottom": 16
         },
-        "textColor": "#2B1B17",
+        "textColor": "#FFFFFF",
         "strokeColor": "#1E1410",
         "strokeThickness": 0,
-        "fontSize": 19,
+        "fontSize": 24,
         "states": {
           "idleTint": "#FFFFFF",
-          "hoverTint": "#F4E4C8",
-          "pressedTint": "#D9C3B0",
+          "hoverTint": "#D0E0FF",
+          "pressedTint": "#A0B0E0",
           "pressedScale": 0.96,
           "disabledAlpha": 0.45
         }
@@ -767,20 +899,20 @@
       "endTurnButton": {
         "textureKey": "ui_btn_endturn",
         "nineSlice": {
-          "left": 14,
-          "right": 14,
-          "top": 14,
-          "bottom": 14
+          "left": 16,
+          "right": 16,
+          "top": 16,
+          "bottom": 16
         },
         "textColor": "#FFF8EC",
         "strokeColor": "#1E1410",
         "strokeThickness": 4,
-        "readyBgTint": "#4EA862",
-        "fontSize": 18,
+        "readyBgTint": "#16B868",
+        "fontSize": 24,
         "states": {
-          "idleTint": "#D97736",
-          "hoverTint": "#F08C48",
-          "pressedTint": "#A4471E",
+          "idleTint": "#4A70D0",
+          "hoverTint": "#6A90F0",
+          "pressedTint": "#3148A8",
           "pressedScale": 0.96,
           "disabledAlpha": 0.5
         }
@@ -788,12 +920,12 @@
       "hudButton": {
         "textureKey": "ui_btn_hud",
         "nineSlice": {
-          "left": 10,
-          "right": 10,
-          "top": 10,
-          "bottom": 10
+          "left": 12,
+          "right": 12,
+          "top": 12,
+          "bottom": 12
         },
-        "textColor": "#2B1B17",
+        "textColor": "#FFFFFF",
         "strokeColor": "#1E1410",
         "strokeThickness": 0,
         "fontSize": 18,
@@ -831,8 +963,8 @@
       "cardSheet": {
         "enabled": true,
         "textureKey": "ui_card_sheet",
-        "cellWidth": 82,
-        "cellHeight": 110,
+        "cellWidth": 41,
+        "cellHeight": 55,
         "cols": 4,
         "rows": 2,
         "categoryFrames": {
@@ -846,10 +978,10 @@
       "receiptPaper": {
         "textureKey": "ui_receipt_paper",
         "nineSlice": {
-          "left": 18,
-          "right": 18,
-          "top": 18,
-          "bottom": 18
+          "left": 20,
+          "right": 20,
+          "top": 20,
+          "bottom": 20
         }
       }
     },
@@ -875,38 +1007,41 @@
         "showPortalRing": true,
         "showMicroGuide": false,
         "showGuideAsIcon": true,
-        "sparkleCount": 10,
+        "sparkleCount": 8,
         "portalSheetKey": "portal_isekai",
-        "portalFrameWidth": 148,
-        "portalFrameHeight": 148,
+        "portalFrameWidth": 76,
+        "portalFrameHeight": 76,
         "portalFrameCount": 8,
-        "portalGlowColor": "#4FA8F5",
+        "portalGlowColor": "#14D488",
         "mascot": {
           "enabled": true,
           "interactive": true,
           "assetMode": "auto",
           "spriteKeyOverride": "",
-          "showAura": true,
-          "auraColor": "#FFBF00",
-          "idleBobPx": 4,
+          "showAura": false,
+          "auraColor": "#FFC94A",
+          "idleBobPx": 0,
           "idleBobMs": 1400,
           "tapBounceScale": 1.09,
           "autoCollapseMs": 4500,
           "tapSfxKey": "sfx_ui_tap",
-          "idleHintText": "...",
+          "idleHintText": "!",
           "quotes": [
-            "Selamat datang! Ketuk aku untuk tips, atau masuk gerbang!",
-            "Gerbang biru membawamu ke dunia bahan. Ayo berburu!",
-            "Gunakan Energi: Merah serang, Biru tahan, Emas 2x!"
+            "Aku pemburu bahan dapur tavern. Siap turun?",
+            "Di balik tiap pintu ada penjaga dan satu bahan langka!",
+            "Lihat ikon di atas musuh. Merah? Angkat perisai!"
           ]
-        }
+        },
+        "showPortalHint": false,
+        "showFeaturedMenu": true
       },
       "orderBoard": {
         "enableOrderBoard": true,
         "showDifficultyStars": true,
         "showEnemyPreview": true,
         "showRewardPoints": true,
-        "minimalTickets": true
+        "minimalTickets": true,
+        "view": "stairs"
       },
       "battle": {
         "hudHeightRatio": 0.09,
@@ -915,7 +1050,7 @@
         "handHeightRatio": 0.32,
         "handMode": "fan",
         "handColumns": 2,
-        "fanCardScale": 2,
+        "fanCardScale": 4,
         "fanSpacingPx": 168,
         "fanArchDropPx": 8,
         "fanAngleStep": 3,
@@ -923,19 +1058,19 @@
         "fanInspectScale": 1.14,
         "showHelperStrip": false,
         "showTurnPill": false,
-        "showCoachBanner": false,
+        "showCoachBanner": true,
         "showPileButtons": false,
         "simpleCardFaces": true,
         "cardPlayMode": "instant",
         "autoEndTurn": true,
         "autoEndTurnDelayMs": 280,
-        "heroScale": 1.25,
-        "enemyScale": 1.25
+        "heroScale": 1,
+        "enemyScale": 1
       }
     },
     "copy": {
-      "tagline": "Pramusaji Terjebak di Dimensi Kafe!",
-      "startButton": "MULAI MAIN",
+      "tagline": "Turun ke bawah tavern, buru bahan terbaik!",
+      "startButton": "TURUN KE DUNGEON",
       "tutorialButton": "PANDUAN",
       "microGuide": [
         {
@@ -951,15 +1086,15 @@
           "label": "Sajikan!"
         }
       ],
-      "taskBoardTitle": "DAFTAR PESANAN",
-      "taskBoardHint": "Pilih menu untuk dibuat",
+      "taskBoardTitle": "PILIH PINTU",
+      "taskBoardHint": "",
       "taskProgressFormat": "{done}/{total}",
       "taskEnemyFormat": "Lawan {enemyName}",
       "taskHpFormat": "Nyawa {maxHp}",
       "taskWaveFormat": "{waves} Ronde",
-      "taskCtaPlay": "BURU!",
+      "taskCtaPlay": "MASUK",
       "taskCtaDone": "SELESAI",
-      "taskCtaReplay": "ULANGI",
+      "taskCtaReplay": "MASUK LAGI",
       "taskCtaLocked": "TERKUNCI",
       "backToTitleButton": "< BERANDA",
       "soundOnLabel": "SUARA ON",
@@ -968,7 +1103,7 @@
       "turnFormat": "GILIRAN {turn}",
       "turnOwnerPlayer": "GILIRANMU",
       "turnOwnerEnemy": "MUSUH",
-      "enemyTurnLockLabel": "GILIRAN MUSUH — TUNGGU",
+      "enemyTurnLockLabel": "GILIRAN MUSUH",
       "waveFormat": "RONDE {wave}/{totalWaves}",
       "hpPrefix": "",
       "energyLabel": "ENERGI",
@@ -986,8 +1121,8 @@
       "helperEnemyAct": "{enemyName}: {intentLabel}",
       "helperCardInspect": "Ketuk lagi atau geser ke atas",
       "helperCardInspectFormat": "{cardName}: {description}",
-      "coachTurn1CardHint": "Ketuk kartu untuk main!",
-      "coachTurn1EndHint": "Ketuk AKHIRI GILIRAN",
+      "coachTurn1CardHint": "Ketuk kartu. Tahan untuk membaca.",
+      "coachTurn1EndHint": "Selesai? Ketuk AKHIRI GILIRAN",
       "dragPlayHint": "✓ LEPAS UNTUK MAIN!",
       "dragHoldHint": "↑ GESER KE ATAS",
       "previewBlockedAll": "TERTAHAN ({blocked})",
@@ -998,7 +1133,7 @@
       "exitConfirmNo": "LANJUT",
       "deckPileLabel": "Sisa {count}",
       "discardPileLabel": "Buang {count}",
-      "portalInviteQuote": "Gerbang terbuka! Ayo masuk!",
+      "portalInviteQuote": "Gerbang terbuka! Ayo turun!",
       "portalTapHint": "MASUK!",
       "deckModalTitle": "SISA KARTU",
       "discardModalTitle": "KARTU DIBUANG",
@@ -1012,8 +1147,8 @@
       "payoffDropFormat": "{dropItemName} -> {menuName}!",
       "victoryTitle": "SIAP DISAJIKAN!",
       "defeatTitle": "GAGAL SAJI!",
-      "receiptHeader": "STRUK PESANAN",
-      "receiptFooter": "Terima kasih telah bertugas hari ini!",
+      "receiptHeader": "STRUK BURUAN",
+      "receiptFooter": "Terima kasih sudah berburu hari ini!",
       "receiptStampVictory": "SAJI!",
       "receiptStampDefeat": "BATAL",
       "receiptLabels": {
@@ -1025,12 +1160,16 @@
         "hpLeft": "Sisa Nyawa",
         "score": "Skor",
         "scoreUnit": "POIN",
-        "note": "Catatan"
+        "note": "Catatan",
+        "scoreBase": "Nilai buruan",
+        "scoreHp": "Sisa nyawa",
+        "scoreBlock": "Ditahan",
+        "scoreTurns": "Giliran"
       },
-      "nextTaskButton": "PESANAN LAIN",
-      "nextOrderDirectButton": "PESANAN BERIKUTNYA",
+      "nextTaskButton": "PINTU LAIN",
+      "nextOrderDirectButton": "PINTU BERIKUTNYA",
       "retryButton": "COBA LAGI",
-      "backToBoardButton": "DAFTAR MENU",
+      "backToBoardButton": "KE TANGGA",
       "intentTooltips": {
         "ATTACK": "Musuh akan menyerang sebesar {value}.",
         "HEAVY_ATTACK": "Serangan berat ({value})! Siapkan perisai.",
@@ -1048,37 +1187,35 @@
         "doneButton": "PAHAM!",
         "tipPrefix": "Tips: ",
         "visualLabels": {
-          "attack": "Merah\nSerang",
-          "block": "Biru\nPerisai",
-          "heal": "Hijau\nPulih",
-          "buff": "Emas\n2x Kuat",
-          "intentAttack": "Serang\nPasang Perisai",
-          "intentHeavy": "Berat!\nFokus Tahan",
-          "intentBlock": "Bertahan\nAyo Serang"
+          "attack": "Serang",
+          "block": "Perisai",
+          "heal": "Pulih",
+          "buff": "2x Kuat",
+          "intentAttack": "Pasang Perisai",
+          "intentHeavy": "Bahaya!\nTahan",
+          "intentBlock": "Ayo Serang"
         },
         "slides": [
           {
-            "title": "1. PILIH PESANAN",
-            "body": "Pilih menu dari daftar pesanan untuk berburu bahan di arena.",
-            "tip": "Pesanan lebih sulit memberi skor lebih besar."
+            "title": "1. PILIH PINTU",
+            "body": "Tiap pintu dijaga satu monster dan menyimpan bahan untuk satu menu.",
+            "tip": "Lampu hijau di samping pintu menunjukkan tingkat kesulitan."
           },
           {
-            "title": "2. ENERGI & KARTU",
-            "body": "Ketuk kartu untuk cek efek, lalu ketuk lagi atau geser ke atas untuk main.",
-            "tip": "Energi terisi penuh setiap awal giliranmu."
+            "title": "2. KETUK KARTU",
+            "body": "Ketuk kartu untuk memainkannya. Tahan kartu untuk membaca efeknya. Angka di pojok adalah energi yang dipakai.",
+            "tip": "Giliran berakhir sendiri saat energi habis."
           },
           {
-            "title": "3. BACA NIAT LAWAN",
-            "body": "Lihat ikon niat di atas musuh. Bila energi habis, tekan AKHIRI GILIRAN.",
-            "tip": "Perisai menahan serangan sebelum mengurangi nyawa."
-          },
-          {
-            "title": "4. SELESAIKAN & SAJIKAN!",
-            "body": "Kalahkan semua lawan untuk menyelesaikan pesanan dan meraih skor terbaik.",
-            "tip": "Panduan ini bisa dibuka ulang kapan saja dari beranda."
+            "title": "3. BACA NIAT MUSUH",
+            "body": "Ikon di atas musuh menunjukkan gerakan berikutnya. Pasang perisai sebelum serangan besar.",
+            "tip": "Kalahkan monster, lalu bahannya langsung diracik!"
           }
         ]
-      }
+      },
+      "taskNextLabel": "PINTU BERIKUTNYA",
+      "featuredLabel": "BURUAN HARI INI",
+      "defeatTip": "Pasang perisai saat musuh bersiap menyerang."
     },
     "vfx": {
       "slash": "vfx_slash",
@@ -1086,7 +1223,16 @@
       "steam": "vfx_steam",
       "shield": "vfx_shield",
       "heal": "vfx_heal",
-      "buff": "vfx_buff"
+      "buff": "vfx_buff",
+      "heavy": "vfx_heavy",
+      "charge": "vfx_charge"
+    },
+    "stageMap": {
+      "door": "map_door",
+      "floor": "map_floor",
+      "stairs": "map_stairs",
+      "lampOn": "map_lamp_on",
+      "lampOff": "map_lamp_off"
     }
   },
   "rules": {
@@ -1112,17 +1258,22 @@
       "cardPlayAnimMs": 110,
       "enemyTurnDelayMs": 220,
       "hitFlashColor": "#FFFFFF",
-      "hapticsEnabled": true
+      "hapticsEnabled": true,
+      "heavyCinematic": true,
+      "heavyDamageThreshold": 10,
+      "windupZoom": 1.32,
+      "impactZoom": 1.5,
+      "heavyHitStopMs": 130
     }
   },
   "hero": {
     "id": "hero_pramusaji",
-    "name": "Pramusaji",
-    "role": "Kepala Pelayan",
+    "name": "Ksatria Dapur",
+    "role": "Pemburu Bahan Tavern",
     "maxHp": 32,
     "spriteKey": "hero_barista",
     "portraitKey": "hero_barista_portrait",
-    "weaponName": "Palu Espresso",
+    "weaponName": "Golok Raksasa",
     "startingDeck": [
       "card_portafilter_bash",
       "card_portafilter_bash",
@@ -1137,18 +1288,19 @@
   "cards": [
     {
       "id": "card_portafilter_bash",
-      "name": "Hantaman Besi",
+      "name": "Tebas Golok",
       "category": "ATTACK",
       "cost": 1,
       "iconKey": "icon_portafilter",
       "shortLabel": "SERANG 6",
-      "description": "Pukul lawan dengan palu besi.",
+      "description": "Tebas musuh dengan golok dapur raksasa.",
       "effects": [
         {
           "type": "DAMAGE",
           "value": 6
         }
-      ]
+      ],
+      "frameIndex": 1
     },
     {
       "id": "card_boiling_steam",
@@ -1164,31 +1316,33 @@
           "value": 11
         }
       ],
-      "vfxKey": "vfx_steam"
+      "vfxKey": "vfx_steam",
+      "frameIndex": 2
     },
     {
       "id": "card_tray_parry",
-      "name": "Tangkis Nampan",
+      "name": "Perisai Tutup",
       "category": "DEFEND",
       "cost": 1,
       "iconKey": "icon_tray",
       "shortLabel": "PERISAI +6",
-      "description": "Tangkis serangan dengan nampan baja.",
+      "description": "Tahan serangan dengan perisai tutup panci.",
       "effects": [
         {
           "type": "BLOCK",
           "value": 6
         }
-      ]
+      ],
+      "frameIndex": 0
     },
     {
       "id": "card_apron_dodge",
-      "name": "Elakan Celemek",
+      "name": "Elak Jubah",
       "category": "DEFEND",
       "cost": 1,
       "iconKey": "icon_apron",
       "shortLabel": "PERISAI +4",
-      "description": "Tangkis +4 dan ambil 1 kartu.",
+      "description": "Tahan 4 dan ambil 1 kartu.",
       "effects": [
         {
           "type": "BLOCK",
@@ -1198,7 +1352,8 @@
           "type": "DRAW",
           "value": 1
         }
-      ]
+      ],
+      "frameIndex": 4
     },
     {
       "id": "card_double_shot",
@@ -1213,7 +1368,8 @@
           "type": "BUFF_NEXT_ATTACK_MULTIPLIER",
           "value": 2
         }
-      ]
+      ],
+      "frameIndex": 6
     },
     {
       "id": "card_quick_sip",
@@ -1228,7 +1384,8 @@
           "type": "HEAL",
           "value": 6
         }
-      ]
+      ],
+      "frameIndex": 5
     }
   ],
   "enemies": [
@@ -1401,7 +1558,7 @@
       "receiptNote": "Ekstraksi sempurna tanpa ampas.",
       "stageOverride": {
         "bgKey": "bg_battle_meadow",
-        "ambientFx": "breeze"
+        "ambientFx": "dust"
       },
       "unlockRule": {
         "type": "NONE"
@@ -1437,7 +1594,7 @@
       "receiptNote": "Kuah kental dimasak 12 jam penuh.",
       "stageOverride": {
         "bgKey": "bg_battle_barren",
-        "ambientFx": "dust"
+        "ambientFx": "steam"
       },
       "unlockRule": {
         "type": "NONE"
@@ -1483,18 +1640,18 @@
   "receiptRanks": [
     {
       "maxTurns": 4,
-      "title": "BARISTA LEGENDA",
-      "comment": "Cepat, presisi, tanpa tumpah!"
+      "title": "PEMBURU LEGENDA",
+      "comment": "Cepat, presisi, tanpa goresan!"
     },
     {
       "maxTurns": 7,
-      "title": "PRAMUSAJI ANDAL",
-      "comment": "Pesanan aman terkendali."
+      "title": "KSATRIA ANDAL",
+      "comment": "Bahan segar sampai di dapur."
     },
     {
       "maxTurns": 99,
-      "title": "PEJUANG LEMBUR",
-      "comment": "Selesai tepat waktu!"
+      "title": "PEJUANG GIGIH",
+      "comment": "Pulang membawa bahan!"
     }
   ],
   "defeatRank": {

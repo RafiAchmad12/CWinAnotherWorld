@@ -7,6 +7,7 @@ class GameStoreImpl {
     private isMaster = false;
     private presets: PresetDescriptor[] = [];
     private bestTaskResults: Record<string, { score: number; rankTitle: string }> = {};
+    private lastWasRecord = false;
     private safeInsets: { top: number; bottom: number } = { top: 0, bottom: 0 };
     private session: SessionState = {
         presetKey: 'cafe',
@@ -20,11 +21,62 @@ class GameStoreImpl {
         this.isMaster = bundle.isMaster;
         this.presets = [...bundle.presets];
         this.bestTaskResults = {};
+        this.lastWasRecord = false;
         this.session = {
             presetKey: bundle.activePresetKey,
             completedTaskIds: [],
             soundEnabled: bundle.activeConfig.audioSettings.enabledByDefault
         };
+        this.restoreProgress();
+    }
+
+    private storageKey(): string {
+        return `brew-brawl:progress:${this.config.meta.configId}`;
+    }
+
+    /** Records and sound choice live on this device only. Storage may be blocked in a WebView, so failures are ignored. */
+    private restoreProgress(): void {
+        if (!this.config.meta.saveProgress) return;
+        try {
+            const raw = window.localStorage.getItem(this.storageKey());
+            if (!raw) return;
+            const data = JSON.parse(raw) as { done?: unknown; best?: unknown; sound?: unknown };
+            const ids = new Set(this.config.tasks.map((t) => t.id));
+            if (Array.isArray(data.done)) {
+                this.session.completedTaskIds = data.done.filter((id): id is string => typeof id === 'string' && ids.has(id));
+            }
+            if (data.best && typeof data.best === 'object') {
+                for (const [id, entry] of Object.entries(data.best as Record<string, { score?: unknown; rankTitle?: unknown }>)) {
+                    if (ids.has(id) && typeof entry?.score === 'number' && Number.isFinite(entry.score)) {
+                        this.bestTaskResults[id] = { score: entry.score, rankTitle: String(entry.rankTitle ?? '') };
+                    }
+                }
+            }
+            if (typeof data.sound === 'boolean') this.session.soundEnabled = data.sound;
+        } catch {
+            // Unreadable progress simply starts fresh
+        }
+    }
+
+    private persistProgress(): void {
+        if (!this.config.meta.saveProgress) return;
+        try {
+            window.localStorage.setItem(
+                this.storageKey(),
+                JSON.stringify({
+                    done: this.session.completedTaskIds,
+                    best: this.bestTaskResults,
+                    sound: this.session.soundEnabled
+                })
+            );
+        } catch {
+            // Private mode or full storage: keep playing from memory
+        }
+    }
+
+    /** True when the last victory beat an earlier score on the same task. */
+    public isLastResultRecord(): boolean {
+        return this.lastWasRecord;
     }
 
     public applyBundle(bundle: ResolvedConfigBundle, resetProgress = true): void {
@@ -36,6 +88,8 @@ class GameStoreImpl {
             this.session.completedTaskIds = [];
             this.session.lastResult = undefined;
             this.bestTaskResults = {};
+            this.lastWasRecord = false;
+            this.restoreProgress();
         }
         this.session.presetKey = bundle.activePresetKey;
     }
@@ -80,11 +134,13 @@ class GameStoreImpl {
 
     public toggleSound(): boolean {
         this.session.soundEnabled = !this.session.soundEnabled;
+        this.persistProgress();
         return this.session.soundEnabled;
     }
 
     public setSoundEnabled(enabled: boolean): void {
         this.session.soundEnabled = enabled;
+        this.persistProgress();
     }
 
     public isTaskCompleted(taskId: string): boolean {
@@ -94,18 +150,22 @@ class GameStoreImpl {
     public markTaskCompleted(taskId: string): void {
         if (!this.session.completedTaskIds.includes(taskId)) {
             this.session.completedTaskIds.push(taskId);
+            this.persistProgress();
         }
     }
 
     public setLastResult(result: ShiftCompletedPayload): void {
         this.session.lastResult = result;
+        this.lastWasRecord = false;
         if (result.victory) {
             const prev = this.bestTaskResults[result.taskId];
+            this.lastWasRecord = Boolean(prev && result.score > prev.score);
             if (!prev || result.score >= prev.score) {
                 this.bestTaskResults[result.taskId] = {
                     score: result.score,
                     rankTitle: result.rankTitle
                 };
+                this.persistProgress();
             }
         }
     }

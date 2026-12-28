@@ -776,6 +776,29 @@ export function createEntityDisplay(
     return sprite;
 }
 
+/**
+ * Small still-life of a fighter inside a square box. Native battle sheets keep a wide margin
+ * around the figure for swings, so they are scaled past the box to make the figure itself fill it.
+ */
+export function createUnitPortrait(
+    scene: Scene,
+    x: number,
+    y: number,
+    textureKey: string,
+    size: number,
+    config: GameConfig,
+    playIdle = true
+): GameObjects.Sprite {
+    const sheet = config.assets.spritesheets[textureKey];
+    // Drawn fallback art has its own frame size and already fills its box
+    const isNative = scene.textures.exists(textureKey) && scene.textures.get(textureKey).get(0)?.width === sheet?.frameWidth;
+    if (!isNative || !sheet?.displayScale || !sheet.anchorY) {
+        return createEntityDisplay(scene, x, y, textureKey, size, size, playIdle);
+    }
+    const sprite = createEntityDisplay(scene, x, y + size * 0.5, textureKey, size * 2.2, size * 2.2, playIdle);
+    return sprite.setOrigin(0.5, sheet.anchorY);
+}
+
 export function playEntityAnim(
     scene: Scene,
     sprite: GameObjects.Sprite,

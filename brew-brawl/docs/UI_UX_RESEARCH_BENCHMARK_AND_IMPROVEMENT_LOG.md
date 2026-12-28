@@ -190,4 +190,13 @@ Berikut daftar perbaikan terstruktur yang siap dieksekusi pada sprint berikutnya
 | Progres hilang saat dimuat ulang | Tersimpan di perangkat per `configId` |
 | Aset lambat dianggap hilang | Aset lambat tetap ditunggu, gambar cadangan hanya untuk file yang gagal |
 
+### Lanjutan hasil QA (2026-12-28)
+
+| Masalah | Perubahan |
+|---|---|
+| Musik dan efek terasa tipis dan sama di semua tempat | Lagu per ruang dengan tiga lapisan yang memanas, 45 file efek dengan variasi |
+| Pintu level yang selesai tidak terlihat | Daun pintu tetap tampil saat terbuka |
+| Loading hanya berupa bar | Cerita barista jatuh dan berubah menjadi kesatria |
+| Editor sulit dicari | Klik bagian di pratinjau untuk langsung membuka editornya |
+
 **Belum terbukti:** apakah pelanggan baru paham tanpa bantuan. Uji dengan lima orang, catat waktu ke kartu pertama, jumlah yang selesai satu pintu, dan apakah mereka bisa menjelaskan niat musuh.

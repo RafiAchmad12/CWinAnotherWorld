@@ -4,6 +4,8 @@
 > **Branch**: `main`  
 > **Scope Engine**: Pure Playable Minigame (Input `gameconfig/masterconfig.json` → Output State & Game Events, Phaser `4.0.0` "Caladan" + TypeScript + Vite)
 
+> **Catatan**: laporan ini memotret keadaan 2026-12-17. Perubahan sesudahnya (dungeon chibi, musik berlapis, cerita loading, edit lewat klik) ada di [GDD.md](GDD.md).
+
 ---
 
 ## 1. Ringkasan Eksekutif
@@ -47,4 +49,3 @@ Seluruh arsitektur gim **Brew Brawl** (engine tempur, siklus hidup scene, perfor
   - [ASSET_CONTRACT.md](ASSET_CONTRACT.md)
   - [PROMPT_ASSET.md](PROMPT_ASSET.md)
   - [UI_UX_RESEARCH_BENCHMARK_AND_IMPROVEMENT_LOG.md](UI_UX_RESEARCH_BENCHMARK_AND_IMPROVEMENT_LOG.md)
-  - [ai_agent_ui_ux_context_turn_based_mobile_mini_game.md](ai_agent_ui_ux_context_turn_based_mobile_mini_game.md)

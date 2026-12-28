@@ -1,6 +1,6 @@
 # `public/assets/`
 
-Semua gambar di sini dibuat oleh `tools/pixelforge/` dan dipetakan oleh [masterconfig.json](../../gameconfig/masterconfig.json).
+Gambar di sini dibuat oleh `tools/pixelforge/` dan dipetakan oleh [masterconfig.json](../../gameconfig/masterconfig.json).
 Jangan menyunting PNG langsung bila gambarnya berasal dari PixelForge: ubah sumbernya, lalu jalankan `npm run assets`.
 Ukuran dan klip animasi: [docs/ASSET_CONTRACT.md](../../docs/ASSET_CONTRACT.md).
 
@@ -14,6 +14,8 @@ Ukuran dan klip animasi: [docs/ASSET_CONTRACT.md](../../docs/ASSET_CONTRACT.md).
 | `map/` | Pintu, lantai, tangga, lampu |
 | `ui/` | 9-slice, sheet kartu, gerbang |
 | `vfx/` | Efek pukulan, pulih, tangkis, serangan berat |
-| `audio/`, `fonts/` | Audio (opsional) dan font |
+| `story/` | Tokoh dan latar cerita loading |
+| `audio/bgm/`, `audio/sfx/` | Musik berlapis dan efek, dibuat `tools/soundforge/` (`npm run audio`) |
+| `fonts/` | Font |
 
 File yang hilang diganti gambar atau suara bawaan engine tanpa error.

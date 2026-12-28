@@ -8,9 +8,10 @@
   - Typecheck: `npx tsc --noEmit`
   - Dev server (no telemetry): `npm run dev-nolog` (port `8080`)
   - Prod build (no telemetry): `npm run build-nolog`
+  - Art: `npm run assets` / `assets:check`; audio: `npm run audio` / `audio:check` (never hand-edit generated PNG/MP3 files)
 
 ## 2. Scope: Pure Game Creation (Input-Output Only)
-- Focus strictly on the **playable minigame** (Title/Portal -> Order Board -> Turn-Based Battle Arena -> Brew & Serve Payoff -> Digital Receipt/Result).
+- Focus strictly on the **playable minigame** (Loading Story -> Title/Portal -> Order Board -> Turn-Based Battle Arena -> Brew & Serve Payoff -> Digital Receipt/Result).
 - **No business/economy side**: Do NOT implement currencies, wallets, balances, voucher redemption, IAP, authentication, or backend commerce APIs.
 - Treat `gameconfig/*.json` as the **input** contract and gameplay state / result summary (score, turns, rank, completed tasks, clean callback/event hooks) as the **output**.
 
@@ -22,6 +23,7 @@
 ### Modular Component Rule (standing)
 - **Every part of the game is a plug-and-unplug component** that can be edited, added or removed from JSON and from the Studio editor. New features are not done until both work.
 - On-screen elements get an entry in `src/game/config/componentSlots.ts` and go through `applySlot`/`trackSlots` (`src/game/graphics/ComponentSlots.ts`).
+- Every new on-screen element must be clickable in the Studio preview: slots get `fields` in `componentSlots.ts`, content gets `tagComponent()` (`src/game/graphics/StudioPick.ts`) with a matching case in `src/game/ui/editor/pickTargets.ts`.
 - New config fields need a default in `ConfigLoader.ts`; removing any component (or leaving a dangling id) must never crash. Report broken links in `ConfigAudit.ts`.
 - Content lists have no fixed length: the stair map must stay smooth with 100+ levels (only nearby floors are drawn).
 

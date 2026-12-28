@@ -45,4 +45,5 @@ From `rules.juice` in JSON config:
 ## 4. Fallback Audio Synthesizer
 If config audio files (`.mp3` / `.wav`) fail to load or are absent:
 - Provide a clean `AudioManager` wrapping Phaser `this.sound` when loaded, with seamless fallback to Web Audio API retro 8-bit oscillator tones (`tap`, `card_play`, `hit`, `block`, `buff`, `heal`, `victory`, `defeat`).
+- Music lives in `assets.music` (layers looping in sync, `LayeredMusic.ts`); `MusicDirector.ts` picks the tune per place and its heat.
 - Respect a global mute toggle shared across Order Board and Battle Arena.

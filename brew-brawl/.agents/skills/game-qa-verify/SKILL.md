@@ -18,7 +18,7 @@ Start `npm run dev-nolog` (port `8080`) as a daemon and verify via the `browser`
 1. **Console & Asset Health**: Zero uncaught runtime errors or Phaser missing-texture crashes (procedural fallbacks must cleanly cover absent PNG/WAV files).
 2. **Portrait 9:16 Presentation**: Canvas renders crisp pixel aesthetics at `720x1280` aspect ratio with all interactive elements visible and tappable.
 3. **Cafe Master Flow (`gameconfig/masterconfig.json`)**:
-   - Title screen renders active `meta.brandName` / `meta.gameTitle` (`BREW BRAWL`), hero portal portrait, animated portal ring/sheet, and `MULAI SHIFT`.
+   - Title screen renders active `meta.brandName` / `meta.gameTitle` (`BREW BRAWL`), hero portal portrait, animated portal ring/sheet, and `TURUN KE DUNGEON`, after the loading story.
    - Order Board shows all 5 merged tasks (`Iced Americano`, `Matcha Latte`, `Tonkotsu Ramen`, `Shoyu Ramen`, `Butter Croissant`) with scrollable list + scrollbar.
    - Battle Arena:
      - Renders dynamic biome background & `ambientFx` per task `stageOverride`, plus arched `fan` card hand (or `grid` if configured).
@@ -29,4 +29,5 @@ Start `npm run dev-nolog` (port `8080`) as a daemon and verify via the `browser`
      - Winning triggers Brew & Serve payoff + Digital Receipt with rank from `receiptRanks`, marks task complete on Order Board.
 4. **Studio Workbench, Persistence & Prod Toggle (`JSON` / `Simpan` / `Mode Produksi` / `?demo=0`)**:
    - Editing values or adding levels via the 6-area Studio Workbench or `JSON` modal inspector live-updates the preview cleanly, and `Simpan` / `Reset` persist/restore cleanly.
+   - In `Pilih` mode, clicking any part of the preview opens its editor; `Mainkan` plays the game.
    - Clicking `Mode Produksi` or loading `?demo=0` hides the Studio Workbench & top bar cleanly for WebView production mode.

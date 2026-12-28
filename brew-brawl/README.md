@@ -11,13 +11,15 @@ npm install          # Pasang dependensi
 npx tsc --noEmit     # Cek TypeScript ketat (strict mode)
 npm run dev-nolog    # Jalankan Dev Server + Game Workbench (port 8080)
 npm run build-nolog  # Bangun bundle produksi ke dist/ (tanpa telemetri)
+npm run assets       # Bangun ulang gambar (PixelForge); assets:check untuk memeriksa
+npm run audio        # Bangun ulang musik & efek (SoundForge); audio:check untuk memeriksa
 ```
 
 ---
 
 ## Mode Akses Cepat
 
-- **Dev Studio Workbench (Dev Default)**: `http://localhost:8080/` — Editor visual Non-IT (preset *Mode Kasual 3 Detik* / *Mode Klasik Lengkap*), *Live Device Preview*, top bar ramping (**`Simpan`**, **`Pratinjau HP`**, dropdown **`Alat & Ekspor ▾`** berisi *Output Telemetri IT*, *Edit Data JSON*, *Unduh Konfigurasi*, *Kembalikan ke Awal*).
+- **Dev Studio Workbench (Dev Default)**: `http://localhost:8080/` — Editor visual Non-IT (preset *Mode Kasual 3 Detik* / *Mode Klasik Lengkap*), *Live Device Preview* yang bisa diklik untuk langsung membuka editor komponennya (mode **Pilih** / **Mainkan**), top bar ramping (**`Simpan`**, **`Pratinjau HP`**, dropdown **`Alat & Ekspor ▾`** berisi *Output Telemetri IT*, *Edit Data JSON*, *Unduh Konfigurasi*, *Kembalikan ke Awal*).
 - **Mode Produksi WebView (Release Default)**: Pada build `npm run build-nolog`, **Dev Studio & override `localStorage` diblokir otomatis** agar tidak pernah bocor ke pengguna akhir. Di dev server, gunakan `http://localhost:8080/?demo=0` untuk uji tampilan penuh.
 - **Staging / Review Klien**: Tambahkan `?demo=1` bila perlu membuka Studio secara eksplisit pada build staging.
 - **Config / Preset Eksternal**: `?configUrl=./custom.json&preset=ramen`.
@@ -29,10 +31,11 @@ npm run build-nolog  # Bangun bundle produksi ke dist/ (tanpa telemetri)
 | Path | Deskripsi |
 |---|---|
 | `gameconfig/masterconfig.json` | Single Source of Truth tema, copywriting, kartu, monster, level, biome, & aset. |
-| `src/game/scenes/` | 6 scene Phaser 4: `BootScene` (splash awal cepat) → `PreloadScene` → `TitleScene` → `OrderBoardScene` → `BattleScene` (kartu `Container`, *auto-end turn* `280ms`) → `ResultScene`. |
-| `src/game/systems/` | `BattleEngine` (pure combat/scoring logic), `GameStore`, `AudioManager` (8-bit Web Audio fallback dengan *SFX alias* & *ducking*), & `EventBus` I/O. |
-| `src/game/ui/` | Dev Studio Non-IT Workbench (`DemoBar.ts`, `editor/EditorForms.ts`, `editor/uiPrimitives.ts`). |
-| `public/assets/` | Aset PNG 1× pixel-art, spritesheet 4-state, biome arena, kartu *Balatro*, portal, audio, dan font (`Fredoka`, `Nunito`, `Silkscreen`). |
+| `src/game/scenes/` | 7 scene Phaser 4: `BootScene` (splash awal cepat) → `PreloadScene` + `LoadingStoryScene` (cerita loading) → `TitleScene` → `OrderBoardScene` → `BattleScene` (kartu `Container`, *auto-end turn* `280ms`) → `ResultScene`. |
+| `src/game/systems/` | `BattleEngine` (pure combat/scoring logic), `GameStore`, `AudioManager` (efek, *ducking*, fallback synth 8-bit), `LayeredMusic` & `MusicDirector` (musik berlapis per tempat), & `EventBus` I/O. |
+| `src/game/ui/` | Dev Studio Non-IT Workbench (`DemoBar.ts`, `editor/EditorForms.ts`, `editor/PreviewPicker.ts`, `editor/uiPrimitives.ts`). |
+| `public/assets/` | Aset PNG 1× pixel-art, spritesheet, cerita loading, biome arena, kartu *Balatro*, portal, audio, dan font (`Fredoka`, `Nunito`, `Silkscreen`). |
+| `tools/pixelforge/`, `tools/soundforge/` | Mesin pembuat gambar dan audio. |
 | [AGENTS.md](AGENTS.md) | Aturan pengembangan proyek, guardrail API Phaser 4, dan konvensi Git. |
 | [docs/GDD.md](docs/GDD.md) | Game Design Document resmi (alur 4 layar, mekanik tempur proaktif, katalog preset bawaan, skor & Studio). |
 | [docs/MASTER_GAMECONFIG_CONTRACT.md](docs/MASTER_GAMECONFIG_CONTRACT.md) | Kontrak skema JSON `masterconfig.json`, maskot interaktif, tipografi ganda, komponen 9-slice, & event output. |

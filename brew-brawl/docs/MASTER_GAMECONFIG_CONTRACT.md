@@ -40,8 +40,8 @@ flowchart LR
   "meta": {},          // Identitas brand, judul, tag, locale, showDemoBar
   "render": {},        // Resolusi logis 720x1280, pixelArt, smoothPixelArt, roundPixels
   "theme": {},         // Palet warna lengkap UI/stage/kartu/bar + tipografi
-  "assets": {},        // Mapping Logical ID -> gambar, optional spritesheet, audio, pixelFallbacks
-  "audioSettings": {}, // Default enable, volume BGM/SFX, preset synth fallback
+  "assets": {},        // Mapping Logical ID -> gambar, optional spritesheet, audio (efek), music (lagu berlapis), pixelFallbacks
+  "audioSettings": {}, // Default enable, volume BGM/SFX, panas musik (heat), preset synth fallback
   "ui": {},            // Komponen 9-slice + state tombol, layout options, seluruh copywriting
   "rules": {},         // Energi, handSize, resetBlockEachTurn, scoring formula, juice FX
   "hero": {},          // Atribut karakter pemain & startingDeck
@@ -134,8 +134,11 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
   - Ikon Sistem: `intent_attack`, `intent_heavy`, `intent_block`, `icon_energy`, `icon_shield`, `icon_buff`, `icon_sound_on`, `icon_sound_off`, `icon_back`, `icon_star_filled`, `icon_star_empty`, `icon_check`
 - `spritesheets` (opsional): `{ [key]: { url, frameWidth, frameHeight, displayScale?, anchorY?, animations: { [klip]: { start, end, frameRate, repeat, hitFrame? } } } }`, klip karakter: `idle, attack, heavy, guard, hit, dead, cast, cheer, walk, wave` (terdaftar untuk `hero_barista` dan semua 5 monster `enemy_*`).
 - `pixelFallbacks` (opsional): `{ customPalette?: Record<string, string>, sprites?: Record<string, string[]> }` agar klien bisa menaruh pixel matrix kustom langsung di JSON saat menambah monster/level baru tanpa file PNG.
-- Key audio standar: `bgm_title`, `bgm_board`, `bgm_battle`, `sfx_ui_tap`, `sfx_card_play`, `sfx_hit`, `sfx_enemy_hit`, `sfx_block`, `sfx_buff`, `sfx_heal`, `sfx_serve`, `sfx_victory`, `sfx_defeat`.
-- `audioSettings`: `{ enabledByDefault, bgmEnabled, bgmVolume, sfxVolume, synthFallbackPreset }` (`synthFallbackPreset`: `"lofi_cafe" | "taiko_dojo" | "arcade_bright"`). `AudioManager` juga memetakan alias SFX otomatis (`sfx_heavy_hit`, `sfx_card_draw`, `sfx_wave_clear`, `sfx_stamp`, `sfx_portal`, dll.) serta *ducking* BGM untuk SFX penting.
+- `assets.audio` berisi efek suara. Akhiran `_2`, `_3` adalah variasi yang dipilih bergantian. Key utama: `sfx_ui_tap`, `sfx_card_play`, `sfx_hit`, `sfx_enemy_hit`, `sfx_block`, `sfx_buff`, `sfx_heal`, `sfx_serve`, `sfx_victory`, `sfx_defeat`, `sfx_windup`, `sfx_step`, `sfx_story_fall`, `sfx_story_piece`, `sfx_story_land`.
+- `assets.music`: `{ [key]: { places, gain, loopStart, loopSec, layers: [{ url, heat }] } }`. Semua lapisan berputar serempak; sebuah lapisan terdengar penuh saat panas musik mencapai `heat` miliknya (0 sampai 1). `loopStart` dan `loopSec` dalam detik (`loopSec: 0` = seluruh file).
+- **Musik pertarungan** dipilih berurutan: `tasks[].stageOverride.bgmKey`, lalu lagu yang `places`-nya memuat latar arena level itu, lalu `ui.sceneAssets.battleBgm`. Musik layar struk: `ui.sceneAssets.resultBgm`.
+- `audioSettings.heat`: `{ enabled, base, perDifficulty, depth, lastWave, danger, dangerHpRatio }`. Nilainya dijumlahkan menjadi panas 0 sampai 1: dasar, tingkat kesulitan, kedalaman level, ronde terakhir, dan nyawa kritis (di bawah `dangerHpRatio`).
+- `audioSettings`: `{ enabledByDefault, bgmEnabled, bgmVolume, sfxVolume, synthFallbackPreset, heat }` (`synthFallbackPreset`: `"lofi_cafe" | "taiko_dojo" | "arcade_bright"`). `AudioManager` juga memetakan alias SFX otomatis (`sfx_heavy_hit`, `sfx_card_draw`, `sfx_wave_clear`, `sfx_stamp`, `sfx_portal`, dll.) serta *ducking* BGM untuk SFX penting.
 
 ### 4.4 `ui` (`components`, `icons`, `layout`, `copy`)
 - **`ui.components`**:
@@ -150,6 +153,7 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
   - `result`: `{ showScoreBreakdown }`
   - `battle`: `{ hudHeightRatio, stageHeightRatio, stripHeightRatio, handHeightRatio, handMode: "fan" | "grid", handColumns, fanCardScale, fanSpacingPx, fanArchDropPx, fanAngleStep, fanInspectLiftPx, fanInspectScale, showHelperStrip, showTurnPill, showCoachBanner, showPileButtons, simpleCardFaces, cardPlayMode: "instant" | "inspect", autoEndTurn, autoEndTurnDelayMs, heroScale, enemyScale }` *(default saat ini: `hudHeightRatio: 0.09`, `stageHeightRatio: 0.51`, `stripHeightRatio: 0.08`, `handHeightRatio: 0.32`, `cardPlayMode: "instant"`, `autoEndTurn: true`, `autoEndTurnDelayMs: 280`)*
 - **`ui.stageMap`**: `{ door, floor, stairs, lampOn, lampOff }`, kunci gambar untuk tampilan tangga. Bila ada yang tidak termuat, layar kembali ke daftar tiket.
+- **`ui.loadingStory`**: `{ enabled, sheetKey, backdropKey, propKeys, groundKey, skippable, skipHint, beats: [{ clip, caption, sfx, ms }] }`, cerita saat loading. `clip` adalah nama animasi di `sheetKey`; `caption` kosong mempertahankan kalimat sebelumnya. Beat terakhir menunggu loading selesai. Bila dapat dilewati, ketukan berlaku setelah aset siap. `enabled: false` mengembalikan bar loading biasa.
 - **`ui.vfx`**: kunci sheet efek, termasuk `heavy` dan `charge` untuk serangan berat.
 - **`ui.hostActions`**: `{ enabled, items: [{ id, label, placement: "title" | "result" | "both" }] }`, maksimal 2 tombol per layar, **mati secara bawaan**. Tombol hanya memancarkan `host:action`; game tidak pernah mengurus voucher, saldo, atau pembayaran.
 - **`ui.copy`**:
@@ -185,8 +189,8 @@ Setiap item di `tasks[]` mewakili 1 tiket pesanan / level pada Order Board (otom
 - `defeatRank`: `{ title, comment }`.
 
 ### 4.8 Status Aset Fisik (`public/assets/`) vs Auto-Fallback
-- **Sudah tersedia di disk**: semua gambar dan font. Daftar dan ukuran: [ASSET_CONTRACT.md](ASSET_CONTRACT.md).
-- **Masih memakai Auto-Fallback**: direktori `audio/` (otomatis jatuh ke Web Audio 8-bit synthesizer sesuai `audioSettings.synthFallbackPreset`).
+- **Sudah tersedia di disk**: semua gambar, font, efek suara, dan musik. Daftar dan ukuran: [ASSET_CONTRACT.md](ASSET_CONTRACT.md).
+- **Auto-Fallback** hanya dipakai bila file hilang atau gagal dimuat: gambar digambar engine, audio memakai synth 8-bit sesuai `audioSettings.synthFallbackPreset`.
 
 ---
 
@@ -198,7 +202,9 @@ Semua bagian game dapat diubah, ditambah, atau dilepas dari JSON dan dari Studio
 | --- | --- |
 | `ui.slots.<id>` | `{visible, x, y, scale}` untuk memindah, mengubah ukuran, atau melepas satu elemen layar. Daftar id: `src/game/config/componentSlots.ts`. Komponen wajib (tombol mulai, panel level, nyawa, niat, energi, akhiri giliran, tombol utama struk) tidak bisa disembunyikan. |
 | `ui.decorations[]` | Gambar atau teks bebas di layar `title`, `board`, `battle`, atau `result`. |
-| `ui.sceneAssets` | Latar, lambang, dan musik tiap layar. |
+| `ui.sceneAssets` | Latar, lambang, dan musik tiap layar, termasuk `resultBgm`. |
+| `ui.loadingStory` | Cerita loading: gambar, kalimat, suara, dan durasi tiap beat. |
+| `assets.music`, `audioSettings.heat` | Lagu per tempat dan cara musik memanas. |
 | `ui.stageMap.assets` / `.geometry` | Gambar dan ukuran peta tangga (jarak antar lantai, posisi pintu, lampu, hero, panel). Bentuk lama yang datar tetap dibaca. |
 | `tasks[].mapOverride` | Pintu, lantai, tangga, atau lampu khusus satu level. |
 | `ui.copy.floorLabelFormat` | Nama di bawah pintu: `{level}`, `{name}`. |
@@ -210,6 +216,8 @@ Semua bagian game dapat diubah, ditambah, atau dilepas dari JSON dan dari Studio
 
 **Sambungan yang putus diperbaiki otomatis:** ID ganda diberi akhiran, kartu yang tidak ada dilewati dari dek, monster yang tidak ada diganti monster pertama. Tab **Periksa** di Studio menjelaskan masalahnya, termasuk level yang tidak akan pernah terbuka.
 
+**Edit lewat klik:** di mode **Pilih**, mengetuk bagian mana pun di pratinjau Studio membuka editornya. Mode **Mainkan** menjalankan game seperti biasa. Komponen baru harus didaftarkan di `componentSlots.ts` (dengan `fields`) atau diberi `tagComponent()` agar dapat diklik.
+
 > Di server dev, tombol **Simpan** menulis langsung ke `gameconfig/masterconfig.json`.
 
 ---
@@ -217,7 +225,7 @@ Semua bagian game dapat diubah, ditambah, atau dilepas dari JSON dan dari Studio
 ## 5. Kontrak Output Game Events & `window.BrewBrawl` API (Pure I/O)
 
 Engine memancarkan event melalui Phaser `EventBus` internal (`InternalEvents` / `subscribeGameOutput`) dan DOM event `window.dispatchEvent(new CustomEvent('brew-brawl:output', { detail }))`:
-- `game:ready`: `{ configId, version, taskCount }`
+- `game:ready`: `{ configId, version, taskCount }`, dipancarkan saat layar judul siap, yaitu setelah cerita loading selesai atau dilewati.
 - `config:swapped`: `{ configId, presetKey, taskCount }`
 - `shift:started`: `{ configId, taskId, menuName, waveCount }`
 - `turn:ended`: `{ configId, taskId, turn, waveIndex, heroHp, heroMaxHp, enemyHp, enemyMaxHp }`
@@ -233,7 +241,8 @@ Engine memancarkan event melalui Phaser `EventBus` internal (`InternalEvents` / 
 - `getPresets()` / `switchPreset(presetKey)`: membaca daftar preset dan mengganti preset aktif secara live.
 - `loadConfig(rawConfig, label?)`: memuat konfigurasi JSON baru dan langsung me-hot-reload scene aktif tanpa refresh halaman.
 - `getSessionState()`: membaca `{ presetKey, completedTaskIds, soundEnabled, lastResult }`.
-- `jumpToScene(sceneKey, opts?)` / `getActiveSceneKey()`: melompat langsung ke `'TitleScene' | 'OrderBoardScene' | 'BattleScene' | 'ResultScene'` (opsional `{ taskId, enemyId, victory }`).
-- `previewUnitAnim(unit, animName)` / `previewAudioKey(audioKey)`: memicu animasi (`'idle' | 'attack' | 'hit' | 'dead'`) atau audio preview di Live Preview.
+- `jumpToScene(sceneKey, opts?)` / `getActiveSceneKey()`: melompat langsung ke `'LoadingStoryScene' | 'TitleScene' | 'OrderBoardScene' | 'BattleScene' | 'ResultScene'` (opsional `{ taskId, enemyId, victory }`).
+- `previewUnitAnim(unit, animName)` / `previewAudioKey(audioKey, heat?)`: memicu animasi (`'idle' | 'attack' | 'hit' | 'dead'`) atau audio preview di Live Preview.
+- `getPickBoxes()`: posisi tiap komponen di layar (`{ ref, x, y, w, h }`, pecahan 0 sampai 1), dipakai Studio untuk edit lewat klik.
 - `getTexturePreviewSource(key)` / `getTextureFrameInfo(key, frameIndex?)`: inspeksi sumber canvas/image dan pemotongan frame spritesheet untuk panel editor.
 - `onOutput(listener)`: mendaftarkan callback berlangganan output event dan mengembalikan fungsi `unsubscribe()`.

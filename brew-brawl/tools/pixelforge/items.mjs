@@ -1,152 +1,97 @@
-import { Fig, M, ell, cap, box, poly, tube, uni, smin, cut, inter, noise, ring, lerp } from './core.mjs';
-import { R } from './ramps.mjs';
-const sin = (t) => Math.sin(t * Math.PI * 2);
-const range = (n, f) => Array.from({ length: n }, (_, i) => f(i / n, i));
-const O = (x = 24, y = 24) => new M().t(x, y);
-const S = 48;
-const fig = (s = S) => new Fig(s, s);
-const star4 = (f, x, y, s, c = '#ffffff') => { if (s > 0.6) f.add(new M().t(x, y), poly([[0, -s], [s * 0.24, -s * 0.24], [s, 0], [s * 0.24, s * 0.24], [0, s], [-s * 0.24, s * 0.24], [-s, 0], [-s * 0.24, -s * 0.24]]), c, { fx: true }); };
-const twinkle = (t, at) => Math.max(0, 1 - Math.abs(((t - at + 1.5) % 1) - 0.5) * 5);
-function steam(f, t, xs, top, col = '#ffffff') {
-    xs.forEach((x, i) => {
-        const p = (t + i * 0.37) % 1, y = top - p * 8, r = 1.5 * (1 - p * 0.75);
-        if (r > 0.45) f.add(new M(), tube([[x + sin(p) * 1.4, y], [x + sin(p + 0.3) * 1.8, y - 3], [x + sin(p + 0.6) * 1.4, y - 6]], r, r * 0.5), col, { fx: true });
-    });
-}
-const bean = (f, m, r, mat = R.bean, tn = 0) => { f.add(m, ell(0, 0, r * 0.76, r), mat, { spec: 1, tone: tn }); f.add(m, tube([[r * 0.1, -r * 0.8], [-r * 0.16, -r * 0.2], [r * 0.18, r * 0.25], [0, r * 0.8]], Math.max(0.55, r * 0.09)), mat[1] === R.gold[1] ? '#a35a13' : '#170a0c'); };
+/** Products, loot, card art (24px), icons (16px) and combat effects, all drawn texel by texel. */
+import { Px, C, LINE } from './px.mjs';
 
-// ---------------- MENU (animated, 8 frames) ----------------
+const N = 24, sin = (t, o = 0) => Math.sin((t + o) * Math.PI * 2);
+const make = (d, n = N) => (t = 0, i = 0) => { const f = new Px(n, n); d(f, t, i); return f; };
+const twinkle = (f, x, y, t, o = 0) => { const k = (t + o) % 1; if (k < 0.5) { f.set(x, y, '#ffffff'); if (k > 0.12 && k < 0.38) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) f.set(x + a, y + b, '#fff0a0'); } };
+const steam = (f, t, xs, y) => xs.forEach((x, i) => { for (let k = 0; k < 4; k++) { const q = (t + i * 0.37 + k * 0.25) % 1; f.rect(x + Math.round(Math.sin(q * 6 + i) * 1.2), y - q * 7, q < 0.6 ? 2 : 1, 1, q < 0.3 ? '#ffffff' : '#cfd8f0'); } });
+const bean = (l, x, y, rx, ry, r = C.bean, b = 0) => { l.ball(x, y, rx, ry, r, b); for (let j = -ry + 1; j < ry - 1; j++) l.set(x + Math.sin(j * 0.9) * 1.1 - 0.5, y + j, r[0]); };
+const heart = (f, x, y, r, big) => f.art(big ? ['.rr.rr.', 'rwrrrrr', 'rrrrrrd', '.rrrrd.', '..rrd..', '...d...'] : ['r.r', 'rrr', '.d.'], { r: r[2], w: r[4], d: r[1] }, x, y);
+const steel = (l, x, y, w, h) => l.rect(x, y, w, h, (i) => C.steel[i === 0 ? 4 : i < w * 0.45 ? 3 : i < w * 0.8 ? 2 : 1]);
+
+const bowl = (r, broth, tops) => make((f, t) => {
+    steam(f, t, [7, 12, 16], 7);
+    f.part((l) => { l.ball(12, 11, 10.5, 4, r, 0.1); l.ball(12, 11, 8.6, 2.8, broth, 0.12); });
+    tops(f, t);
+    f.part((l) => { l.each((x, y) => { const v = (y - 12) / 9, u = (x + 0.5 - 12) / (10.6 * Math.sqrt(1 - Math.min(1, v * v * 0.72))); if (v < 0 || v > 1 || Math.abs(u) > 1) return; l.set(x, y, r[v < 0.12 ? 4 : u < -0.45 ? 3 : u < 0.4 ? 2 : 1]); }); for (let i = 2; i < 22; i += 4) l.rect(i, 15, 2, 1, C.paper[2]).rect(i + 1, 16, 2, 1, C.paper[1]); l.rect(8, 20, 8, 2, r[0]); });
+    f.part((l) => { l.line(14, 9, 23, 1, C.wood[3]); l.line(16, 10, 23, 4, C.wood[2]); });
+});
 export const MENU = {
-    menu_americano: (t) => {
-        const f = fig(), m = O(24, 27);
-        f.add(m, cap(5, -15, 1.5, 9, -25, 1.5), R.green, { spec: 1 });
-        f.add(m, poly([[-12, -11], [12, -11], [9, 17], [-9, 17]], 1.6), R.glass, { r: 8 });
-        f.add(m, poly([[-10.4, -6], [10.4, -6], [8, 15.6], [-8, 15.6]], 1), R.coffee, { r: 9, tex: (x, y, v) => v + (y < -2 ? 0.26 : y > 8 ? -0.14 : 0) });
-        [[-4.6, -3, 12], [4.6, 0.6, -16], [-2.6, 6.6, -8]].forEach(([x, y, a], i) => f.add(m.t(x, y + sin(t + i / 3) * 0.9).r(a + sin(t + i / 3) * 5), box(0, 0, 3.4, 3.2, 1), R.blue, { tone: 0.24, r: 3 }));
-        f.add(m, box(-0.5, 9.8, 8, 3.6, 0.6), R.cream, { tone: 0.05, r: 2 });
-        bean(f, m.t(-0.5, 9.8).r(24), 2.7);
-        f.add(m, box(0, -11.6, 13.4, 2.3, 1.2), R.cloth, { r: 3, spec: 1 });
-        f.add(m, tube([[-8.4, -4], [-7, 8]], 0.9, 0.6), '#ecf8f8');
-        [[-11.4, 2], [10.6, 5]].forEach(([x, y], i) => f.add(m, ell(x, y + ((t + i * 0.5) % 1) * 7, 0.9, 1.3), '#ecf8f8'));
-        star4(f, 34, 12, 5 * twinkle(t, 0.3)); return f;
-    },
-    menu_matcha: (t) => {
-        const f = fig(), m = O(22, 29);
-        f.add(m, ell(0, 14, 18, 3.6), R.cloth, { tone: -0.1 }); f.add(m, ell(0, 13, 12, 2), '#c4bac4');
-        f.add(m, ring(ell(15.4, 0.5, 5.4, 6), 1.9), R.cloth, { r: 3 });
-        f.add(m, smin(3, poly([[-14, -9], [14, -9], [11.4, 6], [-11.4, 6]], 1.4), ell(0, 6, 11, 7)), R.cloth, { r: 11, spec: 0.8 });
-        f.add(m, ell(0, -9.4, 14.8, 4.6), R.cloth, { tone: 0.2 }); f.add(m, ell(0, -9, 12.8, 3.5), R.matcha, { tone: 0.08, r: 20 });
-        const w = 1 + sin(t) * 0.05;
-        f.add(m, uni(ell(-2.4 * w, -9.8, 2.6, 1.4), ell(2.4 * w, -9.8, 2.6, 1.4), poly([[-4.6, -9.4], [4.6, -9.4], [0, -6.4]], 0.4)), '#effcc8');
-        const L = m.t(-1, 2).r(-28); f.add(L, inter(ell(0, 4, 8, 7), ell(0, -4, 8, 7)), R.leaf, { r: 3 }); f.add(L, box(0, 0, 5.4, 0.45), '#1c5a2c');
-        steam(f, t, [16, 22, 28], 15); return f;
-    },
-    menu_croissant: (t) => {
-        const f = fig(), m = O(24, 27);
-        f.add(m, ell(0, 11, 20, 4.6), R.blue, { tone: 0.1 }); f.add(m, ell(0, 10, 15.6, 2.8), '#c9efff');
-        [[-15.4, 5.6, 40, 5, 4.4], [15.4, 5.6, -40, 5, 4.4], [-11, -0.6, 28, 6.4, 7.6], [11, -0.6, -28, 6.4, 7.6], [-5.6, -4, 13, 7, 9.8], [5.6, -4, -13, 7, 9.8], [0, -5, 0, 7, 11.4]].forEach(([x, y, a, rx, ry]) => f.add(m.t(x, y).r(a), ell(0, 0, rx, ry), R.crust, { spec: 0.8, r: Math.min(rx, ry), tex: (X, Y, v) => v + 0.05 + (Math.abs(((Y + X * 0.4 + 40) % 5) - 2.5) < 0.5 ? -0.14 : 0) }));
-        [[-3, -11], [3, -9], [-8, -8], [8, -6], [0, -6]].forEach(([x, y]) => f.add(m, ell(x, y, 0.9, 0.7), '#fffbc4'));
-        star4(f, 31, 13, 5.4 * twinkle(t, 0.4)); star4(f, 14, 18, 3.4 * twinkle(t, 0.7)); steam(f, t, [20, 28], 12); return f;
-    },
-    menu_tonkotsu: (t) => bowl(t, R.red, R.broth, true),
-    menu_shoyu: (t) => bowl(t, R.blue, R.coffee, false)
+    menu_americano: make((f, t) => {
+        f.part((l) => l.line(14, 8, 17, 0, C.green[2]).line(15, 8, 18, 0, C.green[1]).rect(17, 0, 4, 1, C.green[3]));
+        f.part((l) => l.each((x, y) => { if (y < 7 || y > 21) return; const w = 7.5 - (y - 7) * 0.13, u = (x + 0.5 - 12) / w; if (Math.abs(u) > 1) return; l.set(x, y, y < 9 ? (u < 0 ? '#ffffff' : C.blue[4]) : u < -0.72 ? C.blue[4] : C.coffee[u < -0.2 ? 3 : u < 0.5 ? 2 : 1]); }));
+        const b = Math.round(sin(t) * 0.8); for (const [x, y] of [[7, 10 + b], [12, 9 - b], [9, 14 - b]]) f.rect(x, y, 4, 4, (i, j) => (i + j === 0 ? '#ffffff' : i + j < 4 ? C.blue[4] : C.blue[3]));
+        f.part((l) => l.rect(4, 6, 17, 2, (i, j) => (j ? C.paper[1] : C.paper[3])));
+        f.rect(8, 17, 8, 4, C.paper[2]).rect(11, 18, 2, 2, C.bean[2]); twinkle(f, 18, 11, t); twinkle(f, 6, 4, t, 0.5);
+    }),
+    menu_matcha: make((f, t) => {
+        steam(f, t, [8, 14], 7);
+        f.part((l) => { l.ball(12, 11, 10, 4, C.paper, 0.2); l.ball(12, 11, 8.4, 3, C.slime, 0.1); }); f.art(['w.w.w', 'wwwww', '.www.', '..w..'], { w: C.slime[4] }, 10, 9);
+        f.part((l) => l.each((x, y) => { const v = (y - 12) / 9, u = (x + 0.5 - 12) / (10.2 * Math.sqrt(1 - Math.min(1, v * v * 0.6))); if (v < 0 || v > 1 || Math.abs(u) > 1) return; l.set(x, y, v < 0.4 ? C.teal[u < -0.4 ? 4 : u < 0.4 ? 3 : 2] : C.paper[u < -0.4 ? 3 : u < 0.4 ? 2 : 1]); }));
+        for (let i = 3; i < 21; i += 3) f.rect(i, 16, 1, 2, C.teal[2]); f.part((l) => { l.ball(20, 5, 3, 1.8, C.cloth, 0.2); }); twinkle(f, 4, 6, t, 0.2);
+    }),
+    menu_croissant: make((f, t) => {
+        f.part((l) => l.ball(12, 20, 11, 3, C.paper, 0.1));
+        f.part((l) => l.each((x, y) => { const u = (x + 0.5 - 12) / 11, v = (y + 0.5 - 14) / 9, q = u * u + v * v; if (q > 1 || y > 19 || ((x + 0.5 - 12) / 5) ** 2 + ((y + 0.5 - 21) / 5.6) ** 2 < 1) return; const a = ((Math.atan2(v, u) + Math.PI) / Math.PI) * 6.4, k = a % 1; l.set(x, y, k < 0.17 ? C.crust[0] : C.crust[Math.min(4, 1 + Math.floor((1 - k) * 2 + (q > 0.5 ? 1 : 0.2) + (v < -0.5 ? 0.5 : 0)))]); }));
+        steam(f, t, [9, 15], 6); twinkle(f, 19, 8, t, 0.3); twinkle(f, 5, 11, t, 0.8);
+    }),
+    menu_tonkotsu: bowl(C.red, C.butter, (f) => { f.part((l) => { l.ball(7, 9, 4, 3, C.pork, 0.15); l.rect(6, 9, 3, 1, C.fat[2]); }); f.part((l) => { l.ball(14, 9, 3.4, 3, C.paper, 0.4); l.ball(14, 9, 1.8, 1.6, C.ember, 0.1); }); for (const [x, y] of [[10, 12], [17, 11], [12, 7]]) f.set(x, y, C.green[3]).set(x + 1, y, C.green[2]); }),
+    menu_shoyu: bowl(C.blue, C.coffee, (f) => { f.part((l) => l.rect(4, 3, 6, 8, (i) => C.nori[i < 2 ? 3 : i < 4 ? 2 : 1])); f.part((l) => { l.ball(13, 9, 3.6, 3.2, C.octo, 0.2); l.ball(13, 9, 1.4, 1.2, C.paper, 0.4); }); for (const [x, y] of [[9, 12], [17, 12]]) f.set(x, y, C.green[3]); })
 };
-function bowl(t, mat, soup, pork) {
-    const f = fig(), m = O(24, 28);
-    f.add(m, box(0, 15, 7.4, 2.4, 1), mat, { tone: -0.2 });
-    f.add(m, inter(ell(0, -4, 19.6, 19), box(0, 8, 24, 11.6)), mat, { r: 15, spec: 1.1, tex: (x, y, v) => (y > -0.4 && y < 1.4 && Math.abs(((x + 44) % 6) - 3) < 1.9 ? '#ffdc55' : v) });
-    f.add(m, ell(0, -4, 20, 5.8), mat, { tone: 0.25 }); f.add(m, ell(0, -3.6, 17.6, 4.3), soup, { tone: pork ? 0.1 : 0.22, r: 20 });
-    f.add(m, poly([[8, -5], [6.6, -19], [15, -18], [15, -4.6]], 0.7), R.nori, { r: 3, tex: (x, y, v) => v + (noise(x, y, 3) > 0.62 ? 0.2 : 0) });
-    for (let i = 0; i < 4; i++) f.add(m, tube(Array.from({ length: 7 }, (_, k) => [-5 + k * 2.2, -2.6 + i * 0.9 - 3 + Math.sin(k * 1.5 + i + sin(t) * 0.5) * 1.1]), 0.8), R.gold, { tone: 0.24 });
-    if (pork) for (const [x, y] of [[-10, -7], [-4.6, -9]]) { f.add(m, ell(x, y, 6, 4.8), R.pork, { r: 6 }); f.add(m, ring(ell(x, y, 3.4, 2.5), 0.7), '#ffe0bd'); f.add(m, ell(x, y, 1.1, 0.8), '#ffe0bd'); }
-    else { f.add(m, ell(-10, -7.4, 5, 4.4), R.cloth); f.add(m, tube([[-11.8, -7.4], [-10, -9.2], [-8.2, -7.6], [-9.8, -6.2]], 0.8), '#e8708a'); f.add(m, ell(-3.4, -9, 4.2, 3.6), R.pork); }
-    f.add(m, ell(2.6, -8, 5.4, 4.6), R.cloth, { spec: 0.5 }); f.add(m, ell(2.8, -7.8, 3.1, 2.7), R.ember, { tone: 0.12, spec: 1 });
-    [[-1, -3], [6, -3.4], [-6, -3.2], [10, -4]].forEach(([x, y], i) => { f.add(m, ell(x, y + sin(t + i * 0.25) * 0.5, 1.5, 1.1), '#5fab38'); });
-    steam(f, t, [15, 22, 30], 14); return f;
-}
-
-// ---------------- DROPS ----------------
 export const DROPS = {
-    drop_dark_roast: (t) => { const f = fig(), m = O(24, 27); [[-9, 6, 28], [9, 6, -34], [0, -5, 8]].forEach(([x, y, a], i) => bean(f, m.t(x, y + (i === 2 ? sin(t) : 0)).r(a), 11, R.bean, 0.1)); star4(f, 31, 11, 5 * twinkle(t, 0.4), '#ffdc55'); return f; },
-    drop_matcha_powder: (t) => { const f = fig(), m = O(24, 28); f.add(m, inter(ell(0, 0, 18, 13), box(0, 9, 22, 9)), R.wood, { r: 9 }); f.add(m, smin(5, ell(0, -1, 15.4, 7), ell(0, -8, 7, 7)), R.matcha, { r: 9, tex: (x, y, v) => v + (noise(x, y, 5) - 0.5) * 0.34 }); f.add(m, ell(0, 1.4, 18.4, 3), R.wood, { tone: 0.16 }); star4(f, 13, 14, 4 * twinkle(t, 0.2), '#d3f5a0'); star4(f, 33, 17, 4 * twinkle(t, 0.65), '#d3f5a0'); return f; },
-    drop_golden_dough: (t) => { const f = fig(), m = O(24, 27); f.add(m, ell(0, 11, 19, 4), R.cloth); f.add(m, box(0, 1, 15, 9, 2.4), R.butter, { r: 6, spec: 1 }); f.add(m, poly([[-14.6, -7], [-9, -13], [17, -13], [14.6, -7]], 0.8), R.butter, { tone: 0.26 }); f.add(m.t(-3, -10).r(-8), box(0, 0, 5, 1.6, 0.6), '#fffbc4'); star4(f, 34, 12, 5 * twinkle(t, 0.5)); return f; },
-    drop_chashu_slice: (t) => { const f = fig(), m = O(24, 25); f.add(m.t(2, 3), ell(0, 0, 17, 15), R.pork, { tone: -0.22 }); const sp = (x, y) => { const r = Math.hypot(x, y * 1.12), a = Math.atan2(y, x) / 6.283; return Math.abs((((r / 6.2 - a) % 1) + 1) % 1 - 0.5); }; f.add(m, ell(0, 0, 17, 15), R.pork, { r: 9, spec: 0.8, tex: (x, y, v) => (Math.hypot(x, y * 1.12) < 14.6 && sp(x, y) < 0.17 ? '#ffe0bd' : v + 0.06) }); steam(f, t, [18, 27], 11); return f; },
-    drop_shoyu_kelp: (t) => { const f = fig(), m = O(24, 27); f.add(m, box(0, -17, 4.4, 3, 1), R.red); f.add(m, smin(4, box(0, -10, 4, 6, 2), box(0, 5, 11.4, 11, 4.4)), R.glass, { r: 10, spec: 1.2 }); f.add(m, box(0, 7, 9.4, 8, 3.4), R.coffee, { r: 8, tex: (x, y, v) => v + (y < 1 + Math.sin(x * 0.6 + t * 6.28) ? 0.3 : 0) }); f.add(m, box(0, 7, 8, 4.6, 1), R.cream, { r: 2 }); f.add(m, tube([[-4, 9], [-2, 5], [1, 8], [4, 5]], 1.1), '#2a7257'); star4(f, 34, 15, 4.6 * twinkle(t, 0.3)); return f; }
+    drop_dark_roast: make((f, t) => { const b = Math.round(sin(t) * 0.7); f.part((l) => bean(l, 7, 15, 5, 6)); f.part((l) => bean(l, 17, 16, 5, 6, C.bean, -0.1)); f.part((l) => bean(l, 12, 10 + b, 6, 7.4, C.bean, 0.1)); twinkle(f, 17, 6, t); twinkle(f, 5, 7, t, 0.5); }),
+    drop_matcha_powder: make((f, t) => { f.part((l) => { l.poly([[12, 5], [21, 18], [3, 18]], (x, y) => C.slime[x + y < 20 ? 3 : x < 13 ? 2 : 1]); l.rect(10, 6, 4, 2, C.slime[4]); }); f.part((l) => l.ball(12, 19, 11, 3, C.wood, 0.1)); f.part((l) => { l.ball(16, 5, 3.6, 2, C.cloth, 0.2); }); twinkle(f, 5, 8, t); twinkle(f, 20, 11, t, 0.5); }),
+    drop_golden_dough: make((f, t) => { const b = sin(t) * 0.8; f.part((l) => l.ball(12, 14 - b * 0.3, 9 + b * 0.5, 7 - b * 0.4, C.butter, 0.05)); f.line(7, 11, 12, 9, C.butter[1]).line(12, 9, 17, 12, C.butter[1]); f.part((l) => l.ball(12, 20, 11, 2.4, C.paper)); twinkle(f, 8, 6, t); twinkle(f, 19, 8, t, 0.4); }),
+    drop_chashu_slice: make((f, t) => { f.part((l) => l.ball(13, 14, 9, 8, C.pork, -0.2)); f.part((l) => { l.ball(11, 12, 9, 8, C.pork, 0.12); }); for (let i = 0; i < 34; i++) { const a = i * 0.36, r = 1 + i * 0.19; f.set(11 + Math.cos(a) * r, 12 + Math.sin(a) * r * 0.9, C.fat[2]); } twinkle(f, 19, 5, t); twinkle(f, 4, 4, t, 0.5); }),
+    drop_shoyu_kelp: make((f, t) => { f.part((l) => l.rect(9, 3, 6, 5, (i) => C.blue[i < 2 ? 4 : 2])); f.part((l) => l.rect(8, 1, 8, 3, (i, j) => C.wood[j ? 1 : 3])); f.part((l) => { l.ball(12, 14, 7.6, 8, C.coffee, 0.18); l.rect(6, 12, 2, 5, C.blue[4]); }); f.rect(8, 13, 8, 5, C.paper[2]).rect(10, 14, 4, 3, C.nori[2]); twinkle(f, 19, 7, t); twinkle(f, 4, 8, t, 0.5); })
 };
-
-// ---------------- CARD ICONS (animated, 8 frames) ----------------
 export const CARDS = {
-    card_portafilter: (t) => {
-        const f = fig(), m = O(22, 26).r(-45 + sin(t) * 3);
-        f.add(m, cap(-20, 0, 3.1, 4, 0, 2.6), R.wood, { spec: 0.6 }); f.add(m, box(-20.4, 0, 2.4, 3.8, 1.2), R.gold, { spec: 1 });
-        f.add(m, box(-8, 0, 1.2, 3.2, 0.5), R.gold);
-        f.add(m, box(11, 0, 6.4, 13.4, 2.4), R.steel, { spec: 1.2, r: 6 }); f.add(m, box(11, -11.6, 8, 3.6, 1.6), R.steel, { spec: 1 }); f.add(m, box(11, 11.6, 8, 3.6, 1.6), R.steel, { spec: 1 }); f.add(m, box(11, 0, 6.8, 2, 0.8), R.gold);
-        star4(f, 38, 10, 7 * twinkle(t, 0.35)); return f;
-    },
-    card_steam: (t) => {
-        const f = fig(), m = O(24, 24);
-        f.add(m, cap(-19, 16, 2.6, -10, 7, 2), R.steel, { spec: 1 }); f.add(m, cap(-19, 16, 3.6, -16, 13, 3.4), R.coffee);
-        const puff = (x, y, r, k) => ell(x + sin(t + k) * 1.1, y + sin(t + k + 0.25) * 0.9, r + sin(t + k) * 0.5);
-        f.add(m, smin(3, puff(-4, 3, 5.4, 0), puff(3, -3, 8, 0.2), puff(12, 2, 6.6, 0.5), puff(9, -11, 7, 0.7), puff(-2, -9, 5, 0.35)), R.glass, { r: 8, tone: 0.12, spec: 0.4 });
-        f.add(m, tube([[1, 1], [4, -2.6], [8, -0.6], [7, 3]], 0.9), '#7da3bd'); f.add(m, tube([[7, -11], [10, -13], [13, -10.6]], 0.9), '#7da3bd');
-        [[18, 12, 0], [6, 14, 0.4], [20, -16, 0.7]].forEach(([x, y, k]) => f.add(m, ell(x, y - ((t + k) % 1) * 5, 1.5), R.blue, { tone: 0.2 })); return f;
-    },
-    card_tray: (t) => {
-        const f = fig(), m = O(24, 24).r(-14 + sin(t) * 2);
-        f.add(m.t(1.4, 2.6), ell(0, 0, 19.6, 17.4), R.steel, { tone: -0.34 }); f.add(m, ell(0, 0, 19.6, 17.4), R.steel, { r: 5 });
-        f.add(m, ell(0, 0, 14.6, 12.6), R.steel, { tone: -0.08, r: 30, tex: (x, y, v) => { const b = (x + y * 0.8 + 70 - t * 74) % 74; return b > 0 && b < 7 ? '#ffffff' : b > 9 && b < 12 ? '#cfdde7' : v - (x + y) * 0.007; } });
-        f.add(m, poly([[-6, -7.6], [6, -7.6], [6, 0], [0, 8], [-6, 0]], 1), R.blue, { r: 4 }); f.add(m, box(0, -2, 1, 4.4), '#ffffff'); f.add(m, box(0, -2.6, 3.4, 1), '#ffffff'); return f;
-    },
-    card_apron: (t) => {
-        const f = fig(), m = O(24, 24), s = sin(t) * 1.2;
-        f.add(m, ring(ell(0, -13, 6.6, 7), 1.1), R.cream); f.add(m, tube([[-11, 0], [-17, 3 + s], [-20, 9 + s]], 1.5, 1), R.cream); f.add(m, tube([[11, 0], [17, 3 - s], [20, 9 - s]], 1.5, 1), R.cream);
-        f.add(m, smin(2, box(0, -7, 7.6, 7, 2), poly([[-12, -1], [12, -1], [13 + s, 17], [-13 + s, 17]], 1.6)), R.green, { r: 10 });
-        f.add(m, box(0, 7.4, 7.4, 5, 1.2), R.green, { tone: -0.18, r: 2 }); f.add(m, box(0, 3.2, 7.4, 0.8), R.green, { tone: 0.34 }); bean(f, m.t(0, -7).r(18), 4, R.gold); return f;
-    },
-    card_doubleshot: (t) => {
-        const f = fig(), g = (x, y, tn) => { const m = O(x, y); f.add(m, poly([[-8, -8], [8, -8], [6, 9], [-6, 9]], 1.2), R.glass, { r: 7, tone: tn }); f.add(m, poly([[-6, -3], [6, -3], [4.8, 7.6], [-4.8, 7.6]], 0.8), R.coffee, { r: 7, tone: tn }); f.add(m, box(0, -3.6, 6.2, 1.5, 0.6), R.gold, { tone: 0.15 }); f.add(m, tube([[-5.4, -5], [-4.4, 4]], 0.7), '#ffffff'); };
-        g(15, 32, 0); g(33, 32, -0.04);
-        const m = O(24, 14 + sin(t) * 0.8); f.add(m, poly([[3, -12], [-7.4, 1.4], [-1, 1.4], [-3.4, 11], [7.4, -2.8], [1, -2.8]], 1), R.gold, { r: 3, spec: 1, tone: 0.1 }); star4(f, 37, 10, 5 * twinkle(t, 0.2), '#fff5b0'); star4(f, 10, 15, 4 * twinkle(t, 0.7), '#fff5b0'); return f;
-    },
-    card_quicksip: (t) => {
-        const f = fig(), m = O(20, 28);
-        f.add(m, ring(ell(13, 1, 5, 5.6), 1.8), R.cloth); f.add(m, smin(3, poly([[-13, -8], [13, -8], [10.6, 7], [-10.6, 7]], 1.4), ell(0, 7, 10, 6)), R.cloth, { r: 10, spec: 0.8 });
-        f.add(m, ell(0, -8.6, 13.6, 4), R.cloth, { tone: 0.2 }); f.add(m, ell(0, -8.2, 11.6, 3), R.coffee, { tone: 0.2, r: 20 });
-        const b = 1 + Math.max(0, sin(t)) * 0.09, h = m.t(0, 3).s(b); f.add(h, smin(1, ell(-2.6, -1.6, 3.4), ell(2.6, -1.6, 3.4), poly([[-5, 0], [5, 0], [0, 5.6]], 0.6)), R.red, { r: 4, spec: 1 });
-        const p = O(38, 11 - Math.abs(sin(t / 2)) * 2.6); f.add(p, uni(box(0, 0, 2.6, 7, 0.8), box(0, 0, 7, 2.6, 0.8)), R.matcha, { r: 3, tone: 0.12 }); steam(f, t, [14, 23], 14); return f;
-    }
+    // cleaver mid-swing with speed lines
+    card_portafilter: make((f, t) => { const b = Math.round(sin(t)); f.part((l) => { for (let i = 0; i < 17; i++) for (let w = 0; w < 9; w++) { const x = 21 - i * 0.72 - w * 0.62, y = 2 + i * 0.72 - w * 0.62 + 5; if (i < 13) l.set(x, y + b, C.steel[w > 7 ? 4 : w > 4 ? 3 : w > 0 ? 2 : 1]).set(x + 0.5, y + b, C.steel[w > 7 ? 4 : w > 4 ? 3 : w > 0 ? 2 : 1]); } }); f.part((l) => l.line(11, 17 + b, 6, 22 + b, C.leather[2]).line(12, 17 + b, 7, 22 + b, C.leather[3])); f.part((l) => l.line(9, 13 + b, 15, 19 + b, C.brass[3])); f.line(3, 4, 8, 4, '#ffffff').line(1, 8, 5, 8, '#ffffff'); twinkle(f, 19, 6, t); }),
+    card_steam: make((f, t) => { f.part((l) => { l.rect(1, 17, 7, 3, (i, j) => C.steel[3 - j]); l.rect(7, 15, 3, 6, (i) => C.brass[3 - i]); }); const pts = [[12, 14, 3.4], [16, 10, 4.6], [19, 15, 4], [13, 7, 3], [20, 6, 3]]; f.part((l) => pts.forEach(([x, y, r], i) => l.ball(x + sin(t, i * 0.2) * 0.9, y - sin(t, i * 0.3) * 0.8, r, r * 0.9, [C.violet[3], C.violet[4], '#ffffff', '#ffffff'], 0.05)), C.violet[1]); f.set(4, 12, C.violet[4]).set(8, 4, C.violet[4]); twinkle(f, 21, 20, t, 0.4); }),
+    card_tray: make((f, t) => { f.part((l) => { l.poly([[2, 3], [12, 0.5], [22, 3], [21, 13], [12, 23.5], [3, 13]], (x, y) => C.brass[x < 5 || y < 4 ? 3 : x > 18 || x + y > 30 ? 1 : 2]); l.poly([[5, 5], [12, 3], [19, 5], [18, 12.5], [12, 20], [6, 12.5]], (x, y) => C.blue[x + y < 14 ? 4 : x < 12 ? 3 : x + y < 26 ? 2 : 1]); }); f.rect(11, 6, 2, 11, '#ffffff').rect(8, 9, 8, 2, '#ffffff'); const k = Math.floor(t * 26) - 2; for (let i = 0; i < 12; i++) if (f.get(k + 12 - i, 5 + i) && f.get(k + 12 - i, 5 + i) !== LINE) f.set(k + 12 - i, 5 + i, '#ffffff'); }),
+    card_apron: make((f, t) => { const s = sin(t) * 1.4; f.part((l) => { l.poly([[6, 2], [15, 1], [20 + s, 9], [22 + s * 1.4, 21], [15 + s, 19], [10 + s, 23], [3, 18], [5, 9]], (x, y) => C.teal[(x * 2 + y) % 11 < 3 ? 3 : x < 10 ? 2 : (x + y) % 9 < 2 ? 1 : 2]); }); f.part((l) => { l.ball(10, 3, 5, 2.4, C.brass, 0.1); }); f.line(0, 8, 4, 8, C.teal[4]).line(0, 13, 3, 13, C.teal[4]).line(1, 18, 3, 18, C.teal[4]); twinkle(f, 19, 5, t); }),
+    card_doubleshot: make((f, t) => { const cup = (x, y) => f.part((l) => l.each((X, Y) => { if (Y < y || Y > y + 9) return; const w = 4.8 - (Y - y) * 0.13, u = (X + 0.5 - x) / w; if (Math.abs(u) > 1) return; l.set(X, Y, Y < y + 2 ? C.paper[3] : Y < y + 4 ? C.brass[3] : C.coffee[u < -0.3 ? 3 : u < 0.5 ? 2 : 1]); })); cup(7, 13); cup(17, 13); f.part((l) => l.poly([[14, 0], [6, 9], [11, 9], [9, 16], [18, 6], [13, 6], [16, 0]], (x, y) => C.brass[x + y < 14 ? 4 : t % 0.5 < 0.25 ? 3 : 4])); twinkle(f, 3, 6, t); twinkle(f, 21, 5, t, 0.5); }),
+    card_quicksip: make((f, t) => { steam(f, t, [6, 11], 8); f.part((l) => { l.each((x, y) => { const d = Math.hypot(x + 0.5 - 18, y + 0.5 - 14); if (d < 4.4 && d > 2) l.set(x, y, C.pink[3]); }); }); f.part((l) => { l.rect(2, 9, 16, 12, (i, j) => C.pink[j < 1 ? 4 : i < 3 ? 4 : i < 11 ? 3 : 2]); l.clear(2, 20); l.clear(17, 20); l.rect(3, 9, 14, 2, C.coffee[2]); }); heart(f, 7, 13 - (sin(t) > 0 ? 1 : 0), C.red, true); f.part((l) => l.rect(18, 2, 3, 7, C.green[2]).rect(16, 4, 7, 3, C.green[2]).rect(18, 2, 1, 7, C.green[3]).rect(16, 4, 7, 1, C.green[3])); })
 };
 
-// ---------------- SMALL ICONS (24px) ----------------
-const I = () => [fig(24), O(12, 12)];
-const starPts = (r, k = 0.5) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * k : r; return [Math.cos(a) * q, Math.sin(a) * q]; });
+// ---------------- ICONS (16px) ----------------
+const I = (d) => () => make((f) => d(f), 16)();
+const shield = (r) => I((f) => { f.part((l) => { l.poly([[1, 2], [8, 0.5], [15, 2], [14.4, 8], [8, 15.4], [1.6, 8]], (x, y) => C.steel[x < 4 || y < 3 ? 4 : x > 11 ? 1 : 3]); l.poly([[4, 4], [8, 3], [12, 4], [11.6, 8], [8, 12.4], [4.4, 8]], (x) => r[x < 7 ? 3 : x < 10 ? 2 : 1]); }); f.set(5, 5, '#ffffff').set(6, 5, '#ffffff').set(5, 6, '#ffffff'); });
+const starP = (cx, cy, r) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * 0.5 : r; return [cx + Math.cos(a) * q, cy + Math.sin(a) * q]; });
+const speaker = (r) => (l) => { l.rect(1, 6, 3, 5, r[2]); l.poly([[4, 6], [9, 2], [9, 15], [4, 11]], (x) => r[x < 6 ? 3 : 2]); };
 export const ICONS = {
-    'intents/intent_attack': () => { const [f, m] = I(), g = m.r(-45); f.add(g, poly([[-3, -2.4], [8, -2.4], [12, 0], [8, 2.4], [-3, 2.4]]), R.steel, { r: 2.4 }); f.add(g, box(3, 0, 6, 0.5), '#ffffff'); f.add(g, box(-4, 0, 1.4, 5, 0.8), R.gold); f.add(g, cap(-6, 0, 1.4, -9.6, 0, 1.6), R.wood); return f; },
-    'intents/intent_heavy': () => { const [f, m] = I(), g = m.t(-1.4, 1.4).r(-45).s(0.86); f.add(g, cap(-11, 0, 1.4, 7, 0, 1.4), R.wood); f.add(g, poly([[1, -2], [0, -9.6], [6, -10.6], [10.6, -7], [8.4, -1], [8.4, 1], [10.6, 7], [6, 10.6], [0, 9.6], [1, 2]], 0.4), R.red, { r: 4, spec: 1 }); f.add(g, box(4.4, 0, 2, 2.4, 0.6), R.gold); return f; },
-    'intents/intent_block': () => shieldIcon(R.blue), 'ui/icon_shield': () => shieldIcon(R.blue),
-    'ui/icon_energy': () => { const [f, m] = I(); bean(f, m.r(28), 10.4, R.gold, 0.08); return f; },
-    'ui/icon_energy_empty': () => { const [f, m] = I(); bean(f, m.r(28), 10.4, R.stone, -0.3); return f; },
-    'ui/icon_buff': () => { const [f, m] = I(); f.add(m, poly([[0, -10], [9.6, 0.6], [4, 0.6], [4, 9.6], [-4, 9.6], [-4, 0.6], [-9.6, 0.6]], 0.3), R.gold, { r: 4, spec: 1 }); return f; },
-    'ui/icon_bean_filled': () => { const [f, m] = I(); bean(f, m.r(24), 10, R.wood, 0.02); return f; },
-    'ui/icon_bean_empty': () => { const [f, m] = I(); f.add(m.r(24), ell(0, 0, 7.6, 10), R.paper, { tone: -0.3, r: 20 }); return f; },
-    'ui/icon_star_filled': () => { const [f, m] = I(); f.add(m.t(0, 0.8), poly(starPts(10.2), 0.5), R.gold, { r: 5, spec: 1 }); return f; },
-    'ui/icon_star_empty': () => { const [f, m] = I(); f.add(m.t(0, 0.8), poly(starPts(10.2), 0.5), R.paper, { r: 5, tone: -0.3 }); return f; },
-    'ui/icon_check': () => { const [f, m] = I(); f.add(m, tube([[-7.6, 0.6], [-2.4, 6], [7.8, -6]], 2.6), R.matcha, { spec: 0.6 }); return f; },
-    'ui/icon_back': () => { const [f, m] = I(); f.add(m, poly([[-10, 0], [0, -9], [0, -4], [9.4, -4], [9.4, 4], [0, 4], [0, 9]], 0.4), R.crust, { r: 4, spec: 0.5 }); return f; },
-    'ui/icon_sound_on': () => { const [f, m] = I(); f.add(m, uni(box(-7, 0, 3, 3.6, 0.6), poly([[-6, -3.4], [1, -9], [1, 9], [-6, 3.4]], 0.4)), R.coffee, { tone: 0.2, r: 4 }); f.add(m, inter(ring(ell(1, 0, 5), 1), box(7, 0, 4, 6)), '#df6c20'); f.add(m, inter(ring(ell(1, 0, 9), 1), box(9.4, 0, 4, 9)), '#df6c20'); return f; },
-    'ui/icon_sound_off': () => { const [f, m] = I(); f.add(m, uni(box(-7, 0, 3, 3.6, 0.6), poly([[-6, -3.4], [1, -9], [1, 9], [-6, 3.4]], 0.4)), R.stone, { r: 4 }); f.add(m, uni(cap(4.4, -3.4, 1.2, 10, 3.4, 1.2), cap(10, -3.4, 1.2, 4.4, 3.4, 1.2)), R.red); return f; }
+    'intents/intent_attack': I((f) => { f.part((l) => { l.line(5, 10, 13, 2, C.steel[2]).line(5, 9, 13, 1, C.steel[4]).line(6, 10, 14, 2, C.steel[1]).set(14, 1, C.steel[4]); }); f.part((l) => l.line(3, 7, 8, 12, C.brass[3])); f.part((l) => l.line(4, 11, 2, 13, C.leather[3]).set(1, 14, C.brass[3])); }),
+    'intents/intent_heavy': I((f) => { f.part((l) => l.line(9, 7, 2, 14, C.wood[3]).line(10, 7, 3, 14, C.wood[2])); f.part((l) => l.poly([[5, 1], [9, 1], [15, 7], [15, 11], [12, 10], [6, 4]], (x, y) => C.red[x + y < 12 ? 4 : x + y < 17 ? 3 : 2])); f.set(2, 3, '#fff0a0').set(3, 6, '#fff0a0').set(13, 14, '#fff0a0').set(10, 13, '#fff0a0'); }),
+    'intents/intent_block': shield(C.blue), 'ui/icon_shield': shield(C.blue),
+    'ui/icon_energy': I((f) => f.part((l) => l.poly([[9, 0.5], [2, 9], [7, 9], [5, 15.5], [14, 6], [9, 6], [12, 0.5]], (x, y) => C.brass[x + y < 11 ? 4 : x + y < 17 ? 3 : 2]))),
+    'ui/icon_energy_empty': I((f) => f.part((l) => l.poly([[9, 0.5], [2, 9], [7, 9], [5, 15.5], [14, 6], [9, 6], [12, 0.5]], (x, y) => C.stone[x + y < 11 ? 2 : 1]))),
+    'ui/icon_buff': I((f) => f.part((l) => l.poly([[8, 0.5], [15, 8], [11, 8], [11, 15], [5, 15], [5, 8], [1, 8]], (x, y) => C.brass[x < 7 ? 4 : y > 12 ? 2 : 3]))),
+    // difficulty: a chilli that lights up
+    'ui/icon_bean_filled': I((f) => { f.part((l) => { for (let i = 0; i < 9; i++) l.ball(10 - i * 0.7 + (i * i) / 60, 5 + i, 3.2 - i * 0.28, 2, C.red, 0.1); }); f.part((l) => l.rect(8, 1, 5, 2, C.green[2]).rect(11, 0, 1, 2, C.green[3])); }),
+    'ui/icon_bean_empty': I((f) => { f.part((l) => { for (let i = 0; i < 9; i++) l.ball(10 - i * 0.7 + (i * i) / 60, 5 + i, 3.2 - i * 0.28, 2, [C.stone[1], C.stone[2]], 0); l.rect(8, 1, 5, 2, C.stone[2]); }); }),
+    'ui/icon_star_filled': I((f) => f.part((l) => l.poly(starP(8, 8.4, 7.4), (x, y) => C.brass[x + y < 13 ? 4 : x + y < 18 ? 3 : 2]))),
+    'ui/icon_star_empty': I((f) => f.part((l) => l.poly(starP(8, 8.4, 7.4), C.stone[1]))),
+    'ui/icon_check': I((f) => f.part((l) => { for (const d of [0, 1, 2]) l.line(2, 7 + d, 6, 11 + d, C.green[3 - Math.min(1, d)]).line(6, 11 + d, 13, 3 + d, C.green[d ? 2 : 4]); })),
+    'ui/icon_back': I((f) => f.part((l) => l.poly([[1, 8], [8, 1.5], [8, 5], [15, 5], [15, 11], [8, 11], [8, 14.5]], (x, y) => C.brass[y < 7 ? 4 : y < 10 ? 3 : 2]))),
+    'ui/icon_sound_on': I((f) => { f.part(speaker(C.brass)); for (const [x, y, h] of [[11, 6, 5], [13, 4, 9]]) f.rect(x, y, 1, h, LINE).rect(x - 1, y - 1, 1, 1, LINE).rect(x - 1, y + h, 1, 1, LINE); }),
+    'ui/icon_sound_off': I((f) => { f.part(speaker(C.steel)); f.part((l) => l.line(11, 6, 14, 10, C.red[2]).line(14, 6, 11, 10, C.red[2])); }),
+    'ui/icon_lock': I((f) => { f.part((l) => { l.rect(4, 2, 8, 6, C.steel[3]); l.fill((x, y) => x > 5 && x < 10 && y > 3 && y < 8, LINE); }); f.part((l) => l.rect(2, 7, 12, 8, (i, j) => C.brass[j < 2 ? 4 : i < 3 ? 3 : i > 9 ? 1 : 2])); f.rect(7, 9, 2, 4, LINE); })
 };
-function shieldIcon(mat) { const [f, m] = I(); f.add(m, poly([[-9, -8.4], [0, -10.6], [9, -8.4], [8.6, 2], [0, 10.8], [-8.6, 2]], 0.3), R.steel, { r: 3 }); f.add(m, poly([[-6, -5.8], [0, -7.4], [6, -5.8], [5.6, 1], [0, 7], [-5.6, 1]], 0.2), mat, { r: 5, spec: 1, tone: 0.06 }); f.add(m, box(0, -1, 0.7, 4.6), '#ffffff'); return f; }
 
-// ---------------- COMBAT VFX (96px) ----------------
-const V = 96, vf = () => [new Fig(V, V), new M().t(48, 48)];
-const flat = (f, m, s, c) => f.add(m, s, c, { fx: true });
-const crescent = (f, m, r, w, a, c) => flat(f, m.r(a), cut(ell(0, 0, r, r * 0.8), ell(-w, 0, r, r * 0.86)), c);
+// ---------------- COMBAT VFX (48px, no outline) ----------------
+const V = 48, vfx = (d) => (t, i) => { const f = new Px(V, V); d(f, i); return f; };
+const arc = (f, x, y, r, w, a0, a1, cols, ky = 1) => f.each((X, Y) => { const dx = X + 0.5 - x, dy = (Y + 0.5 - y) / ky, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx); const t = (a - a0) / (a1 - a0); if (t < 0 || t > 1) return; const th = w * Math.sin(Math.PI * Math.min(1, t * 1.15)); if (d > r || d < r - th) return; const e = (r - d) / Math.max(1, th); f.set(X, Y, cols[e < 0.4 ? 0 : e < 0.72 ? 1 : 2]); });
+const ringp = (f, x, y, rx, ry, w, c) => f.each((X, Y) => { const d = Math.hypot((X + 0.5 - x) / rx, (Y + 0.5 - y) / ry); if (d <= 1 && d > 1 - w / Math.min(rx, ry)) f.set(X, Y, c); });
+const shard = (f, x, y, a, r0, r1, w, c) => { const X = Math.cos(a), Y = Math.sin(a); f.poly([[x + X * r0 - Y * w, y + Y * r0 + X * w], [x + X * r1, y + Y * r1], [x + X * r0 + Y * w, y + Y * r0 - X * w]], c); };
 export const VFX = {
-    vfx_slash: (t, i) => { const [f, m] = vf(), w = [9, 15, 12, 7, 3.4, 1.4][i]; crescent(f, m.t(-6 + i * 2, 0), 36 + i, w, -36 + i * 10, '#f3835a'); crescent(f, m.t(-6 + i * 2, 0), 36 + i, w * 0.72, -36 + i * 10, '#ffdc55'); crescent(f, m.t(-6 + i * 2, 0), 36 + i, w * 0.42, -36 + i * 10, '#ffffff'); if (i > 0) for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.3, r = 14 + i * 7; star4(f, 48 + Math.cos(a) * r, 48 + Math.sin(a) * r, 6 - i, k % 2 ? '#ffdc55' : '#ffffff'); } return f; },
-    vfx_impact: (t, i) => { const [f, m] = vf(), R1 = [16, 34, 42, 44, 45, 46][i], k = [1, 1, 0.8, 0.5, 0.25, 0.1][i]; const pts = Array.from({ length: 20 }, (_, j) => { const a = (j / 20) * 6.283 + 0.1, r = j % 2 ? R1 * 0.44 : R1 * (0.82 + (j % 3) * 0.09); return [Math.cos(a) * r, Math.sin(a) * r]; }); const s = poly(pts); if (i < 3) { flat(f, m, s, '#da513d'); flat(f, m.s(0.78), s, '#ffc04a'); flat(f, m.s(0.5), s, '#ffffff'); } else { const hole = ell(0, 0, R1 * (1 - k * 0.5)); flat(f, m, cut(s, hole), '#ffc04a'); } if (i > 1) for (let j = 0; j < 8; j++) { const a = j * 0.785, r = 22 + i * 5; flat(f, m.t(Math.cos(a) * r, Math.sin(a) * r), ell(0, 0, 4.4 * k + 0.6), j % 2 ? '#fff0a8' : '#ff8a24'); } return f; },
-    vfx_steam: (t, i) => { const [f, m] = vf(), g = [0.5, 0.85, 1, 1.05, 1, 0.85][i], fade = [1, 1, 1, 0.8, 0.55, 0.3][i]; for (let k = 0; k < 9; k++) { const a = k * 0.7 + 0.2, r = (12 + (k % 3) * 8) * g + i * 2, sz = (11 - (k % 3) * 2) * fade * (0.6 + g * 0.4); const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.8 - i * 3; flat(f, m.t(x, y), ell(0, 0, sz), '#a9cbd9'); flat(f, m.t(x - sz * 0.2, y - sz * 0.2), ell(0, 0, sz * 0.74), '#ecf8f8'); flat(f, m.t(x - sz * 0.3, y - sz * 0.34), ell(0, 0, sz * 0.36), '#ffffff'); } return f; },
-    vfx_shield: (t, i) => { const [f, m] = vf(), s = [0.6, 1.06, 1, 1, 1.05, 1.12][i], w = [5, 4, 3, 2.4, 1.6, 0.8][i]; const sh = poly([[-30, -32], [0, -40], [30, -32], [28, 6], [0, 40], [-28, 6]], 2); flat(f, m.s(s), ring(sh, w), '#4297d6'); flat(f, m.s(s * 0.94), ring(sh, w * 0.45), '#c9efff'); if (i < 5) flat(f, m.s(s), inter(cut(sh, box(0, 0, 0, 0)), poly([[-34 + i * 14, -44], [-22 + i * 14, -44], [-40 + i * 14, 44], [-52 + i * 14, 44]])), '#c9efff'); star4(f, 24, 22, 8 - i, '#ffffff'); star4(f, 74, 62, 2 + i, '#ffffff'); return f; },
-    vfx_heal: (t, i) => { const [f] = vf(); for (let k = 0; k < 7; k++) { const x = 16 + k * 11, y = 80 - ((k * 23) % 40) - i * 7, s = Math.max(0, 5 - Math.abs(i - 2 - (k % 2)) * 1.3); if (s > 0.8) { const m = new M().t(x, y); flat(f, m, uni(box(0, 0, s * 0.42, s * 1.2), box(0, 0, s * 1.2, s * 0.42)), k % 2 ? '#62bf68' : '#a6e386'); flat(f, m, uni(box(0, 0, s * 0.16, s * 0.8), box(0, 0, s * 0.8, s * 0.16)), '#ffffff'); } } flat(f, new M().t(48, 82), ring(ell(0, 0, 18 + i * 5, 5 + i * 1.4), 1.8 - i * 0.26), '#a6e386'); return f; },
-    vfx_buff: (t, i) => { const [f] = vf(); for (let k = 0; k < 6; k++) { const x = 14 + k * 13.6, y = 88 - ((k * 31) % 34) - i * 8, l = [8, 16, 20, 16, 10, 4][i]; flat(f, new M().t(x, y), poly([[-2.4, l * 0.5], [0, -l], [2.4, l * 0.5]]), k % 2 ? '#f5b91f' : '#ffdc55'); flat(f, new M().t(x, y), poly([[-0.9, l * 0.3], [0, -l * 0.7], [0.9, l * 0.3]]), '#fff5b0'); } flat(f, new M().t(48, 84), ring(ell(0, 0, 16 + i * 5, 5 + i * 1.4), 2 - i * 0.3), '#ffdc55'); return f; }
+    vfx_slash: vfx((f, i) => { const w = [6, 12, 9, 5, 2, 1][i], c = ['#ffffff', '#fff0a0', '#ffa62e']; arc(f, 18, 24, 22 + i, w, -1.5 + i * 0.12, 1.2 + i * 0.12, c); if (i) for (let k = 0; k < 7; k++) { const a = -1.2 + k * 0.42, r = 20 + i * 2.6 + (k % 3); f.rect(20 + Math.cos(a) * r, 24 + Math.sin(a) * r, k % 2 ? 1 : 2, k % 2 ? 1 : 2, k % 2 ? '#ffffff' : '#ffc94a'); } }),
+    vfx_impact: vfx((f, i) => { const r = [9, 20, 23, 23, 23, 23][i]; if (i < 3) { for (let k = 0; k < 10; k++) shard(f, 24, 24, k * 0.628 + 0.2, 4, r * (k % 2 ? 0.72 : 1), 3.4, '#d13c3c'); f.ball(24, 24, r * 0.52, r * 0.52, ['#ffa62e'], 0); for (let k = 0; k < 10; k++) shard(f, 24, 24, k * 0.628 + 0.2, 2, r * (k % 2 ? 0.5 : 0.76), 2.4, '#ffc94a'); f.ball(24, 24, r * 0.34, r * 0.34, ['#ffffff'], 0); } if (i > 1) { ringp(f, 24, 24, 11 + i * 2.4, 11 + i * 2.4, 4.4 - i * 0.7, i < 4 ? '#fff0a0' : '#ffa62e'); for (let k = 0; k < 8; k++) f.rect(24 + Math.cos(k * 0.785) * (12 + i * 2), 24 + Math.sin(k * 0.785) * (12 + i * 2), i < 4 ? 2 : 1, i < 4 ? 2 : 1, '#ffffff'); } }),
+    vfx_heavy: vfx((f, i) => { const k = i / 5; if (i < 2) f.each((x, y) => { const d = Math.abs(x - 24) + Math.abs(y - 26) * 0.7; if (d < 20 - i * 4) f.set(x, y, '#ffffff'); }); for (let j = 0; j < 14; j++) shard(f, 24, 38, Math.PI + (j / 13) * Math.PI, 6 + k * 14, (18 + (j % 3) * 8) * (0.7 + k * 0.6), 3.4 * (1 - k) + 0.6, j % 2 ? '#ffa62e' : '#fff0a0'); ringp(f, 24, 40, 10 + i * 2.7, 3 + i * 0.9, 3 - k * 2, i < 3 ? '#ffffff' : '#ffc94a'); for (let j = 0; j < 9; j++) { const a = Math.PI + (j / 8) * Math.PI, r = 8 + i * 3.6; f.rect(24 + Math.cos(a) * r, 40 + Math.sin(a) * r * 1.1 + k * k * 9, i < 3 ? 3 : 2, i < 3 ? 3 : 2, j % 2 ? C.stone[3] : C.stone[2]); } }),
+    vfx_steam: vfx((f, i) => { const g = [0.5, 0.85, 1, 1.1, 1.15, 1.2][i], s = [1, 1, 0.95, 0.75, 0.5, 0.28][i]; for (const [o, c] of [[0, C.violet[3]], [-0.9, C.violet[4]], [-1.8, '#ffffff']]) for (let k = 0; k < 9; k++) { const a = k * 0.7 + 0.3, r = (6 + (k % 3) * 4.4) * g, q = (6 - (k % 3)) * s + o; if (q > 0.6) f.ball(24 + Math.cos(a) * r + o * 0.4, 24 + Math.sin(a) * r * 0.8 - i * 1.6 + o * 0.4, q, q, [c]); } }),
+    vfx_shield: vfx((f, i) => { const s = [0.6, 1.06, 1, 1, 1.04, 1.1][i], P = (q) => [[-15, -15], [0, -19], [15, -15], [14, 3], [0, 19], [-14, 3]].map(([x, y]) => [24 + x * q, 24 + y * q]); const a = new Px(V, V).poly(P(s), i < 2 ? '#ffffff' : C.blue[3]), b = new Px(V, V).poly(P(s - [0.3, 0.2, 0.16, 0.12, 0.08, 0.05][i]), '#000'); a.each((x, y, c) => { if (c && !b.get(x, y)) f.set(x, y, c); else if (c && i < 5 && (x + y - i * 11 + 60) % 60 < 6) f.set(x, y, C.blue[4]); }); for (const [x, y] of [[9, 9], [38, 32]]) f.rect(x - 1, y, 3, 1, '#ffffff').rect(x, y - 1, 1, 3, '#ffffff'); }),
+    vfx_heal: vfx((f, i) => { for (let k = 0; k < 7; k++) { const x = 6 + k * 6, y = 40 - ((k * 13) % 20) - i * 4, s = Math.max(0, 3 - Math.abs(i - 2 - (k % 2))); if (s > 0) f.rect(x - s, y, s * 2 + 1, 1, C.green[3]).rect(x, y - s, 1, s * 2 + 1, C.green[3]).set(x, y, '#ffffff'); } ringp(f, 24, 41, 9 + i * 2.6, 3 + i * 0.7, 2.4 - i * 0.35, C.green[3]); }),
+    vfx_buff: vfx((f, i) => { for (let k = 0; k < 7; k++) { const x = 6 + k * 6, y = 44 - ((k * 17) % 16) - i * 4, l = [4, 8, 10, 8, 5, 2][i]; f.rect(x, y - l, 2, l, k % 2 ? '#ffc94a' : '#fff0a0').set(x, y - l - 1, '#ffffff'); } ringp(f, 24, 42, 8 + i * 2.8, 3 + i * 0.7, 2.4 - i * 0.35, '#ffc94a'); }),
+    // charge-up gathers inward while an attacker winds up
+    vfx_charge: vfx((f, i) => { const k = i / 5; for (let j = 0; j < 14; j++) { const a = j * 0.449 + k * 0.8, r = 22 - ((k + (j % 4) / 4) % 1) * 18, l = 3; f.line(24 + Math.cos(a) * r, 24 + Math.sin(a) * r, 24 + Math.cos(a) * (r + l), 24 + Math.sin(a) * (r + l), j % 3 ? '#fff0a0' : '#ffffff'); } })
 };

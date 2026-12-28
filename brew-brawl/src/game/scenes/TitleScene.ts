@@ -18,6 +18,7 @@ import {
     shiftColorNumber,
     triggerHaptic
 } from '../graphics/ThemedUI';
+import { addDecorations, trackSlots } from '../graphics/ComponentSlots';
 import { addHostActionButtons } from '../graphics/HostActions';
 import { openTutorialModal, type TutorialModalHandle } from '../graphics/TutorialModal';
 import { AudioManager } from '../systems/AudioManager';
@@ -42,17 +43,18 @@ export class TitleScene extends Scene {
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 140);
-        AudioManager.startBgm(this, 'bgm_title', config);
+        AudioManager.startBgm(this, config.ui.sceneAssets.titleBgm, config);
+        const { titleBg, titleLogo } = config.ui.sceneAssets;
 
         // 1. Cozy Night Pixel Café Environment Backdrop (undistorted 1:1 stage + seamless tall WebView floor/ceiling)
-        if (this.textures.exists('bg_title')) {
+        if (this.textures.exists(titleBg)) {
             const fillG = this.add.graphics().setDepth(0);
             fillG.fillStyle(hexToNumber(p.bgStageTop), 1);
             fillG.fillRect(0, 0, w, Math.round(h * 0.65));
             fillG.fillStyle(hexToNumber(p.bgFloor), 1);
             fillG.fillRect(0, Math.round(h * 0.65), w, h);
 
-            const bgImg = this.add.image(w / 2, 640 + stageOffsetY, 'bg_title').setDepth(1);
+            const bgImg = this.add.image(w / 2, 640 + stageOffsetY, titleBg).setDepth(1);
             const texW = Math.max(1, bgImg.width);
             const texH = Math.max(1, bgImg.height);
             const coverScale = Math.max(w / texW, 1280 / texH);
@@ -83,6 +85,7 @@ export class TitleScene extends Scene {
             }
         }
         createAtmosphereVignette(this, 8, 0.24);
+        const slots = trackSlots(this, config);
 
         // Top-right Sound Toggle for quick mute on mobile WebView
         const soundKey = () =>
@@ -112,6 +115,8 @@ export class TitleScene extends Scene {
         if (soundBtn.icon) soundBtn.icon.setX(0);
         soundBtn.container.setDepth(12);
 
+        slots.take('title.sound');
+
         let activeTutorial: TutorialModalHandle | null = null;
         const openGuide = () => {
             if (activeTutorial) return;
@@ -139,6 +144,8 @@ export class TitleScene extends Scene {
             });
             guideIconBtn.container.setDepth(12);
         }
+
+        slots.take('title.guide');
 
         let isTransitioning = false;
         let walkIntoGate: ((done: () => void) => void) | undefined;
@@ -176,16 +183,18 @@ export class TitleScene extends Scene {
 
         // 2. Brand Lockup + Clean Game Title Floating Above Environment
         const titleTopShift = safe.top + Math.max(0, Math.round(stageOffsetY * 0.28));
-        const hasBrandLogo = this.textures.exists('brand_logo');
+        const hasBrandLogo = this.textures.exists(titleLogo);
         let titleCenterY = 128 + titleTopShift;
         if (hasBrandLogo) {
-            const logoImg = this.add.image(w / 2, 62 + titleTopShift, 'brand_logo').setDepth(6);
+            const logoImg = this.add.image(w / 2, 62 + titleTopShift, titleLogo).setDepth(6);
             const maxLogoW = 192;
             const maxLogoH = 96;
             const scale = Math.min(maxLogoW / Math.max(1, logoImg.width), maxLogoH / Math.max(1, logoImg.height));
             logoImg.setScale(scale);
             titleCenterY = 170 + titleTopShift;
         }
+
+        slots.take('title.logo');
 
         const titleGroup = this.add.container(w / 2, titleCenterY).setDepth(6);
         const titleShadow = this.add
@@ -244,6 +253,8 @@ export class TitleScene extends Scene {
             duration: reducedMotion ? 100 : 220,
             ease: 'Quad.easeOut'
         });
+
+        slots.take('title.name');
 
         // 3. Dungeon gate at the head of the steps
         const portalX = w / 2;
@@ -376,6 +387,8 @@ export class TitleScene extends Scene {
                 }
             }
         }
+
+        slots.take('title.gate');
 
         // 4. Interactive mascot at the foot of the steps (tap to greet/explain)
         const mascotCfg = titleLayout.mascot;
@@ -722,6 +735,8 @@ export class TitleScene extends Scene {
             });
         }
 
+        slots.take('title.mascot');
+
         // Today's hunt: the next door still waiting, with its product and guardian
         const featured =
             config.tasks.find((task, i) => GameStore.isTaskUnlocked(task, i) && !GameStore.isTaskCompleted(task.id)) ??
@@ -752,6 +767,8 @@ export class TitleScene extends Scene {
                 .setDepth(6);
             createPanel(this, fx, fy, 336, 184, config.ui.components.panel).setDepth(5);
         }
+
+        slots.take('title.featured');
 
         // 5. Primary CTA Button (& optional secondary Tutorial Button when not using top icon)
         const bottomDockY = h - safe.bottom;
@@ -802,6 +819,8 @@ export class TitleScene extends Scene {
             }
         });
 
+        slots.take('title.start');
+
         let tutorialBtn: ReturnType<typeof createNineSliceButton> | undefined;
         if (showBottomTutorial) {
             tutorialBtn = createNineSliceButton({
@@ -829,7 +848,11 @@ export class TitleScene extends Scene {
             });
         }
 
+        if (showBottomTutorial) slots.take('title.guide');
+
         addHostActionButtons(this, config, 'title', w / 2, h - safe.bottom - 44);
+        slots.take('title.hostActions');
+        addDecorations(this, config, 'title');
 
         // Keyboard focus parity (Tab/Arrows toggle focus ring; Enter/Space activates)
         let focusIndex = 0; // 0 = startBtn, 1 = tutorialBtn (if shown)

@@ -1757,3 +1757,21 @@ body.prod-mode #game-container {
     gap: 8px;
     flex-wrap: wrap;
 }
+
+/* Component inspector */
+.ins-tree { display: flex; flex-direction: column; gap: 4px; }
+.ins-node { border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-surface); }
+.ins-summary { display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; flex-wrap: wrap; }
+.ins-body { display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 8px 14px; }
+.ins-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ins-key { flex: 1 1 130px; min-width: 0; font-size: 12px; color: var(--studio-text-body); overflow-wrap: anywhere; }
+.ins-row > .field-input, .ins-row > .field-select, .ins-color { flex: 2 1 160px; min-width: 0; }
+.ins-color { display: flex; gap: 6px; }
+.ins-color > .field-input { flex: 1; min-width: 0; }
+.ins-count { font-size: 11px; color: var(--studio-text-body); opacity: 0.7; }
+.ins-mini { height: 26px; padding: 0 8px; }
+.ins-mini:disabled { opacity: 0.35; cursor: default; }
+.ins-adds { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.ins-issue { margin: 0; font-size: 12px; color: var(--studio-text-body); }
+.ins-issue.error { color: #f48771; }
+.level-grid { max-height: 340px; overflow-y: auto; position: relative; }

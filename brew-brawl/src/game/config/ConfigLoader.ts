@@ -28,7 +28,13 @@ import type {
     UiCopy,
     UiIconsMap,
     UiLayoutConfig,
+    ComponentSlotConfig,
+    DecorationDef,
+    MapPoint,
+    SceneAssetsConfig,
     StageMapAssets,
+    StageMapConfig,
+    TutorialVisual,
     UiVfxMap,
     UnlockRule
 } from '../types/config';
@@ -301,7 +307,115 @@ function normalizeUiVfx(rawVfx: Record<string, unknown>): UiVfxMap {
     };
 }
 
-function normalizeStageMap(raw: Record<string, unknown>): StageMapAssets {
+const MAP_ASSET_KEYS = ['door', 'floor', 'stairs', 'lampOn', 'lampOff'] as const;
+
+function normalizeMapOverride(raw: Record<string, unknown>): Partial<StageMapAssets> | undefined {
+    const out: Partial<StageMapAssets> = {};
+    for (const key of MAP_ASSET_KEYS) {
+        const value = asString(raw[key], '');
+        if (value) out[key] = value;
+    }
+    return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function asPoint(raw: unknown, x: number, y: number): MapPoint {
+    const rec = asRecord(raw);
+    return { x: asNumber(rec.x, x), y: asNumber(rec.y, y) };
+}
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+
+/** Accepts `{ assets, geometry }` and the older flat form that only listed texture keys. */
+function normalizeStageMap(raw: Record<string, unknown>): StageMapConfig {
+    const g = asRecord(raw.geometry);
+    const lamps = Array.isArray(g.lamps)
+        ? g.lamps.slice(0, 12).map((l) => asPoint(l, 0, 0))
+        : [asPoint(null, 37, 20), asPoint(null, 45, 16), asPoint(null, 53, 12)];
+    return {
+        assets: normalizeStageMapAssets(isRecord(raw.assets) ? raw.assets : raw),
+        geometry: {
+            texelScale: clamp(asNumber(g.texelScale, 4), 1, 12),
+            width: clamp(asNumber(g.width, 180), 20, 720),
+            pitch: clamp(asNumber(g.pitch, 44), 8, 640),
+            door: asPoint(g.door, 8, 11),
+            stairs: asPoint(g.stairs, 60, 47),
+            lamps,
+            landing: asPoint(g.landing, 58, 53),
+            doorstep: asPoint(g.doorstep, 30, 60),
+            stairTop: asPoint(g.stairTop, 74, 55),
+            label: asPoint(g.label, 4, 84),
+            heroScale: clamp(asNumber(g.heroScale, 3), 0.25, 12),
+            headerHeight: clamp(asNumber(g.headerHeight, 128), 96, 400),
+            panelHeight: clamp(asNumber(g.panelHeight, 268), 240, 600),
+            enterZoom: clamp(asNumber(g.enterZoom, 3.4), 1, 8),
+            depthDarken: clamp(asNumber(g.depthDarken, 0.45), 0, 1)
+        }
+    };
+}
+
+function normalizeSlots(raw: Record<string, unknown>): Record<string, ComponentSlotConfig> {
+    const out: Record<string, ComponentSlotConfig> = {};
+    for (const [id, value] of Object.entries(raw)) {
+        if (FORBIDDEN_MERGE_KEYS.has(id)) continue;
+        const rec = asRecord(value);
+        out[id] = {
+            visible: asBoolean(rec.visible, true),
+            x: clamp(asNumber(rec.x, 0), -720, 720),
+            y: clamp(asNumber(rec.y, 0), -1280, 1280),
+            scale: clamp(asNumber(rec.scale, 1), 0.3, 3)
+        };
+    }
+    return out;
+}
+
+function normalizeDecorations(raw: unknown, palette: ThemePalette): DecorationDef[] {
+    if (!Array.isArray(raw)) return [];
+    return raw.map((item, idx) => {
+        const rec = asRecord(item);
+        const scene = asString(rec.scene, 'title');
+        return {
+            id: asString(rec.id, `decoration_${idx + 1}`),
+            scene: scene === 'board' || scene === 'battle' || scene === 'result' ? scene : 'title',
+            kind: asString(rec.kind, 'image') === 'text' ? 'text' : 'image',
+            textureKey: asString(rec.textureKey, ''),
+            text: asString(rec.text, ''),
+            x: asNumber(rec.x, 360),
+            y: asNumber(rec.y, 640),
+            scale: clamp(asNumber(rec.scale, 1), 0.1, 20),
+            angle: asNumber(rec.angle, 0),
+            alpha: clamp(asNumber(rec.alpha, 1), 0, 1),
+            depth: asNumber(rec.depth, 5),
+            fontSize: clamp(asNumber(rec.fontSize, 28), 8, 160),
+            color: asString(rec.color, palette.textLight),
+            tint: asString(rec.tint, '')
+        };
+    });
+}
+
+function normalizeSceneAssets(raw: Record<string, unknown>): SceneAssetsConfig {
+    return {
+        titleBg: asString(raw.titleBg, 'bg_title'),
+        titleLogo: asString(raw.titleLogo, 'brand_logo'),
+        titleBgm: asString(raw.titleBgm, 'bgm_title'),
+        boardBg: asString(raw.boardBg, 'bg_board'),
+        boardBgm: asString(raw.boardBgm, 'bgm_board'),
+        battleBg: asString(raw.battleBg, 'bg_battle'),
+        battleBgm: asString(raw.battleBgm, 'bgm_battle')
+    };
+}
+
+/** Two entries with one id would share progress and break lookups, so later ones get a suffix. */
+function withUniqueIds<T extends { id: string }>(items: T[]): T[] {
+    const seen = new Set<string>();
+    for (const item of items) {
+        const base = item.id;
+        for (let n = 2; seen.has(item.id); n++) item.id = `${base}_${n}`;
+        seen.add(item.id);
+    }
+    return items;
+}
+
+function normalizeStageMapAssets(raw: Record<string, unknown>): StageMapAssets {
     return {
         door: asString(raw.door, ''),
         floor: asString(raw.floor, ''),
@@ -376,18 +490,17 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
             tip: 'Panduan ini bisa dibuka ulang dari beranda.'
         }
     ];
-    const tutorialSlides =
-        rawTutSlides.length >= 3
-            ? rawTutSlides.slice(0, 4).map((s, idx) => {
-                  const rec = asRecord(s);
-                  const fb = defaultTutSlides[idx];
-                  return {
-                      title: asString(rec.title, fb.title),
-                      body: asString(rec.body, fb.body),
-                      tip: asString(rec.tip, fb.tip)
-                  };
-              })
-            : defaultTutSlides;
+    const visuals: readonly TutorialVisual[] = ['order', 'cards', 'intents', 'serve'];
+    const tutorialSlides = (rawTutSlides.length > 0 ? rawTutSlides : defaultTutSlides).map((s, idx) => {
+        const rec = asRecord(s);
+        const fb = defaultTutSlides[idx];
+        return {
+            title: asString(rec.title, fb?.title ?? ''),
+            body: asString(rec.body, fb?.body ?? ''),
+            tip: asString(rec.tip, fb?.tip ?? ''),
+            visual: visuals.find((v) => v === rec.visual) ?? visuals[Math.min(idx, visuals.length - 1)]
+        };
+    });
 
     return {
         tagline: asString(rawCopy.tagline, ''),
@@ -397,6 +510,7 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
         taskBoardTitle: asString(rawCopy.taskBoardTitle, 'PESANAN'),
         taskBoardHint: asString(rawCopy.taskBoardHint, ''),
         taskProgressFormat: asString(rawCopy.taskProgressFormat, '{done}/{total}'),
+        floorLabelFormat: asString(rawCopy.floorLabelFormat, '{level}. {name}'),
         taskEnemyFormat: asString(rawCopy.taskEnemyFormat, 'Lawan {enemyName}'),
         taskHpFormat: asString(rawCopy.taskHpFormat, 'Nyawa {maxHp}'),
         taskWaveFormat: asString(rawCopy.taskWaveFormat, '{waves} Ronde'),
@@ -597,6 +711,8 @@ function normalizeUiLayout(rawLayout: Record<string, unknown>, rawCopy: Record<s
             autoEndTurnDelayMs: Math.max(150, Math.min(2000, asNumber(battle.autoEndTurnDelayMs, 450))),
             heroScale: asNumber(battle.heroScale, 1.0),
             enemyScale: asNumber(battle.enemyScale, 1.0),
+            heroX: clamp(asNumber(battle.heroX, 185), 60, 660),
+            enemyX: clamp(asNumber(battle.enemyX, 535), 60, 660),
             showCardNames: asBoolean(battle.showCardNames, true),
             showEndTurnButton: asBoolean(battle.showEndTurnButton, true),
             cardHoldMs: Math.max(200, Math.min(1200, asNumber(battle.cardHoldMs, 380)))
@@ -722,6 +838,8 @@ function normalizeTasks(rawTasks: unknown, enemies: EnemyDef[]): TaskDef[] {
     }
 
     const fallbackEnemyId = enemies[0].id;
+    const enemyIds = new Set(enemies.map((enemy) => enemy.id));
+    const knownEnemy = (id: string) => (enemyIds.has(id) ? id : fallbackEnemyId);
 
     return rawTasks.map((item, idx) => {
         const rec = asRecord(item);
@@ -733,7 +851,7 @@ function normalizeTasks(rawTasks: unknown, enemies: EnemyDef[]): TaskDef[] {
                 ? rawWaves.map((w) => {
                       const wRec = asRecord(w);
                       return {
-                          enemyId: asString(wRec.enemyId, baseEnemyId || fallbackEnemyId),
+                          enemyId: knownEnemy(asString(wRec.enemyId, baseEnemyId)),
                           hpMultiplier: Math.max(0.1, asNumber(wRec.hpMultiplier, 1)),
                           damageBonus: asNumber(wRec.damageBonus, 0),
                           healHeroPercent: Math.max(0, Math.min(100, asNumber(wRec.healHeroPercent, 0)))
@@ -741,7 +859,7 @@ function normalizeTasks(rawTasks: unknown, enemies: EnemyDef[]): TaskDef[] {
                   })
                 : [
                       {
-                          enemyId: baseEnemyId || fallbackEnemyId,
+                          enemyId: knownEnemy(baseEnemyId),
                           hpMultiplier: 1,
                           damageBonus: 0,
                           healHeroPercent: 0
@@ -795,7 +913,8 @@ function normalizeTasks(rawTasks: unknown, enemies: EnemyDef[]): TaskDef[] {
             modifiers: {
                 energyPerTurnDelta: asNumber(rawMods.energyPerTurnDelta, 0),
                 heroMaxHpDelta: asNumber(rawMods.heroMaxHpDelta, 0)
-            }
+            },
+            mapOverride: normalizeMapOverride(asRecord(rec.mapOverride))
         };
     });
 }
@@ -940,17 +1059,30 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
             heavyDamageThreshold: Math.max(1, asNumber(rawJuice.heavyDamageThreshold, 10)),
             windupZoom: Math.max(1, Math.min(2, asNumber(rawJuice.windupZoom, 1.32))),
             impactZoom: Math.max(1, Math.min(2, asNumber(rawJuice.impactZoom, 1.5))),
-            heavyHitStopMs: Math.max(0, asNumber(rawJuice.heavyHitStopMs, 130))
+            heavyHitStopMs: Math.max(0, asNumber(rawJuice.heavyHitStopMs, 130)),
+            heavyWindupMs: clamp(asNumber(rawJuice.heavyWindupMs, 420), 0, 3000),
+            heavyLungeMs: clamp(asNumber(rawJuice.heavyLungeMs, 130), 40, 1000),
+            heavyLungeScale: clamp(asNumber(rawJuice.heavyLungeScale, 2.6), 0, 5),
+            heavyShakeScale: clamp(asNumber(rawJuice.heavyShakeScale, 1.7), 0, 5),
+            heavyDim: clamp(asNumber(rawJuice.heavyDim, 0.55), 0, 1),
+            finishingHoldScale: clamp(asNumber(rawJuice.finishingHoldScale, 1.8), 1, 5)
         }
     };
 
     const uiIcons = normalizeUiIcons(asRecord(rawUi.icons));
-    const cards = normalizeCards(rawInput.cards);
-    const enemies = normalizeEnemies(rawInput.enemies, uiIcons);
-    const tasks = normalizeTasks(rawInput.tasks, enemies);
+    const cards = withUniqueIds(normalizeCards(rawInput.cards));
+    const enemies = withUniqueIds(normalizeEnemies(rawInput.enemies, uiIcons));
+    const tasks = withUniqueIds(normalizeTasks(rawInput.tasks, enemies));
+    const cardIds = new Set(cards.map((card) => card.id));
+    const taskIds = new Set(tasks.map((task) => task.id));
+    for (const task of tasks) {
+        // A level that was taken out can no longer be required by another one
+        const rule = task.unlockRule;
+        if (rule.requiredTaskIds) rule.requiredTaskIds = rule.requiredTaskIds.filter((id) => taskIds.has(id));
+    }
 
     const rawDeck = Array.isArray(rawHero.startingDeck)
-        ? rawHero.startingDeck.filter((id): id is string => typeof id === 'string')
+        ? rawHero.startingDeck.filter((id): id is string => typeof id === 'string' && cardIds.has(id))
         : cards.map((c) => c.id);
 
     const hero: HeroDef = {
@@ -1003,6 +1135,9 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
             layout: normalizeUiLayout(asRecord(rawUi.layout), asRecord(rawUi.copy), palette),
             vfx: normalizeUiVfx(asRecord(rawUi.vfx)),
             stageMap: normalizeStageMap(asRecord(rawUi.stageMap)),
+            slots: normalizeSlots(asRecord(rawUi.slots)),
+            decorations: normalizeDecorations(rawUi.decorations, palette),
+            sceneAssets: normalizeSceneAssets(asRecord(rawUi.sceneAssets)),
             hostActions: normalizeHostActions(asRecord(rawUi.hostActions)),
             copy: normalizeUiCopy(asRecord(rawUi.copy))
         },

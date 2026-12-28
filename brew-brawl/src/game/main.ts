@@ -113,6 +113,10 @@ export class BrewBrawlGameController {
             };
         }
 
+        if (playable instanceof OrderBoardScene) {
+            returnData = { focusTaskId: playable.focusTaskId };
+        }
+
         const assetUrlsChanged =
             JSON.stringify(prevConfig.assets.images) !== JSON.stringify(nextConfig.assets.images) ||
             JSON.stringify(prevConfig.assets.spritesheets) !==
@@ -268,7 +272,7 @@ export class BrewBrawlGameController {
                 enemyId: opts?.enemyId
             });
         } else {
-            this.game.scene.start(sceneKey);
+            this.game.scene.start(sceneKey, { focusTaskId: opts?.taskId });
         }
     }
 

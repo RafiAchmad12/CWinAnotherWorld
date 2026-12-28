@@ -1,5 +1,6 @@
 import { GameObjects, Input, Math as PhaserMath, Scene, TintModes } from 'phaser';
 import { formatCopy, hexToNumber } from '../config/ConfigLoader';
+import { addDecorations, applySlot, trackSlots } from '../graphics/ComponentSlots';
 import {
     createAtmosphereVignette,
     createEntityDisplay,
@@ -231,10 +232,13 @@ export class BattleScene extends Scene {
         const h = this.scale.height || config.render.logicalHeight;
         const safe = GameStore.getSafeInsets();
 
-        const hudContentH = 122;
+        const battleLayout = config.ui.layout.battle;
+        this.heroBaseX = battleLayout.heroX;
+        this.enemyBaseX = battleLayout.enemyX;
+        const hudContentH = Math.round(PhaserMath.Clamp(h * battleLayout.hudHeightRatio, 96, 200));
         const hudH = hudContentH + safe.top;
-        const stripH = 104;
-        const handContentH = Math.round(Math.min(436, Math.max(380, h * 0.30)));
+        const stripH = Math.round(PhaserMath.Clamp(h * battleLayout.stripHeightRatio, 96, 180));
+        const handContentH = Math.round(PhaserMath.Clamp(h * battleLayout.handHeightRatio, 380, 520));
         const handH = handContentH + safe.bottom;
         this.stageTopY = hudH;
         this.stageHeight = Math.max(500, h - hudH - stripH - handH);
@@ -245,7 +249,7 @@ export class BattleScene extends Scene {
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 140);
 
-        const bgmKey = task.stageOverride?.bgmKey ?? 'bgm_battle';
+        const bgmKey = task.stageOverride?.bgmKey ?? config.ui.sceneAssets.battleBgm;
         AudioManager.startBgm(this, bgmKey, config);
 
         if (!isLiveSyncRestore) {
@@ -266,6 +270,7 @@ export class BattleScene extends Scene {
         this.buildHandZone(w);
         this.buildDropZoneOverlay(w);
 
+        addDecorations(this, config, 'battle');
         this.fxLayer = this.add.container(0, 0).setDepth(30);
         this.setupHandGestureListeners();
 
@@ -331,6 +336,8 @@ export class BattleScene extends Scene {
         this.add.rectangle(w / 2, cy, w, hudH, hexToNumber(p.bgStage)).setDepth(10);
         this.add.rectangle(w / 2, hudH - 2, w, 4, hexToNumber(p.ink)).setDepth(11);
 
+        const slots = trackSlots(this, config);
+
         // Back button (>= 16dp / 32px safe inset from left border)
         const backBtn = createNineSliceButton({
             scene: this,
@@ -351,6 +358,7 @@ export class BattleScene extends Scene {
         if (backBtn.icon) backBtn.icon.setX(0);
         backBtn.container.setDepth(12);
 
+        slots.take('battle.back');
         const showTurnPill = config.ui.layout.battle.showTurnPill;
 
         // Target Pill (centered cleanly when turn pill is hidden)
@@ -378,6 +386,8 @@ export class BattleScene extends Scene {
             .setOrigin(0.5)
             .setDepth(12);
 
+        slots.take('battle.menu');
+
         // Turn Counter + Ownership Badge (optional via config; active ring shows turn visually)
         this.turnPillBg = this.add
             .rectangle(512, cy, 136, 72, hexToNumber(p.accent))
@@ -397,6 +407,7 @@ export class BattleScene extends Scene {
             .setDepth(12)
             .setVisible(showTurnPill);
 
+        slots.skip();
         // Sound Toggle (>= 16dp / 32px safe inset from right border)
         const soundKey = () =>
             GameStore.isSoundEnabled() ? config.ui.icons.soundOn : config.ui.icons.soundOff;
@@ -424,6 +435,7 @@ export class BattleScene extends Scene {
         });
         if (this.soundBtn.icon) this.soundBtn.icon.setX(0);
         this.soundBtn.container.setDepth(12);
+        slots.take('battle.sound');
     }
 
     /** Pushes the stage camera toward a point. HUD, hand and labels stay where they are. */
@@ -445,7 +457,7 @@ export class BattleScene extends Scene {
     }
 
     private setCinematic(on: boolean, duration: number): void {
-        this.tweens.add({ targets: this.stageDim, alpha: on ? 0.55 : 0, duration });
+        this.tweens.add({ targets: this.stageDim, alpha: on ? GameStore.getConfig().rules.juice.heavyDim : 0, duration });
         this.tweens.add({ targets: this.stageOverlays, alpha: on ? 0 : 1, duration: Math.round(duration * 0.6) });
         if (on) this.intentTooltipContainer.setVisible(false);
     }
@@ -471,7 +483,7 @@ export class BattleScene extends Scene {
         const stageCenterY = this.stageTopY + this.stageHeight / 2;
         this.world = this.add.container(0, 0).setDepth(0.6);
 
-        const bgKey = task.stageOverride?.bgKey ?? 'bg_battle';
+        const bgKey = task.stageOverride?.bgKey ?? config.ui.sceneAssets.battleBg;
         const hasOverrideColors = Boolean(
             task.stageOverride?.bgStageTop ||
                 task.stageOverride?.bgStageBottom ||
@@ -794,6 +806,10 @@ export class BattleScene extends Scene {
             this.intentContainer
         ];
 
+        applySlot(this, config, 'battle.heroStatus', [heroNameText, this.heroHpBar.container]);
+        applySlot(this, config, 'battle.enemyStatus', [this.enemyNameText, this.enemyHpBar.container]);
+        applySlot(this, config, 'battle.intent', [this.intentContainer]);
+
         // Optional Helper Prompt Strip (High-contrast espresso + gold border + 16px text)
         if (config.ui.layout.battle.showHelperStrip) {
             const stripY = this.stripTopY - 34;
@@ -933,6 +949,7 @@ export class BattleScene extends Scene {
             .setDepth(5.5);
         this.add.rectangle(w / 2, this.handTopY - 2, w, 4, hexToNumber(p.ink)).setDepth(6);
 
+        const slots = trackSlots(this, config);
         // Energy: one icon per point (up to four) plus a large readout
         this.energyOrbSprites = [];
         const maxOrbs = Math.max(1, this.engine.getState().maxEnergy);
@@ -955,6 +972,8 @@ export class BattleScene extends Scene {
             .setOrigin(0, 0.5)
             .setDepth(8);
 
+        slots.take('battle.energy');
+
         // End Turn stays available even with auto end, so a player can save cards on purpose
         this.endTurnBtn = createNineSliceButton({
             scene: this,
@@ -971,6 +990,8 @@ export class BattleScene extends Scene {
             }
         });
         this.endTurnBtn.container.setDepth(8).setVisible(battle.showEndTurnButton || !battle.autoEndTurn);
+
+        slots.take('battle.endTurn');
 
         // Enemy Turn Visual Lock Strip (makes Enemy Turn unmistakable & blocks double-taps visually)
         this.enemyTurnLockBanner = this.add.container(w / 2, this.handTopY + this.handHeight / 2).setDepth(26).setVisible(false);
@@ -991,6 +1012,8 @@ export class BattleScene extends Scene {
             .setOrigin(0.5);
         this.enemyTurnLockBanner.add([lockDim, lockPill, this.enemyTurnLockText]);
 
+        slots.skip();
+
         // Just-in-time Turn 1 Coach Pill (non-blocking, above action strip so cards never overlap)
         const coachBaseY = this.handTopY + 30;
         this.coachBanner = this.add.container(w / 2, coachBaseY).setDepth(27).setVisible(false);
@@ -1007,6 +1030,7 @@ export class BattleScene extends Scene {
             })
             .setOrigin(0.5);
         this.coachBanner.add([coachBg, this.coachText]);
+        slots.take('battle.coach');
         if (!prefersReducedMotion()) {
             this.tweens.add({
                 targets: this.coachBanner,
@@ -3222,7 +3246,7 @@ export class BattleScene extends Scene {
         const lungeX = reducedMotion
             ? Math.round(opts.lungeDeltaX * 0.35)
             : cinematic
-              ? opts.lungeDeltaX * 2.6
+              ? opts.lungeDeltaX * juice.heavyLungeScale
               : opts.lungeDeltaX;
         const unitY = this.heroBaseY - 20;
 
@@ -3233,9 +3257,9 @@ export class BattleScene extends Scene {
         playEntityAnim(this, opts.attackerSprite, opts.attackerKey, clip);
         // Hold the lunge back so contact lands on the frame where the art actually connects
         const sheet = config.assets.spritesheets[opts.attackerSprite.texture.key];
-        const windupMs = cinematic ? 420 : 0;
+        const windupMs = cinematic ? juice.heavyWindupMs : 0;
         const hitDelayMs = Math.max(getHitDelayMs(sheet, clip), windupMs);
-        const lungeMs = cinematic ? 130 : opts.lungeDurationMs;
+        const lungeMs = cinematic ? juice.heavyLungeMs : opts.lungeDurationMs;
 
         if (cinematic) {
             this.setCinematic(true, 180);
@@ -3269,7 +3293,7 @@ export class BattleScene extends Scene {
                 const knock = opts.knockbackDeltaX * (reducedMotion ? 0.35 : cinematic ? 2 : 1);
                 opts.defenderContainer.x = opts.defenderBaseX + Math.round(knock);
                 if (!reducedMotion) {
-                    const boost = (opts.shakeBoost ?? 1) * (cinematic ? 1.7 : 1);
+                    const boost = (opts.shakeBoost ?? 1) * (cinematic ? juice.heavyShakeScale : 1);
                     this.cameras.main.shake(juice.cameraShakeDurationMs * (cinematic ? 2.4 : 1), juice.cameraShakeIntensity * boost);
                     opts.defenderContainer.setScale(1.12, 0.86);
                     if (!cinematic) this.focusStage(opts.defenderBaseX, unitY, 1.07, 50);
@@ -3279,7 +3303,7 @@ export class BattleScene extends Scene {
                 if (freeze) opts.attackerSprite.anims.pause();
                 opts.defenderSprite.anims?.pause();
 
-                const holdMs = (cinematic ? juice.heavyHitStopMs : juice.hitStopMs) * (opts.finishing && !reducedMotion ? 1.8 : 1);
+                const holdMs = (cinematic ? juice.heavyHitStopMs : juice.hitStopMs) * (opts.finishing && !reducedMotion ? juice.finishingHoldScale : 1);
                 this.time.delayedCall(Math.min(60, holdMs), () => {
                     if (this.scene.isActive()) opts.defenderSprite.clearTint();
                 });

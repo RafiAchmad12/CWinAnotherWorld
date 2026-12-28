@@ -16,6 +16,7 @@ import {
     shiftColorNumber,
     triggerHaptic
 } from '../graphics/ThemedUI';
+import { addDecorations, trackSlots } from '../graphics/ComponentSlots';
 import { addHostActionButtons } from '../graphics/HostActions';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
@@ -49,7 +50,7 @@ export class ResultScene extends Scene {
         fadeInScene(this, config, 140);
 
         // Backdrop using the order's actual biome + warm dim overlay + vignette
-        const stageBgKey = task.stageOverride?.bgKey ?? 'bg_battle';
+        const stageBgKey = task.stageOverride?.bgKey ?? config.ui.sceneAssets.battleBg;
         createPixelSceneBackdrop(this, stageBgKey, config, {
             top: task.stageOverride?.bgStageTop,
             bottom: task.stageOverride?.bgStageBottom,
@@ -123,6 +124,8 @@ export class ResultScene extends Scene {
             receiptContainer.add(paperG);
         }
 
+        const slots = trackSlots(this, config, receiptContainer);
+
         // Header Brand Line
         const brandTxt = this.add
             .text(0, -receiptH / 2 + 34, config.meta.brandName, {
@@ -145,8 +148,11 @@ export class ResultScene extends Scene {
             })
             .setOrigin(0.5);
         receiptContainer.add([brandTxt, headerTxt]);
+        slots.take('result.brand');
 
         this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, -receiptH / 2 + 90, receiptW - 72, p.ink);
+
+        slots.skip();
 
         // Center Showcase Icon with warm aura & beveled 16-bit pedestal
         const showcaseY = -receiptH / 2 + 168;
@@ -180,6 +186,8 @@ export class ResultScene extends Scene {
             : createUnitPortrait(this, 0, showcaseY, showcaseKey, 100, config, !reducedMotion);
         receiptContainer.add([iconShadow, iconBox, iconHi, showcaseImg]);
 
+        slots.take('result.showcase');
+
         // Shift Progress Pill (Top-Left of showcase)
         const doneCount = config.tasks.filter((t) => GameStore.isTaskCompleted(t.id)).length;
         const progressStr = formatCopy(config.ui.copy.taskProgressFormat, {
@@ -203,6 +211,7 @@ export class ResultScene extends Scene {
             shadowOffset: 3
         });
         receiptContainer.add(progBadge.container);
+        slots.take('result.progress');
 
         // Angled Receipt Stamp (Top-Right) with animated slam!
         const stampLabel = result.victory
@@ -228,6 +237,7 @@ export class ResultScene extends Scene {
             .setOrigin(0.5);
         stampContainer.add([stampBorder, stampInner, stampTxt]);
         receiptContainer.add(stampContainer);
+        slots.take('result.stamp');
 
         // Headline
         const headlineStr = result.victory ? config.ui.copy.victoryTitle : config.ui.copy.defeatTitle;
@@ -243,6 +253,7 @@ export class ResultScene extends Scene {
             })
             .setOrigin(0.5);
         receiptContainer.add(headlineTxt);
+        slots.take('result.headline');
 
         const rowsTopY = showcaseY + 144;
         this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, rowsTopY, receiptW - 72, p.ink);
@@ -342,6 +353,8 @@ export class ResultScene extends Scene {
 
         this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, rowY + 8, receiptW - 72, p.ink);
 
+        slots.skip();
+
         // Rank Badge & Comment
         const rankY = Math.min(rowY + 54, receiptH / 2 - 314);
         const rankMeasure = this.add
@@ -384,6 +397,7 @@ export class ResultScene extends Scene {
             })
             .setOrigin(0.5);
         receiptContainer.add(commentTxt);
+        slots.take('result.rank');
 
         if (result.victory && GameStore.isLastResultRecord()) {
             const record = createBeveledBadge({
@@ -401,6 +415,7 @@ export class ResultScene extends Scene {
                 shadowOffset: 3
             });
             receiptContainer.add(record.container);
+            slots.take('result.record');
             if (!reducedMotion) {
                 this.tweens.add({ targets: record.container, scale: 1.08, duration: 420, yoyo: true, repeat: -1 });
             }
@@ -472,6 +487,7 @@ export class ResultScene extends Scene {
             onClick: primaryAction
         });
         receiptContainer.add(primaryBtn.container);
+        slots.take('result.primary');
 
         const secondaryBtn = createNineSliceButton({
             scene: this,
@@ -487,6 +503,7 @@ export class ResultScene extends Scene {
             onClick: secondaryAction
         });
         receiptContainer.add(secondaryBtn.container);
+        slots.take('result.secondary');
 
         // Keyboard parity (Enter/Space primary, Escape secondary/board, Tab/Arrows toggle focus)
         let focusIdx = 0;
@@ -518,7 +535,10 @@ export class ResultScene extends Scene {
             this.input.keyboard?.off('keydown', onKeyDown);
         });
 
+        const sceneSlots = trackSlots(this, config);
         const hostButtons = addHostActionButtons(this, config, 'result', w / 2, h - safe.bottom - 52, result.taskId);
+
+        sceneSlots.take('result.hostActions');
 
         // Footer Note
         if (config.ui.copy.receiptFooter && hostButtons === 0) {
@@ -536,6 +556,9 @@ export class ResultScene extends Scene {
                 .setOrigin(0.5)
                 .setDepth(5);
         }
+
+        sceneSlots.take('result.footer');
+        addDecorations(this, config, 'result');
 
         // Peak-End Thermal Receipt Entrance + Animated Stamp Slam + Victory Confetti Burst
         receiptContainer.setAlpha(0);

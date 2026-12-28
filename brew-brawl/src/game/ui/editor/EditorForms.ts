@@ -1,4 +1,5 @@
 import {
+    Blocks,
     ClipboardList,
     Image as ImageIcon,
     Palette,
@@ -24,6 +25,7 @@ import type {
     UnlockRuleType
 } from '../../types/config';
 import type { StudioSceneTarget, UnitAnimState } from '../../types/game';
+import { renderComponentInspector, type InspectorState } from './ComponentInspector';
 import { makeLucideIcon } from './lucideIcons';
 import {
     createAddRowButton,
@@ -46,7 +48,8 @@ export type EditorSectionId =
     | 'cards'
     | 'orders'
     | 'assets'
-    | 'rules';
+    | 'rules'
+    | 'components';
 
 export interface NavSectionMeta {
     id: EditorSectionId;
@@ -61,7 +64,8 @@ export const STUDIO_NAV_SECTIONS: NavSectionMeta[] = [
     { id: 'cards', label: 'Hero & Kartu', icon: Swords, defaultScene: 'BattleScene' },
     { id: 'orders', label: 'Menu & Monster', icon: ClipboardList, defaultScene: 'OrderBoardScene' },
     { id: 'assets', label: 'Gambar & Audio', icon: ImageIcon },
-    { id: 'rules', label: 'Aturan & Struk', icon: ReceiptText, defaultScene: 'ResultScene' }
+    { id: 'rules', label: 'Aturan & Struk', icon: ReceiptText, defaultScene: 'ResultScene' },
+    { id: 'components', label: 'Semua Komponen', icon: Blocks }
 ];
 
 export type UiComponentKey =
@@ -194,6 +198,9 @@ export class NonItEditorController {
         enemyIndex: 0
     };
 
+    private readonly inspector: InspectorState = { tab: 'tree', search: '', open: new Set(), slotScene: 'title' };
+    private bulkCount = 10;
+    private bulkHpStep = 3;
     private livePreviewHost: HTMLElement | null = null;
     private liveThemeSwatchHost: HTMLElement | null = null;
     private previewAnimTimer: number | null = null;
@@ -231,6 +238,12 @@ export class NonItEditorController {
     public getJsonScope(): JsonScopeBridge {
         const cfg = this.cb.getNormalized();
         switch (this.state.section) {
+            case 'components':
+                return {
+                    label: 'Seluruh Konfigurasi',
+                    extract: (root) => root,
+                    merge: (root, updated) => (isObj(updated) ? updated : root)
+                };
             case 'cards': {
                 if (this.state.heroSelected) {
                     return {
@@ -384,6 +397,26 @@ export class NonItEditorController {
                 break;
             case 'rules':
                 this.renderRulesSection(cfg);
+                break;
+            case 'components':
+                this.centerPane.appendChild(
+                    createSectionHeader(
+                        'Bongkar Pasang',
+                        'Semua Komponen Game',
+                        'Setiap bagian bisa diubah, dipindah, digandakan, atau dilepas'
+                    )
+                );
+                renderComponentInspector(
+                    {
+                        cfg,
+                        root: this.cb.getEditableRoot(),
+                        state: this.inspector,
+                        commit: (mutator) => this.cb.commitMutation(mutator),
+                        rerender: () => this.render(),
+                        jump: (scene) => this.cb.onSectionChanged('components', scene)
+                    },
+                    this.centerPane
+                );
                 break;
         }
 
@@ -2505,8 +2538,11 @@ export class NonItEditorController {
         addTile.addEventListener('click', () => this.addNewTask());
         grid.appendChild(addTile);
 
+        grid.classList.add('level-grid');
         strip.appendChild(grid);
         this.centerPane.appendChild(strip);
+        const active = grid.querySelector<HTMLElement>('.visual-tile.active');
+        if (active) grid.scrollTop = active.offsetTop - 8;
 
         const idx = this.state.taskIndex;
         const task = cfg.tasks[idx];
@@ -2557,14 +2593,14 @@ export class NonItEditorController {
                     t.menuName = val;
                 })
             ),
-            createNumberStepperField('Nomor Level', task.levelNumber, 1, 99, 1, (val) =>
+            createNumberStepperField('Nomor Level', task.levelNumber, 1, 9999, 1, (val) =>
                 this.mutateTask(idx, (t) => {
                     t.levelNumber = Math.max(1, Math.round(val));
                 })
             ),
-            createNumberStepperField('Bintang Kesulitan (1-3)', task.difficulty, 1, 3, 1, (val) =>
+            createNumberStepperField('Lampu Kesulitan', task.difficulty, 1, Math.max(1, cfg.ui.stageMap.geometry.lamps.length), 1, (val) =>
                 this.mutateTask(idx, (t) => {
-                    t.difficulty = Math.max(1, Math.min(3, Math.round(val)));
+                    t.difficulty = Math.max(1, Math.round(val));
                 })
             ),
             createNumberStepperField('Poin Hadiah (PTS)', task.rewardPoints, 0, 9999, 10, (val) =>
@@ -2573,41 +2609,21 @@ export class NonItEditorController {
                 })
             ),
             createSelectField(
-                'Lingkungan Arena Tempur (Biome)',
-                task.stageOverride?.bgKey || 'bg_battle',
-                [
-                    { value: 'bg_battle_meadow', label: 'Padang Rumput (Meadow)' },
-                    { value: 'bg_battle_forest', label: 'Hutan Magis (Mystic Forest)' },
-                    { value: 'bg_battle_barren', label: 'Tanah Gersang (Barren Lands)' },
-                    { value: 'bg_battle_volcano', label: 'Gunung Berapi (Volcano Ridge)' },
-                    { value: 'bg_battle', label: 'Interior Kafe Malam (Klasik)' }
-                ],
+                'Latar Arena Tempur',
+                task.stageOverride?.bgKey || cfg.ui.sceneAssets.battleBg,
+                [...new Set([cfg.ui.sceneAssets.battleBg, ...Object.keys(cfg.assets.images).filter((k) => k.startsWith('bg_'))])].map(
+                    (k) => ({ value: k, label: getFriendlyAssetName(k) })
+                ),
                 (val) => {
-                    const ambientMap: Record<string, string> = {
-                        bg_battle_meadow: 'breeze',
-                        bg_battle_forest: 'fireflies',
-                        bg_battle_barren: 'dust',
-                        bg_battle_volcano: 'embers',
-                        bg_battle: 'steam'
-                    };
-                    this.cb.commitMutation((d) => {
-                        const assets = this.ensureObj(d, 'assets');
-                        const imgs = this.ensureObj(assets, 'images');
-                        if (!imgs[val]) {
-                            imgs[val] = `./assets/backgrounds/${val}.png`;
-                        }
-                        const list = this.ensureArray(d, 'tasks') as TaskDef[];
-                        const cur = list[idx];
-                        if (cur) {
-                            cur.stageOverride = {
-                                ...(cur.stageOverride ?? {}),
-                                bgKey: val,
-                                ambientFx: (ambientMap[val] ?? 'steam') as NonNullable<TaskDef['stageOverride']>['ambientFx']
-                            };
-                        }
-                    });
+                    this.setStageOverride(idx, { bgKey: val });
                     this.cb.onSectionChanged('orders', 'BattleScene', { taskId: task.id });
                 }
+            ),
+            createSelectField(
+                'Suasana (Partikel)',
+                task.stageOverride?.ambientFx ?? 'none',
+                ['none', 'steam', 'breeze', 'fireflies', 'dust', 'embers'].map((v) => ({ value: v, label: v })),
+                (val) => this.setStageOverride(idx, { ambientFx: val as NonNullable<TaskDef['stageOverride']>['ambientFx'] })
             ),
             createTextField('Teks Cerita di Tiket Order', task.flavorText, (val) =>
                 this.mutateTask(idx, (t) => {
@@ -2708,9 +2724,36 @@ export class NonItEditorController {
             )
         );
 
+        const mapGrid = el('div', 'form-grid');
+        const mapKeys = [...new Set([...Object.keys(cfg.assets.images), ...Object.keys(cfg.assets.spritesheets)])];
+        const mapParts = [
+            ['door', 'Pintu'], ['floor', 'Lantai'], ['stairs', 'Anak Tangga'],
+            ['lampOn', 'Lampu Nyala'], ['lampOff', 'Lampu Mati']
+        ] as const;
+        for (const [part, label] of mapParts) {
+            mapGrid.appendChild(
+                createSelectField(
+                    label,
+                    task.mapOverride?.[part] ?? '',
+                    [
+                        { value: '', label: `Bawaan (${cfg.ui.stageMap.assets[part]})` },
+                        ...mapKeys.filter((k) => k.startsWith('map_')).map((k) => ({ value: k, label: k }))
+                    ],
+                    (val) =>
+                        this.mutateTask(idx, (t) => {
+                            const next = { ...(t.mapOverride ?? {}), [part]: val };
+                            if (!val) delete next[part];
+                            t.mapOverride = next;
+                        })
+                )
+            );
+        }
+
         controlsCol.append(
+            this.buildLevelOrderCard(cfg, idx),
             infoGrp,
             waveGrp,
+            createCollapsibleAdvanced('Tampilan Anak Tangga Level Ini', [mapGrid]),
             createCollapsibleAdvanced('Pengaturan Teknis & Syarat Level', [advGrid])
         );
         split.append(previewCol, controlsCol);
@@ -3161,13 +3204,13 @@ export class NonItEditorController {
         const cfg = this.cb.getNormalized();
         const n = cfg.tasks.length + 1;
         const id = slugifyId('task', `order_${n}`);
-        const iconKey = `menu_order_${n}`;
+        const iconKey = cfg.tasks[cfg.tasks.length - 1].menuIconKey;
         const defaultEnemyId = cfg.enemies[0]?.id ?? 'enemy_bean_grizzly';
         this.cb.commitMutation((draft) => {
             const list = this.ensureArray(draft, 'tasks') as Array<Record<string, unknown>>;
             list.push({
                 id,
-                levelNumber: n,
+                levelNumber: Math.max(...cfg.tasks.map((t) => t.levelNumber)) + 1,
                 menuName: `Menu Baru ${n}`,
                 menuIconKey: iconKey,
                 enemyId: defaultEnemyId,
@@ -3178,11 +3221,74 @@ export class NonItEditorController {
                 receiptNote: 'Disajikan hangat.',
                 unlockRule: { type: 'NONE' }
             });
-            const assets = this.ensureObj(draft, 'assets');
-            this.ensureObj(assets, 'images')[iconKey] = `./assets/items/${iconKey}.png`;
         });
         this.state.taskIndex = cfg.tasks.length;
         this.render(false);
+    }
+
+    private setStageOverride(idx: number, patch: Partial<NonNullable<TaskDef['stageOverride']>>): void {
+        this.mutateTask(idx, (t) => {
+            t.stageOverride = { ...(t.stageOverride ?? {}), ...patch };
+        });
+    }
+
+    /** Stairs follow the order of this list: move, duplicate or grow it in bulk. */
+    private buildLevelOrderCard(cfg: GameConfig, idx: number): HTMLElement {
+        const card = createGroupCard(`Susunan Tangga: anak ${idx + 1} dari ${cfg.tasks.length}`);
+        const stamp = Date.now().toString(36);
+        const apply = (change: (list: TaskDef[]) => number) => {
+            let next = idx;
+            this.cb.commitMutation((d) => {
+                const list = this.ensureArray(d, 'tasks') as TaskDef[];
+                next = change(list);
+                // Door numbers follow the stairs
+                list.forEach((t, i) => (t.levelNumber = i + 1));
+            });
+            this.state.taskIndex = next;
+            this.render();
+        };
+        const move = (to: number) =>
+            apply((list) => {
+                list.splice(to, 0, ...list.splice(idx, 1));
+                return to;
+            });
+        const up = createAddRowButton('Naik', () => move(idx - 1));
+        up.disabled = idx === 0;
+        const down = createAddRowButton('Turun', () => move(idx + 1));
+        down.disabled = idx === cfg.tasks.length - 1;
+        const copy = createAddRowButton('Gandakan', () =>
+            apply((list) => {
+                list.splice(idx + 1, 0, { ...structuredClone(list[idx]), id: `${list[idx].id}_${stamp}` });
+                return idx + 1;
+            })
+        );
+        const bulk = createAddRowButton('Tambah Banyak Level', () =>
+            apply((list) => {
+                const templates = list.slice();
+                const start = list.length;
+                for (let n = 0; n < this.bulkCount; n++) {
+                    const base = structuredClone(templates[n % templates.length]);
+                    const harder = 1 + (this.bulkHpStep / 100) * (n + 1);
+                    base.id = `task_${stamp}_${n + 1}`;
+                    base.waves = (base.waves ?? cfg.tasks[n % templates.length].waves).map((w) => ({
+                        ...w,
+                        hpMultiplier: Number(((w.hpMultiplier ?? 1) * harder).toFixed(2))
+                    }));
+                    base.unlockRule = { type: 'PREVIOUS_TASK' };
+                    list.push(base);
+                }
+                return start;
+            })
+        );
+        const row = el('div', 'ins-adds');
+        row.append(up, down, copy);
+        const grid = el('div', 'form-grid');
+        grid.append(
+            createNumberStepperField('Jumlah Level Baru', this.bulkCount, 1, 500, 1, (v) => (this.bulkCount = Math.round(v))),
+            createNumberStepperField('HP Musuh Naik per Level (%)', this.bulkHpStep, 0, 50, 1, (v) => (this.bulkHpStep = v))
+        );
+        card.append(row, grid, bulk);
+        return card;
     }
 
     private mutateEnemy(idx: number, fn: (enemy: EnemyDef) => void): void {

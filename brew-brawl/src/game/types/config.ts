@@ -100,6 +100,8 @@ export interface TaskDef {
     unlockRule: UnlockRule;
     stageOverride?: StageOverride;
     modifiers: LevelModifiers;
+    /** Map art for this level only. Unset pieces use `ui.stageMap.assets`. */
+    mapOverride?: Partial<StageMapAssets>;
 }
 
 export interface HeroDef {
@@ -193,6 +195,78 @@ export interface StageMapAssets {
     lampOff: string;
 }
 
+export interface MapPoint {
+    x: number;
+    y: number;
+}
+
+/** Where things sit on one floor, in texels of the floor art with the door on the left. Odd floors are mirrored. */
+export interface StageMapGeometry {
+    /** Logical pixels per texel. */
+    texelScale: number;
+    /** Width of a floor in texels. */
+    width: number;
+    /** Vertical distance between two floors. */
+    pitch: number;
+    door: MapPoint;
+    stairs: MapPoint;
+    /** One lamp per difficulty step. */
+    lamps: MapPoint[];
+    landing: MapPoint;
+    doorstep: MapPoint;
+    stairTop: MapPoint;
+    label: MapPoint;
+    heroScale: number;
+    headerHeight: number;
+    panelHeight: number;
+    enterZoom: number;
+    /** Darkens the backdrop with depth, 0 (off) to 1. */
+    depthDarken: number;
+}
+
+export interface StageMapConfig {
+    assets: StageMapAssets;
+    geometry: StageMapGeometry;
+}
+
+/** Moves, resizes or removes one component listed in config/componentSlots.ts. */
+export interface ComponentSlotConfig {
+    visible: boolean;
+    x: number;
+    y: number;
+    scale: number;
+}
+
+export interface DecorationDef {
+    id: string;
+    scene: 'title' | 'board' | 'battle' | 'result';
+    kind: 'image' | 'text';
+    textureKey: string;
+    text: string;
+    x: number;
+    y: number;
+    scale: number;
+    angle: number;
+    alpha: number;
+    depth: number;
+    fontSize: number;
+    color: string;
+    tint: string;
+}
+
+/** Backdrop, crest and music of each screen. */
+export interface SceneAssetsConfig {
+    titleBg: string;
+    titleLogo: string;
+    titleBgm: string;
+    boardBg: string;
+    boardBgm: string;
+    battleBg: string;
+    battleBgm: string;
+}
+
+export type TutorialVisual = 'order' | 'cards' | 'intents' | 'serve';
+
 export type HostActionPlacement = 'title' | 'result' | 'both';
 
 /** Buttons that only notify the host platform; the game never acts on them itself. */
@@ -264,6 +338,8 @@ export interface UiCopy {
     taskBoardTitle: string;
     taskBoardHint: string;
     taskProgressFormat: string;
+    /** Name under a door on the stair map: {level}, {name}. */
+    floorLabelFormat: string;
     taskEnemyFormat: string;
     taskHpFormat: string;
     taskWaveFormat: string;
@@ -360,6 +436,8 @@ export interface UiCopy {
             title: string;
             body: string;
             tip: string;
+            /** Picture above the text. */
+            visual: TutorialVisual;
         }>;
     };
 }
@@ -428,6 +506,8 @@ export interface UiLayoutConfig {
         autoEndTurnDelayMs: number;
         heroScale: number;
         enemyScale: number;
+        heroX: number;
+        enemyX: number;
         showCardNames: boolean;
         showEndTurnButton: boolean;
         cardHoldMs: number;
@@ -543,6 +623,15 @@ export interface JuiceRules {
     windupZoom: number;
     impactZoom: number;
     heavyHitStopMs: number;
+    heavyWindupMs: number;
+    heavyLungeMs: number;
+    /** Lunge and shake of a heavy blow relative to a normal one. */
+    heavyLungeScale: number;
+    heavyShakeScale: number;
+    /** How dark the room gets during the wind-up, 0 to 1. */
+    heavyDim: number;
+    /** Extra hold on the blow that ends a fight. */
+    finishingHoldScale: number;
 }
 
 export interface RulesConfig {
@@ -593,7 +682,10 @@ export interface GameConfig {
         icons: UiIconsMap;
         layout: UiLayoutConfig;
         vfx: UiVfxMap;
-        stageMap: StageMapAssets;
+        stageMap: StageMapConfig;
+        slots: Record<string, ComponentSlotConfig>;
+        decorations: DecorationDef[];
+        sceneAssets: SceneAssetsConfig;
         hostActions: HostActionsConfig;
         copy: UiCopy;
     };

@@ -16,6 +16,7 @@ import {
     shiftColorNumber,
     triggerHaptic
 } from '../graphics/ThemedUI';
+import { addDecorations } from '../graphics/ComponentSlots';
 import { canShowStageMap, StageMap } from '../graphics/StageMap';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
@@ -26,9 +27,12 @@ interface TicketEntry {
     index: number;
     unlocked: boolean;
     centerY: number;
-    container: GameObjects.Container;
-    focusRing: GameObjects.Graphics;
+    isRecommended: boolean;
+    /** Built when the ticket first scrolls into view, so long lists open fast. */
+    view?: { container: GameObjects.Container; focusRing: GameObjects.Graphics };
 }
+
+const TICKET_HEIGHT = 196;
 
 export class OrderBoardScene extends Scene {
     private listContainer!: GameObjects.Container;
@@ -58,6 +62,13 @@ export class OrderBoardScene extends Scene {
         super('OrderBoardScene');
     }
 
+    /** Level the player is looking at; kept when the Studio reloads this scene. */
+    public focusTaskId?: string;
+
+    public init(data?: { focusTaskId?: string }): void {
+        this.focusTaskId = data?.focusTaskId;
+    }
+
     public create(): void {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
@@ -70,12 +81,18 @@ export class OrderBoardScene extends Scene {
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 150);
-        AudioManager.startBgm(this, 'bgm_board', config);
+        AudioManager.startBgm(this, config.ui.sceneAssets.boardBgm, config);
+        const { boardBg } = config.ui.sceneAssets;
 
         this.maxScroll = 0;
         if (canShowStageMap(this, config)) {
-            createPixelSceneBackdrop(this, 'bg_board', config);
-            new StageMap(this, () => this.scene.start('TitleScene'));
+            createPixelSceneBackdrop(this, boardBg, config);
+            new StageMap(this, {
+                startTaskId: this.focusTaskId,
+                onExit: () => this.scene.start('TitleScene'),
+                onSelect: (taskId) => (this.focusTaskId = taskId)
+            });
+            addDecorations(this, config, 'board');
             return;
         }
 
@@ -94,7 +111,7 @@ export class OrderBoardScene extends Scene {
         this.focusedTicketIdx = -1;
 
         // 1. Backdrop + subtle atmosphere vignette
-        createPixelSceneBackdrop(this, 'bg_board', config);
+        createPixelSceneBackdrop(this, boardBg, config);
         createAtmosphereVignette(this, 13, 0.2);
 
         // 2. Header Backdrop Strip & Panel
@@ -217,7 +234,7 @@ export class OrderBoardScene extends Scene {
         soundBtn.container.setDepth(21);
 
         // 4. Scrollable Dynamic Order List (hardware-clipped via dedicated Camera viewport)
-        const cardH = 196;
+        const cardH = TICKET_HEIGHT;
         const cardGap = 20;
         let currentY = cardH / 2 + 16;
 
@@ -278,37 +295,38 @@ export class OrderBoardScene extends Scene {
             )?.id;
 
             config.tasks.forEach((task, idx) => {
-                const entry = this.buildOrderTicket(
+                this.ticketEntries.push({
                     task,
-                    idx,
-                    w / 2 - 8,
-                    currentY,
-                    cardH,
-                    task.id === nextRecommendedId
-                );
-                this.ticketEntries.push(entry);
-                this.listContainer.add(entry.container);
-
-                // Subtle staggered entrance on first load (skipped under Reduce Motion)
-                if (!reducedMotion && idx < 5) {
-                    entry.container.setAlpha(0);
-                    entry.container.setX(w / 2 - 28);
-                    this.tweens.add({
-                        targets: entry.container,
-                        x: w / 2 - 8,
-                        alpha: entry.unlocked ? 1 : 0.78,
-                        delay: idx * 35,
-                        duration: 170,
-                        ease: 'Cubic.easeOut'
-                    });
-                }
-
+                    index: idx,
+                    unlocked: GameStore.isTaskUnlocked(task, idx),
+                    centerY: currentY,
+                    isRecommended: task.id === nextRecommendedId
+                });
                 currentY += cardH + cardGap;
             });
         }
 
         const totalContentHeight = Math.max(0, currentY - cardGap + 18);
         this.maxScroll = Math.max(0, totalContentHeight - viewportHeight);
+
+        this.syncVisibleTickets();
+        if (!reducedMotion) {
+            // Subtle staggered entrance on first load
+            this.ticketEntries.slice(0, 5).forEach((entry, idx) => {
+                const container = entry.view?.container;
+                if (!container) return;
+                container.setAlpha(0).setX(w / 2 - 28);
+                this.tweens.add({
+                    targets: container,
+                    x: w / 2 - 8,
+                    alpha: entry.unlocked ? 1 : 0.78,
+                    delay: idx * 35,
+                    duration: 170,
+                    ease: 'Cubic.easeOut'
+                });
+            });
+        }
+        addDecorations(this, config, 'board');
 
         this.cameras.main.ignore(this.listContainer);
         this.listCam = this.cameras.add(0, listTop, w, viewportHeight);
@@ -386,8 +404,8 @@ export class OrderBoardScene extends Scene {
             } else if ((ev.key === 'Enter' || ev.key === ' ') && this.focusedTicketIdx >= 0) {
                 ev.preventDefault();
                 const focused = this.ticketEntries[this.focusedTicketIdx];
-                if (focused && focused.unlocked) {
-                    this.launchOrder(focused.task, focused.container);
+                if (focused?.unlocked && focused.view) {
+                    this.launchOrder(focused.task, focused.view.container);
                 }
             }
         };
@@ -433,7 +451,7 @@ export class OrderBoardScene extends Scene {
     private setFocusedTicket(index: number): void {
         this.focusedTicketIdx = index;
         for (const entry of this.ticketEntries) {
-            entry.focusRing.setVisible(entry.index === index);
+            entry.view?.focusRing.setVisible(entry.index === index);
         }
         const focused = this.ticketEntries[index];
         if (!focused || this.maxScroll <= 0) return;
@@ -445,8 +463,23 @@ export class OrderBoardScene extends Scene {
         }
     }
 
+    private syncVisibleTickets(): void {
+        const margin = 220;
+        for (const entry of this.ticketEntries) {
+            const inView =
+                entry.centerY > this.scrollY - margin && entry.centerY < this.scrollY + this.viewportHeight + margin;
+            if (inView && !entry.view) {
+                entry.view = this.buildOrderTicket(entry, this.scale.width / 2 - 8, TICKET_HEIGHT);
+                entry.view.focusRing.setVisible(entry.index === this.focusedTicketIdx);
+                this.listContainer.add(entry.view.container);
+            }
+            entry.view?.container.setVisible(inView);
+        }
+    }
+
     private applyScroll(nextScroll: number): void {
         this.scrollY = Math.max(0, Math.min(this.maxScroll, nextScroll));
+        this.syncVisibleTickets();
         if (this.listCam) {
             this.listCam.scrollY = this.scrollY;
         }
@@ -513,14 +546,8 @@ export class OrderBoardScene extends Scene {
         return g;
     }
 
-    private buildOrderTicket(
-        task: TaskDef,
-        index: number,
-        centerX: number,
-        centerY: number,
-        height: number,
-        isRecommended: boolean
-    ): TicketEntry {
+    private buildOrderTicket(entry: TicketEntry, centerX: number, height: number): NonNullable<TicketEntry['view']> {
+        const { task, index, centerY, isRecommended } = entry;
         const config = GameStore.getConfig();
         const p = config.theme.palette;
         const font = resolveFontFamily(config);
@@ -819,13 +846,6 @@ export class OrderBoardScene extends Scene {
             });
         }
 
-        return {
-            task,
-            index,
-            unlocked: isUnlocked,
-            centerY,
-            container,
-            focusRing
-        };
+        return { container, focusRing };
     }
 }

@@ -23,6 +23,14 @@ export function initDemoBar(
     api: BrewBrawlApi,
     onLayoutResize?: (metrics: ViewportMetrics) => void
 ): DemoBarHandle {
+    // Typing in a Studio field must stay there: the game reads Space, Enter and arrows from the window
+    for (const type of ['keydown', 'keyup']) {
+        document.addEventListener(type, (ev) => {
+            const target = ev.target as HTMLElement | null;
+            if (target?.matches?.('input, textarea, select')) ev.stopPropagation();
+        });
+    }
+
     const bar = document.getElementById('demo-bar');
     const configTitleEl = document.getElementById('demo-config-title');
     const navRail = document.getElementById('editor-nav-rail');

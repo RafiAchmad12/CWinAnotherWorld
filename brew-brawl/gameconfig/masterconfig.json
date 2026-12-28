@@ -1228,11 +1228,61 @@
       "charge": "vfx_charge"
     },
     "stageMap": {
-      "door": "map_door",
-      "floor": "map_floor",
-      "stairs": "map_stairs",
-      "lampOn": "map_lamp_on",
-      "lampOff": "map_lamp_off"
+      "assets": {
+        "door": "map_door",
+        "floor": "map_floor",
+        "stairs": "map_stairs",
+        "lampOn": "map_lamp_on",
+        "lampOff": "map_lamp_off"
+      },
+      "geometry": {
+        "texelScale": 4,
+        "width": 180,
+        "pitch": 44,
+        "door": {
+          "x": 8,
+          "y": 11
+        },
+        "stairs": {
+          "x": 60,
+          "y": 47
+        },
+        "lamps": [
+          {
+            "x": 37,
+            "y": 20
+          },
+          {
+            "x": 45,
+            "y": 16
+          },
+          {
+            "x": 53,
+            "y": 12
+          }
+        ],
+        "landing": {
+          "x": 58,
+          "y": 53
+        },
+        "doorstep": {
+          "x": 30,
+          "y": 60
+        },
+        "stairTop": {
+          "x": 74,
+          "y": 55
+        },
+        "label": {
+          "x": 4,
+          "y": 84
+        },
+        "heroScale": 3,
+        "headerHeight": 128,
+        "panelHeight": 268,
+        "enterZoom": 3.4,
+        "depthDarken": 0.45
+      }
     }
   },
   "rules": {

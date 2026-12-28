@@ -85,11 +85,8 @@ function addIconOrBadge(
 
 function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
     const tutSlides = config.ui.copy.tutorialUi.slides;
-    const slides: TutorialSlide[] = [
+    const slides: Pick<TutorialSlide, 'renderVisual'>[] = [
         {
-            title: tutSlides[0]?.title ?? '',
-            body: tutSlides[0]?.body ?? '',
-            tip: tutSlides[0]?.tip ?? '',
             renderVisual: (scene, container, cfg, font) => {
                 const p = cfg.theme.palette;
                 const task = cfg.tasks[0];
@@ -162,9 +159,6 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
             }
         },
         {
-            title: tutSlides[1]?.title ?? '',
-            body: tutSlides[1]?.body ?? '',
-            tip: tutSlides[1]?.tip ?? '',
             renderVisual: (scene, container, cfg, font, reducedMotion) => {
                 const p = cfg.theme.palette;
                 const icons = cfg.ui.icons;
@@ -250,9 +244,6 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
             }
         },
         {
-            title: tutSlides[2]?.title ?? '',
-            body: tutSlides[2]?.body ?? '',
-            tip: tutSlides[2]?.tip ?? '',
             renderVisual: (scene, container, cfg, font, reducedMotion) => {
                 const p = cfg.theme.palette;
                 const icons = cfg.ui.icons;
@@ -326,9 +317,6 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
             }
         },
         {
-            title: tutSlides[3]?.title ?? '',
-            body: tutSlides[3]?.body ?? '',
-            tip: tutSlides[3]?.tip ?? '',
             renderVisual: (scene, container, cfg, font) => {
                 const p = cfg.theme.palette;
                 const icons = cfg.ui.icons;
@@ -390,7 +378,14 @@ function buildTutorialSlides(config: GameConfig): TutorialSlide[] {
             }
         }
     ];
-    return slides.slice(0, Math.max(1, tutSlides.length));
+    // The four pictures above are parts: each configured slide picks the one it needs
+    const pictures = { order: 0, cards: 1, intents: 2, serve: 3 } as const;
+    return tutSlides.map(({ title, body, tip, visual }) => ({
+        title,
+        body,
+        tip,
+        renderVisual: slides[pictures[visual]].renderVisual
+    }));
 }
 
 export function openTutorialModal(

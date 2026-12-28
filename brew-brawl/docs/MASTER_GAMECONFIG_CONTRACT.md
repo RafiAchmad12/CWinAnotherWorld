@@ -190,6 +190,30 @@ Setiap item di `tasks[]` mewakili 1 tiket pesanan / level pada Order Board (otom
 
 ---
 
+### 4.9 Komponen Bongkar Pasang
+
+Semua bagian game dapat diubah, ditambah, atau dilepas dari JSON dan dari Studio (menu **Semua Komponen**). Semua field di bawah opsional; bila kosong dipakai nilai bawaan.
+
+| Field | Fungsi |
+| --- | --- |
+| `ui.slots.<id>` | `{visible, x, y, scale}` untuk memindah, mengubah ukuran, atau melepas satu elemen layar. Daftar id: `src/game/config/componentSlots.ts`. Komponen wajib (tombol mulai, panel level, nyawa, niat, energi, akhiri giliran, tombol utama struk) tidak bisa disembunyikan. |
+| `ui.decorations[]` | Gambar atau teks bebas di layar `title`, `board`, `battle`, atau `result`. |
+| `ui.sceneAssets` | Latar, lambang, dan musik tiap layar. |
+| `ui.stageMap.assets` / `.geometry` | Gambar dan ukuran peta tangga (jarak antar lantai, posisi pintu, lampu, hero, panel). Bentuk lama yang datar tetap dibaca. |
+| `tasks[].mapOverride` | Pintu, lantai, tangga, atau lampu khusus satu level. |
+| `ui.copy.floorLabelFormat` | Nama di bawah pintu: `{level}`, `{name}`. |
+| `ui.copy.tutorialUi.slides[].visual` | `order`, `cards`, `intents`, `serve`. Jumlah slide bebas. |
+| `ui.layout.battle.heroX` / `enemyX` | Posisi petarung. |
+| `rules.juice.heavy*`, `finishingHoldScale` | Waktu dan kekuatan animasi serangan berat. |
+
+**Jumlah level tidak dibatasi.** Anak tangga mengikuti urutan `tasks[]`; hanya lantai di sekitar layar yang digambar. Di Studio, menu **Menu & Level** menyediakan naik, turun, gandakan, dan tambah banyak level.
+
+**Sambungan yang putus diperbaiki otomatis:** ID ganda diberi akhiran, kartu yang tidak ada dilewati dari dek, monster yang tidak ada diganti monster pertama. Tab **Periksa** di Studio menjelaskan masalahnya, termasuk level yang tidak akan pernah terbuka.
+
+> Di server dev, tombol **Simpan** menulis langsung ke `gameconfig/masterconfig.json`.
+
+---
+
 ## 5. Kontrak Output Game Events & `window.BrewBrawl` API (Pure I/O)
 
 Engine memancarkan event melalui Phaser `EventBus` internal (`InternalEvents` / `subscribeGameOutput`) dan DOM event `window.dispatchEvent(new CustomEvent('brew-brawl:output', { detail }))`:

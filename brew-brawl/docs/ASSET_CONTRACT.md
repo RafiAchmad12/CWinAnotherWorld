@@ -73,7 +73,7 @@ Kunci seperti `hero_barista`, `portal_isekai`, dan `bg_battle_meadow` tetap mema
 
 - File 404 atau rusak: engine menggambar pengganti dan game tetap berjalan.
 - File lambat: tetap dimuat, tidak dianggap hilang.
-- Gambar peta tidak lengkap: layar pilih level kembali ke daftar tiket.
+- Bagian peta yang hilang dilewati saja; hanya bila gambar pintu tidak ada, layar pilih level kembali ke daftar tiket.
 - Uji dengan `?fallback=1`.
 
 ## 6. Mengganti aset sendiri

@@ -19,6 +19,12 @@
 - All visuals, layout tokens, rules, copywriting, cards, enemies, tasks, and ranks must be read from the active `GameConfig` resolved out of `gameconfig/masterconfig.json` (single unified Cafe-themed master JSON fusing Cafe + Ramen items/monsters, with optional `?configUrl=...`, `?demo=0|1`, and runtime hot-swap via `window.BrewBrawl`).
 - **Fallback-First Asset Loading**: Every image, 9-slice UI texture, font, and audio key referenced in `assets` must gracefully fall back to procedurally generated pixel-art/CanvasTextures or Web Audio 8-bit synthesis if external files are absent or fail to load. Never let missing files crash WebView.
 
+### Modular Component Rule (standing)
+- **Every part of the game is a plug-and-unplug component** that can be edited, added or removed from JSON and from the Studio editor. New features are not done until both work.
+- On-screen elements get an entry in `src/game/config/componentSlots.ts` and go through `applySlot`/`trackSlots` (`src/game/graphics/ComponentSlots.ts`).
+- New config fields need a default in `ConfigLoader.ts`; removing any component (or leaving a dangling id) must never crash. Report broken links in `ConfigAudit.ts`.
+- Content lists have no fixed length: the stair map must stay smooth with 100+ levels (only nearby floors are drawn).
+
 ## 4. Git Workflow (Conventional Commits)
 - **Auto-commit every completed, verified change** using standard Conventional Commits prefixes (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`, `test:`, `style:`) with a concise imperative description.
 - Always run `npx tsc --noEmit` and `npm run build-nolog` before committing code changes.

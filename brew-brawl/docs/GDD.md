@@ -111,3 +111,5 @@ Serangan pemain dengan damage `juice.heavyDamageThreshold` ke atas atau yang dig
 
 - **Akses**: `http://localhost:8080/` membuka **Dev Studio Workbench** dengan 6 area terkategorikan (**Identitas, Portal & Teks** dengan sub-tab *Brand / Portal & Maskot / Teks per Layar*; **Tema, Font & UI** dengan sub-tab *Palet / Tipografi Judul vs Deskripsi / Inspektor Komponen 9-Slice*; **Hero & Kartu**; **Menu & Monster**; **Galeri Gambar & Audio** dengan filter 6 kategori & pencarian; **Aturan & Struk**).
 - **Mode Produksi**: `?demo=0` atau tombol **`Mode Produksi`** menyembunyikan seluruh Studio chrome untuk pratinjau layar penuh `9:16` dengan background selaras `render.backgroundColor`.
+
+**Semua komponen bongkar pasang.** Menu **Semua Komponen** menjangkau seluruh config (cari, ubah, gandakan, urutkan, lepas), **Susunan Layar** memindah atau melepas elemen tiap layar, dan **Periksa** menandai sambungan yang putus. Jumlah level bebas: tangga memanjang mengikuti daftar level (diuji 150). Rincian field: `MASTER_GAMECONFIG_CONTRACT.md` bagian 4.9.

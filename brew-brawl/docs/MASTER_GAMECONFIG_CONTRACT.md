@@ -132,7 +132,7 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
   - UI, Kartu & Portal: `ui_btn_primary`, `ui_btn_secondary`, `ui_btn_endturn`, `ui_btn_hud`, `ui_panel`, `ui_card_frame`, `ui_card_sheet`, `ui_receipt_paper`, `portal_isekai`
   - Entitas & Menu: key `hero.spriteKey`, `hero.portraitKey`, `enemies[].spriteKey`, `tasks[].menuIconKey`, `cards[].iconKey`
   - Ikon Sistem: `intent_attack`, `intent_heavy`, `intent_block`, `icon_energy`, `icon_shield`, `icon_buff`, `icon_sound_on`, `icon_sound_off`, `icon_back`, `icon_star_filled`, `icon_star_empty`, `icon_check`
-- `spritesheets` (opsional): `{ [key]: { url, frameWidth, frameHeight, animations: { idle, attack, hit, dead } } }` (terdaftar untuk `hero_barista` dan semua 5 monster `enemy_*`).
+- `spritesheets` (opsional): `{ [key]: { url, frameWidth, frameHeight, displayScale?, anchorY?, animations: { [klip]: { start, end, frameRate, repeat, hitFrame? } } } }`, klip karakter: `idle, attack, heavy, guard, hit, dead, cast, cheer, walk, wave` (terdaftar untuk `hero_barista` dan semua 5 monster `enemy_*`).
 - `pixelFallbacks` (opsional): `{ customPalette?: Record<string, string>, sprites?: Record<string, string[]> }` agar klien bisa menaruh pixel matrix kustom langsung di JSON saat menambah monster/level baru tanpa file PNG.
 - Key audio standar: `bgm_title`, `bgm_board`, `bgm_battle`, `sfx_ui_tap`, `sfx_card_play`, `sfx_hit`, `sfx_enemy_hit`, `sfx_block`, `sfx_buff`, `sfx_heal`, `sfx_serve`, `sfx_victory`, `sfx_defeat`.
 - `audioSettings`: `{ enabledByDefault, bgmEnabled, bgmVolume, sfxVolume, synthFallbackPreset }` (`synthFallbackPreset`: `"lofi_cafe" | "taiko_dojo" | "arcade_bright"`). `AudioManager` juga memetakan alias SFX otomatis (`sfx_heavy_hit`, `sfx_card_draw`, `sfx_wave_clear`, `sfx_stamp`, `sfx_portal`, dll.) serta *ducking* BGM untuk SFX penting.
@@ -140,14 +140,18 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
 ### 4.4 `ui` (`components`, `icons`, `layout`, `copy`)
 - **`ui.components`**:
   - `primaryButton`, `secondaryButton`, `endTurnButton`, `hudButton`, `panel`, `cardFrame`, `receiptPaper` (masing-masing mendefinisikan `textureKey`, `nineSlice: { left, right, top, bottom }`, `textColor`, `strokeColor`, `strokeThickness`, `fontSize`, `readyBgTint`, dan `states`: `idleTint`, `hoverTint`, `pressedTint`, `pressedScale`, `idleScale`, `hoverScale`, `disabledAlpha`)
-  - `cardSheet`: `{ enabled, textureKey, cellWidth, cellHeight, cols, rows, categoryFrames: { ATTACK, DEFEND, UTILITY, BUFF } }` untuk frame kartu portrait *Balatro* (`card_textures_sheet.png`).
+  - `cardSheet`: `{ enabled, textureKey, cellWidth, cellHeight, cols, rows, categoryFrames: { ATTACK, DEFEND, UTILITY, BUFF }, bakedLayout }` untuk frame kartu portrait *Balatro* (`card_textures_sheet.png`).
 - **`ui.icons`**:
   - Mapping slot ikon UI agar nama key logis ikon sistem pun dapat diganti dari JSON:
     `{ energy, shield, buff, soundOn, soundOff, back, starFilled, starEmpty, check, intentAttack, intentHeavy, intentBlock }`.
 - **`ui.layout`**:
   - `title`: `{ showPortalRing, showMicroGuide, showGuideAsIcon, sparkleCount, portalSheetKey, portalFrameWidth, portalFrameHeight, portalFrameCount, portalGlowColor, mascot: { enabled, interactive, assetMode, spriteKeyOverride, showAura, auraColor, idleBobPx, idleBobMs, tapBounceScale, autoCollapseMs, tapSfxKey, idleHintText, quotes } }`
-  - `orderBoard`: `{ enableOrderBoard, showDifficultyStars, showEnemyPreview, showRewardPoints, minimalTickets }`
+  - `orderBoard`: `{ enableOrderBoard, showDifficultyStars, showEnemyPreview, showRewardPoints, minimalTickets, view: "list" | "stairs" }` (`list` bila kosong)
+  - `result`: `{ showScoreBreakdown }`
   - `battle`: `{ hudHeightRatio, stageHeightRatio, stripHeightRatio, handHeightRatio, handMode: "fan" | "grid", handColumns, fanCardScale, fanSpacingPx, fanArchDropPx, fanAngleStep, fanInspectLiftPx, fanInspectScale, showHelperStrip, showTurnPill, showCoachBanner, showPileButtons, simpleCardFaces, cardPlayMode: "instant" | "inspect", autoEndTurn, autoEndTurnDelayMs, heroScale, enemyScale }` *(default saat ini: `hudHeightRatio: 0.09`, `stageHeightRatio: 0.51`, `stripHeightRatio: 0.08`, `handHeightRatio: 0.32`, `cardPlayMode: "instant"`, `autoEndTurn: true`, `autoEndTurnDelayMs: 280`)*
+- **`ui.stageMap`**: `{ door, floor, stairs, lampOn, lampOff }`, kunci gambar untuk tampilan tangga. Bila ada yang tidak termuat, layar kembali ke daftar tiket.
+- **`ui.vfx`**: kunci sheet efek, termasuk `heavy` dan `charge` untuk serangan berat.
+- **`ui.hostActions`**: `{ enabled, items: [{ id, label, placement: "title" | "result" | "both" }] }`, maksimal 2 tombol per layar, **mati secara bawaan**. Tombol hanya memancarkan `host:action`; game tidak pernah mengurus voucher, saldo, atau pembayaran.
 - **`ui.copy`**:
   - 100% seluruh string dan format template UI (bawaan penuh Bahasa Indonesia):
     - Title: `tagline`, `portalInviteQuote`, `portalTapHint`, `startButton`, `tutorialButton`, `microGuide` (`[{ step, label }]`)
@@ -159,14 +163,16 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
 - **`rules`**:
   - `maxEnergyPerTurn`, `handSize`, `maxHandSize`, `resetBlockEachTurn`, `resetEnemyBlockEachTurn`, `discardRemainingHandOnEndTurn`
   - `scoring`: `{ useTaskRewardAsBase, fallbackBaseScore, hpBonusPerPoint, turnPenaltyPerTurn, blockBonusPerPoint, minScore }`
-  - `juice`: `{ hitStopMs, cameraShakeIntensity, cameraShakeDurationMs, knockbackPx, cardPlayAnimMs, enemyTurnDelayMs, hitFlashColor, hapticsEnabled }` *(default pacing 90 detik: `hitStopMs: 40`, `cameraShakeDurationMs: 90`, `cardPlayAnimMs: 110`, `enemyTurnDelayMs: 220`)*
+  - `juice`: `{ hitStopMs, cameraShakeIntensity, cameraShakeDurationMs, knockbackPx, cardPlayAnimMs, enemyTurnDelayMs, hitFlashColor, hapticsEnabled, heavyCinematic, heavyDamageThreshold, windupZoom, impactZoom, heavyHitStopMs }` *(default pacing 90 detik: `hitStopMs: 40`, `cameraShakeDurationMs: 90`, `cardPlayAnimMs: 110`, `enemyTurnDelayMs: 220`)*
 - **`hero`**: `{ id, name, role, maxHp, spriteKey, portraitKey?, weaponName, startingDeck: string[] }` (`portraitKey` opsional menunjuk sprite key-art statis non-gameplay pada layar Portal)
-- **`cards[]`**: `{ id, name, category: "ATTACK" | "DEFEND" | "UTILITY", cost, iconKey, shortLabel, description, sfxKey?, effects: CardEffect[] }`
+- **`cards[]`**: `{ id, name, category: "ATTACK" | "DEFEND" | "UTILITY", cost, iconKey, shortLabel, description, sfxKey?, frameIndex?, effects: CardEffect[] }`
   - `CardEffect.type` dibatasi pada 5 tipe inti: `"DAMAGE" | "BLOCK" | "HEAL" | "BUFF_NEXT_ATTACK_MULTIPLIER" | "DRAW"`
 - **`enemies[]`**: `{ id, name, title, maxHp, spriteKey, dropItemId, dropItemName, attackSfxKey?, blockSfxKey?, intentPattern?: "SEQUENTIAL" | "RANDOM", intentLoop: EnemyIntent[] }`
   - `EnemyIntent.type` dibatasi pada 3 tipe inti: `"ATTACK" | "HEAVY_ATTACK" | "BLOCK"` (masing-masing mendukung custom `iconKey` dan `label`).
 
 ### 4.6 `tasks[]` (Dynamic Level & Order Board)
+`tutorialUi.slides` menerima 3 atau 4 langkah. `meta.saveProgress` menyimpan progres di perangkat pemain.
+
 Setiap item di `tasks[]` mewakili 1 tiket pesanan / level pada Order Board (otomatis mendukung scroll jika jumlah level > 3):
 - Format dasar (`enemyId`): langsung bertarung melawan 1 monster.
 - Format lanjutan (`waves[]`): bertarung melawan beberapa monster beruntun dalam 1 shift, tiap wave mendukung `{ enemyId, hpMultiplier?, damageBonus?, healHeroPercent? }`.
@@ -179,7 +185,7 @@ Setiap item di `tasks[]` mewakili 1 tiket pesanan / level pada Order Board (otom
 - `defeatRank`: `{ title, comment }`.
 
 ### 4.8 Status Aset Fisik (`public/assets/`) vs Auto-Fallback
-- **Sudah tersedia di disk (PNG / Spritesheet / Font)**: seluruh background (`bg_title`, `bg_board`, `bg_battle` + 4 biome `meadow/forest/barren/volcano`), `brand_logo`, hero static + portrait + 4-state spritesheet, seluruh 5 monster static + 4-state spritesheets, 5 ikon menu, 6 ikon kartu, 3 ikon intent, 9 ikon UI, 7 frame 9-slice, `card_textures_sheet.png`, `portal_isekai_sheet.png`, serta font `Fredoka` (`Regular`/`Bold`), `Nunito` (`Regular`/`Bold`), dan `Silkscreen` (`Regular`/`Bold`).
+- **Sudah tersedia di disk**: semua gambar dan font. Daftar dan ukuran: [ASSET_CONTRACT.md](ASSET_CONTRACT.md).
 - **Masih memakai Auto-Fallback**: direktori `audio/` (otomatis jatuh ke Web Audio 8-bit synthesizer sesuai `audioSettings.synthFallbackPreset`).
 
 ---
@@ -191,6 +197,7 @@ Engine memancarkan event melalui Phaser `EventBus` internal (`InternalEvents` / 
 - `config:swapped`: `{ configId, presetKey, taskCount }`
 - `shift:started`: `{ configId, taskId, menuName, waveCount }`
 - `turn:ended`: `{ configId, taskId, turn, waveIndex, heroHp, heroMaxHp, enemyHp, enemyMaxHp }`
+- `host:action`: `{ configId, actionId, source: "title" | "result", taskId? }`, dipancarkan saat tombol `ui.hostActions` diketuk.
 - `shift:completed`: `{ configId, taskId, menuName, enemyNames, victory, wavesCleared, totalWaves, turns, heroHpRemaining, heroMaxHp, heroHpRatio, totalDamageDealt, totalDamageBlocked, cardsPlayed, durationMs, score, rankTitle, rankComment, receiptNote, completedTaskIds, completedTaskCount, totalTasks, allTasksCompleted, endedAt }`
   - `heroHpRatio`: rasio sisa HP (`0..1`) dengan presisi 4 desimal.
   - `durationMs`: durasi sesi pertarungan dalam milidetik (untuk *tie-breaker* leaderboard / analitik).

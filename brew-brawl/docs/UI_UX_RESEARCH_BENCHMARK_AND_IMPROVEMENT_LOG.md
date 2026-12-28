@@ -175,3 +175,19 @@ Berikut daftar perbaikan terstruktur yang siap dieksekusi pada sprint berikutnya
 1. **Sprint 1 (P0)**: Pasang font pixel di `public/assets/fonts/` → Terapkan `Hukum Hitbox ≥ 88px` di seluruh tombol/ikon interaktif → Perbaiki 3 pasangan kontras WCAG di `masterconfig.json` & scene.
 2. **Sprint 2 (P1)**: Perbaiki gerigi struk `ResultScene` + seragamkan tombol 9-slice di `OrderBoardScene` + tambahkan *trailing HP damage bar*, *energy overflow guard*, dan *haptic hook* opsional.
 3. **Sprint 3 (P2)**: Tambahkan *score count-up*, *Best Rank* di Order Board, *damage preview* di stage saat inspect kartu, dan animasi diagram tutorial.
+
+---
+
+## Bagian 5: Perombakan Dungeon Chibi (2026-12-28)
+
+| Masalah | Perubahan |
+|---|---|
+| Teks di layar 360 px terlalu kecil | Teks penting minimal 22 px logis, angka energi dan skor lebih besar |
+| Pilih level terasa seperti daftar admin | Tangga dungeon dengan pintu, ksatria berjalan ke pintu pilihan |
+| Semua serangan terasa sama | Serangan berat punya ancang-ancang, zoom, benturan, dan jeda beku |
+| Kartu mirip satu sama lain | Enam warna bingkai, satu per kartu |
+| Skor tidak dijelaskan | Rincian skor di struk, tanda rekor baru, saran saat kalah |
+| Progres hilang saat dimuat ulang | Tersimpan di perangkat per `configId` |
+| Aset lambat dianggap hilang | Aset lambat tetap ditunggu, gambar cadangan hanya untuk file yang gagal |
+
+**Belum terbukti:** apakah pelanggan baru paham tanpa bantuan. Uji dengan lima orang, catat waktu ke kartu pertama, jumlah yang selesai satu pintu, dan apakah mereka bisa menjelaskan niat musuh.

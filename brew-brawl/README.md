@@ -1,6 +1,6 @@
 # Brew Brawl
 
-Minigame deckbuilder turn-based 2D bergaya **16-bit pixel art** (*Phaser `4.0.0` "Caladan" + TypeScript + Vite*), berorientasi **mobile-first `9:16` (`720 × 1280`)** dan bersifat **100% agnostik / data-driven** melalui satu berkas konfigurasi [gameconfig/masterconfig.json](gameconfig/masterconfig.json).
+Minigame deckbuilder turn-based 2D bergaya **pixel art 8-bit chibi** (*Phaser `4.0.0` "Caladan" + TypeScript + Vite*), berorientasi **mobile-first `9:16` (`720 × 1280`)** dan bersifat **100% agnostik / data-driven** melalui satu berkas konfigurasi [gameconfig/masterconfig.json](gameconfig/masterconfig.json).
 
 ---
 

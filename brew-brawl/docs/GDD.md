@@ -1,6 +1,6 @@
 # Game Design Document (GDD) — Brew Brawl Engine
 
-> **Versi**: `1.4.0` (`2026-12-23` — Mode Kasual 3 Detik, Pacing 90 Detik, Kontras Apple HIG, Polish Aset/Audio & Stabilitas Scene) • **Engine**: Phaser `4.0.0` ("Caladan") + TypeScript + Vite  
+> **Versi**: `2.0.0` (`2026-12-28`, dungeon chibi) • **Engine**: Phaser `4.0.0` ("Caladan") + TypeScript + Vite  
 > **Target Layar**: Mobile Portrait `9:16` (`720 × 1280` logis, `Phaser.Scale.FIT`) • **Scope**: *Pure Playable Minigame* (Input JSON → Output Gameplay/Events; tanpa ekonomi/wallet/IAP)  
 > **Dokumen Terkait**: [MASTER_GAMECONFIG_CONTRACT.md](MASTER_GAMECONFIG_CONTRACT.md) • [ASSET_CONTRACT.md](ASSET_CONTRACT.md) • [AUDIT_REPORT.md](AUDIT_REPORT.md) • [UI_UX_SIMPLIFICATION_DEVPLAN.md](UI_UX_SIMPLIFICATION_DEVPLAN.md) • [UI_UX_RESEARCH_BENCHMARK_AND_IMPROVEMENT_LOG.md](UI_UX_RESEARCH_BENCHMARK_AND_IMPROVEMENT_LOG.md)
 
@@ -9,7 +9,7 @@
 ## 1. High Concept & Arsitektur Agnostik
 **Brew Brawl** adalah *turn-based deckbuilder mini-game engine* berorientasi **satu tangan di ponsel (`30–90 detik/sesi`)**. Seluruh tema, nama brand, karakter, kartu, musuh, arena biome, palet, komponen UI 9-slice, tipografi ganda, dan copywriting (bawaan **100% Bahasa Indonesia**) dikendalikan penuh oleh [gameconfig/masterconfig.json](../gameconfig/masterconfig.json).
 
-- **Estetika**: 16-bit pixel art *pixel-crisp* dengan tombol taktil & frame kartu *Balatro* (`71 × 95 px`) serta kipas kartu melengkung (*Fan Hand*) *icon-over-text*.
+- **Estetika**: pixel art 8-bit resolusi rendah, karakter chibi, dungeon bawah tanah biru dengan cahaya pintu hijau. Aturan gaya: [ASSET_CONTRACT.md](ASSET_CONTRACT.md).
 - **100% Agnostik & Fallback-First**: Tidak ada string domain, warna hex, atau path aset tertanam di `src/`. Jika berkas PNG/WAV/TTF belum ada, engine otomatis merender sprite piksel deterministik & audio 8-bit Web Audio tanpa crash.
 
 ---
@@ -18,17 +18,20 @@
 
 ```mermaid
 flowchart LR
-    T["1. Beranda Portal\n(TitleScene)\nPortal + Maskot Interaktif"] -->|"Ketuk Portal / MULAI MAIN"| O["2. Daftar Pesanan\n(OrderBoardScene)\nTiket Menu Ringkas"]
-    O -->|"Ketuk BURU! / ULANGI"| B["3. Arena Tempur\n(BattleScene)\nFan Hand + Biome Dinamis"]
-    B -->|"Nyawa Musuh = 0\n(Animasi Saji)"| R["4. Struk Pesanan\n(ResultScene)\n3 Metrik Utama + Rank"]
-    R -->|"PESANAN BERIKUTNYA / LAIN"| O
-    B -->|"Nyawa Hero = 0"| R
+    T["1. Gerbang (TitleScene)"] -->|"TURUN KE DUNGEON"| O["2. Tangga Dungeon (OrderBoardScene)"]
+    O -->|"Pilih pintu, MASUK"| B["3. Arena (BattleScene)"]
+    B -->|"Musuh kalah, bahan diracik"| R["4. Struk (ResultScene)"]
+    R -->|"PINTU BERIKUTNYA"| B
+    R -->|"KE TANGGA"| O
+    B -->|"Nyawa habis"| R
 ```
 
-1. **Beranda Portal (`TitleScene`)**: Tipografi judul utama bersih, portal dimensi beranimasi, serta **Maskot Interaktif** (`...` → gelembung dialog saat diketuk), tombol utama **`MULAI MAIN`**, tombol **`PANDUAN`** (*modal 4 langkah opsional*), dan kontrol Suara.
-2. **Daftar Pesanan (`OrderBoardScene`)**: Daftar tiket (*scrollable* lewat kamera viewport terisolasi) menampilkan informasi ringkas tanpa teks berlebihan: ikon menu, nama pesanan, pratinjau lawan, bintang kesulitan, nyawa/skor terbaik, dan tombol 9-slice. *(Dapat dinonaktifkan lewat `orderBoard.enableOrderBoard: false` untuk langsung masuk ke pertarungan.)*
-3. **Arena Tempur (`BattleScene`)**: Pertarungan berbasis energi dengan kepemilikan giliran jelas (`GILIRANMU` vs `MUSUH`), ring panggung aktif, penguncian visual area kartu saat giliran musuh, hint cepat Turn 1 non-blocking, serta animasi payoff *Brew & Serve* saat menang.
-4. **Struk Pesanan (`ResultScene`)**: Kertas struk thermal bergerigi piksel tajam (*Peak-End Summary*) menampilkan **3 metrik inti** (`Pesanan`, `Giliran`, `Skor` / `Sisa Nyawa`), **Rank Badge** + komentar ringkas, serta tombol besar 1-tap di zona jempol bawah.
+1. **Gerbang**: satu tombol utama, menu buruan hari ini, dan maskot yang menyapa saat diketuk. Saat mulai, ksatria berjalan masuk ke gerbang.
+2. **Tangga Dungeon**: tiap level adalah pintu di tangga menurun. Lampu hijau menunjukkan tingkat kesulitan. Mengetuk pintu membuat ksatria berjalan ke sana, panel bawah menampilkan menu, lawan, dan skor. `orderBoard.view: "list"` mengembalikan daftar tiket.
+3. **Arena**: ketuk kartu untuk bermain, tahan untuk membaca. Satu petunjuk hanya muncul di giliran pertama.
+4. **Struk**: brand, menu, rincian skor, rekor baru, dan saran singkat saat kalah.
+
+Progres, skor terbaik, dan pilihan suara tersimpan di perangkat pemain per `configId` (`meta.saveProgress`).
 
 ---
 
@@ -51,29 +54,33 @@ flowchart LR
 *(Seluruh entitas di bawah adalah isi preset bawaan yang dapat diubah penuh dari Studio Workbench maupun JSON eksternal.)*
 
 ### 4.1 Hero
-- **Pramusaji (*Kepala Pelayan*)** — `32` Nyawa maks, senjata *Palu Espresso*.
-- **Dek Awal (`8` kartu)**: `3× Hantaman Besi`, `2× Tangkis Nampan`, `1× Uap Mendidih`, `1× Takaran Ganda`, `1× Seruput Cepat`.
+- **Ksatria Dapur** (Pemburu Bahan Tavern), `32` nyawa, senjata *Golok Raksasa*.
+- **Dek awal**: 3× Tebas Golok, 2× Perisai Tutup, 1× Uap Mendidih, 1× Takaran Ganda, 1× Seruput Cepat.
 
-### 4.2 Katalog Kartu (`6` Kartu)
+### 4.2 Kartu
 
-| Kartu | Kategori | Energi | Efek | Badge | Frame Kartu |
+| Kartu | Kategori | Energi | Efek | Warna |
+|---|---|---|---|---|
+| **Tebas Golok** | `ATTACK` | 1 | `DAMAGE 6` | merah |
+| **Uap Mendidih** | `ATTACK` | 2 | `DAMAGE 11` | ungu |
+| **Perisai Tutup** | `DEFEND` | 1 | `BLOCK 6` | biru |
+| **Elak Jubah** | `DEFEND` | 1 | `BLOCK 4, DRAW 1` | toska |
+| **Takaran Ganda** | `UTILITY` | 1 | `BUFF_NEXT_ATTACK_MULTIPLIER 2` | emas |
+| **Seruput Cepat** | `UTILITY` | 1 | `HEAL 6` | merah muda |
+
+### 4.3 Pintu, lawan, dan ruang
+
+| # | Menu | Poin dasar | Lawan (nyawa) | Bahan | Ruang |
 |---|---|---|---|---|---|
-| **Hantaman Besi** | `ATTACK` | `1` | `DAMAGE 6` | `SERANG 6` | Merah (`#1`) |
-| **Uap Mendidih** | `ATTACK` | `2` | `DAMAGE 11` | `SERANG 11` | Merah (`#1`) |
-| **Tangkis Nampan** | `DEFEND` | `1` | `BLOCK 6` | `PERISAI +6` | Biru (`#0`) |
-| **Elakan Celemek** | `DEFEND` | `1` | `BLOCK 4` + `DRAW 1` | `PERISAI +4` | Biru (`#0`) |
-| **Takaran Ganda** | `UTILITY` | `1` | `2×` Serangan berikutnya | `2x SERANG` | Emas (`#6`) |
-| **Seruput Cepat** | `UTILITY` | `1` | `HEAL 6` Nyawa | `PULIH +6` | Hijau (`#3`) |
+| 1 | **Es Kopi Hitam** | 150 | Beruang Sangrai (28) | Biji Kopi Murni | `bg_battle_meadow`, `dust` |
+| 2 | **Susu Teh Hijau** | 200 | Lendir Teh (24) | Bubuk Teh Hijau | `bg_battle_forest`, `fireflies` |
+| 3 | **Mi Kaldu Gurih** | 220 | Babi Panggang (30) | Irisan Daging Empuk | `bg_battle_barren`, `steam` |
+| 4 | **Mi Kecap Laut** | 240 | Gurita Nori (26) | Kaldu Laut Dalam | `bg_battle_forest`, `fireflies` |
+| 5 | **Roti Mentega** | 300 | Golem Mentega (36) | Adonan Mentega | `bg_battle_volcano`, `embers` |
 
-### 4.3 Daftar Pesanan, Lawan & Biome Arena
+### 4.4 Serangan berat
 
-| # | Pesanan | Hadiah Dasar | Lawan & Nyawa | Drop Bahan | Biome Arena (`stageOverride`) |
-|---|---|---|---|---|---|
-| **1** | **Es Kopi Hitam** | `150 POIN` | **Beruang Sangrai** (`28`) | *Biji Kopi Murni* | **Padang Rumput** (`bg_battle_meadow` • `breeze`) |
-| **2** | **Susu Teh Hijau** | `200 POIN` | **Lendir Teh** (`24`) | *Bubuk Teh Hijau* | **Hutan Magis** (`bg_battle_forest` • `fireflies`) |
-| **3** | **Mi Kaldu Gurih** | `220 POIN` | **Babi Panggang** (`30`) | *Irisan Daging Empuk* | **Barren Lands** (`bg_battle_barren` • `dust`) |
-| **4** | **Mi Kecap Laut** | `240 POIN` | **Gurita Nori** (`26`) | *Kaldu Laut Dalam* | **Hutan Magis** (`bg_battle_forest` • `fireflies`) |
-| **5** | **Roti Mentega** | `300 POIN` | **Golem Mentega** (`36`) | *Adonan Mentega* | **Volcano Ridge** (`bg_battle_volcano` • `embers`) |
+Serangan pemain dengan damage `juice.heavyDamageThreshold` ke atas atau yang digandakan, dan niat musuh `HEAVY_ATTACK`, memakai kamera sinematik: arena meredup, kamera mendekat ke penyerang yang ancang-ancang, terjangan, benturan dengan jeda beku, lalu kamera mundur. Hanya tampilan: damage tetap dihitung `BattleEngine`. Mati otomatis saat perangkat meminta gerak minimal, atau dengan `juice.heavyCinematic: false`.
 
 ---
 
@@ -95,8 +102,8 @@ flowchart LR
 - **Skor Menang**:
   $$\text{Skor} = \max\big(100,\ \text{RewardMenu} + (\text{SisaNyawa} \times 10) + (\text{TotalPerisai} \times 3) - (\text{Giliran} \times 25)\big)$$
   *(Jika kalah, skor = `0`.)*
-- **Predikat Rank**: `<= 4` giliran (**BARISTA LEGENDA**), `<= 7` giliran (**PRAMUSAJI ANDAL**), `> 7` giliran (**PEJUANG LEMBUR**), Kalah (**BUTUH KOPI**).
-- **Output Event (`brew-brawl:output` / `window.BrewBrawl.onOutput`)**: `game:ready`, `config:swapped`, `shift:started`, `turn:ended`, `shift:completed`.
+- **Predikat Rank**: ≤ 4 giliran (**PEMBURU LEGENDA**), ≤ 7 giliran (**KSATRIA ANDAL**), ≤ 99 giliran (**PEJUANG GIGIH**), kalah (**BUTUH KOPI**).
+- **Output Event (`brew-brawl:output` / `window.BrewBrawl.onOutput`)**: `game:ready`, `config:swapped`, `shift:started`, `turn:ended`, `shift:completed`, `host:action`.
 
 ---
 

@@ -1287,7 +1287,7 @@ html, body {
 
 .scene-jump-bar {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: 4px;
     padding: 3px;
     border-radius: 7px;
@@ -1775,3 +1775,144 @@ body.prod-mode #game-container {
 .ins-issue { margin: 0; font-size: 12px; color: var(--studio-text-body); }
 .ins-issue.error { color: #f48771; }
 .level-grid { max-height: 340px; overflow-y: auto; position: relative; }
+
+/* --- Pick a component in the live preview --- */
+.preview-mode-bar {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 6px;
+    background: var(--studio-bg);
+    border: 1px solid var(--studio-border);
+}
+
+.preview-mode-bar button {
+    padding: 4px 10px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--studio-text-muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.preview-mode-bar button.active {
+    background: var(--studio-accent);
+    color: #ffffff;
+}
+
+.pick-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.pick-layer[hidden],
+.pick-outline[hidden] {
+    display: none;
+}
+
+.pick-outline {
+    position: absolute;
+    pointer-events: none;
+    border: 2px solid #ffffff;
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+.pick-outline.chosen {
+    border-color: var(--studio-accent);
+    box-shadow: 0 0 0 1px #ffffff;
+}
+
+.pick-label {
+    position: absolute;
+    left: -2px;
+    bottom: 100%;
+    margin-bottom: 3px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: #101012;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.pick-outline.label-end .pick-label {
+    left: auto;
+    right: -2px;
+}
+
+.pick-outline.label-below .pick-label {
+    top: 100%;
+    bottom: auto;
+    margin: 3px 0 0;
+}
+
+.pick-outline.chosen .pick-label {
+    background: var(--studio-accent);
+}
+
+/* Only the chosen component's controls: selectors for everything else step aside */
+.focus-mode .wb-header-row,
+.focus-mode .visual-strip-block,
+.focus-mode .sub-switch-bar {
+    display: none;
+}
+
+.focus-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.focus-bar .wb-title {
+    margin: 0;
+}
+
+.music-heat-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.heat-list {
+    display: grid;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.heat-row {
+    display: grid;
+    grid-template-columns: minmax(110px, 170px) 1fr 70px;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+}
+
+.heat-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.heat-track {
+    position: relative;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--studio-bg);
+}
+
+.heat-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    max-width: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #ffb52e, #e0432e);
+}

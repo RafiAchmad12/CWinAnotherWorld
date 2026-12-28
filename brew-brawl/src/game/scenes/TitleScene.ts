@@ -43,6 +43,7 @@ export class TitleScene extends Scene {
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 140);
+        AudioManager.setMusicHeat(0);
         AudioManager.startBgm(this, config.ui.sceneAssets.titleBgm, config);
         const { titleBg, titleLogo } = config.ui.sceneAssets;
 

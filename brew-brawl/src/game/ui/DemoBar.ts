@@ -2,6 +2,7 @@ import { isMasterConfig, MASTER_CONFIG_URL, SAVED_CONFIG_STORAGE_KEY } from '../
 import { GameStore } from '../systems/GameStore';
 import type { BrewBrawlApi, StudioSceneTarget, UnitAnimState } from '../types/game';
 import type { NonItEditorController } from './editor/EditorForms';
+import type { PreviewPicker } from './editor/PreviewPicker';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
     return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -44,6 +45,7 @@ export function initDemoBar(
     const presetContainer = document.getElementById('demo-preset-buttons');
 
     const sceneJumpBar = document.getElementById('scene-jump-bar');
+    const previewModeBar = document.getElementById('preview-mode-bar');
     const resultToggleBar = document.getElementById('result-toggle-bar');
     const btnSimWin = document.getElementById('btnSimWin');
     const btnSimLose = document.getElementById('btnSimLose');
@@ -95,6 +97,8 @@ export function initDemoBar(
     let prodPreviewHidden = isMobileTouchDevice && !isExplicitDemoEnabled;
     let layoutRafId: number | null = null;
     let editorController: NonItEditorController | null = null;
+    let picker: PreviewPicker | null = null;
+    let pickMode = true;
     let editorLoadPromise: Promise<void> | null = null;
     let isCommittingFromForm = false;
     let isApplyingFromJson = false;
@@ -212,6 +216,16 @@ export function initDemoBar(
         syncSceneJumpUi(targetScene);
     };
 
+    const syncPickMode = () => {
+        previewModeBar?.querySelectorAll<HTMLButtonElement>('[data-preview-mode]').forEach((btn) => {
+            const active = (btn.dataset.previewMode === 'pick') === pickMode;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', String(active));
+        });
+        const studioShown = isStudioPermitted(GameStore.getConfig().meta.showDemoBar) && !prodPreviewHidden;
+        picker?.setActive(pickMode && studioShown);
+    };
+
     const commitMutation = (mutator: (draft: Record<string, unknown>) => void) => {
         const fullDraft = getRawRoot();
         const target = getEditableTarget(fullDraft);
@@ -235,8 +249,9 @@ export function initDemoBar(
             editorLoadPromise = Promise.all([
                 import('./editor/EditorForms'),
                 import('./editor/lucideIcons'),
-                import('./editor/shellIcons')
-            ]).then(([{ NonItEditorController }, { setButtonWithIcon }, { SHELL_ICONS }]) => {
+                import('./editor/shellIcons'),
+                import('./editor/PreviewPicker')
+            ]).then(([{ NonItEditorController }, { setButtonWithIcon }, { SHELL_ICONS }, { PreviewPicker }]) => {
                 // Hydrate shell controls with crisp tree-shaken Lucide icons (zero emoji)
                 setButtonWithIcon(btnOpenJson, SHELL_ICONS.Code2, 'Edit Data (JSON)', 14);
                 setButtonWithIcon(btnResetTop, SHELL_ICONS.RotateCcw, 'Kembalikan ke Awal', 14);
@@ -264,8 +279,9 @@ export function initDemoBar(
                     previewUnitAnim: (unit: 'hero' | 'enemy', animName: UnitAnimState) => {
                         api.previewUnitAnim?.(unit, animName);
                     },
-                    previewAudio: (audioKey: string) => {
-                        api.previewAudioKey?.(audioKey);
+                    onFocusCleared: () => picker?.select(null),
+                    previewAudio: (audioKey: string, heat?: number) => {
+                        api.previewAudioKey?.(audioKey, heat);
                         showToast(`Memutar pratinjau ${audioKey}`);
                     },
                     onSectionChanged: (_section, targetScene, sceneOpts) => {
@@ -277,6 +293,16 @@ export function initDemoBar(
                     }
                 });
                 editorController.render(false);
+                if (gameContainer) {
+                    const controller = editorController;
+                    picker = new PreviewPicker({
+                        api,
+                        container: gameContainer,
+                        describe: (ref) => controller.describeComponent(ref),
+                        onPick: (ref) => controller.openComponent(ref)
+                    });
+                    syncPickMode();
+                }
                 syncSceneJumpUi();
             });
         }
@@ -412,6 +438,7 @@ export function initDemoBar(
         }
 
         document.body.classList.toggle('prod-mode', !isDevMode);
+        syncPickMode();
         renderPresetButtons();
 
         if (isDevMode) {
@@ -564,6 +591,13 @@ export function initDemoBar(
         btn.addEventListener('click', () => {
             const target = btn.dataset.scene as StudioSceneTarget | undefined;
             if (target) jumpPreviewScene(target);
+        });
+    });
+
+    previewModeBar?.querySelectorAll<HTMLButtonElement>('[data-preview-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            pickMode = btn.dataset.previewMode === 'pick';
+            syncPickMode();
         });
     });
 

@@ -2,8 +2,10 @@ import { GameObjects, Scene, Math as PhaserMath } from 'phaser';
 import { formatCopy, hexToNumber } from '../config/ConfigLoader';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
+import { musicHeat } from '../systems/MusicDirector';
 import type { GameConfig, MapPoint, StageMapAssets, TaskDef } from '../types/config';
 import { applySlot, trackSlots } from './ComponentSlots';
+import { tagComponent } from './StudioPick';
 import {
     createEntityDisplay,
     createNineSliceButton,
@@ -112,6 +114,7 @@ export class StageMap {
             this.floors.find((f) => f.unlocked && !f.done) ??
             this.floors[0];
         this.selected = first.index;
+        AudioManager.setMusicHeat(musicHeat(config, first.task));
 
         const start = this.at(first, geo.landing);
         this.hero = createEntityDisplay(scene, start.x, start.y, config.hero.spriteKey, 132, 132, !prefersReducedMotion());
@@ -124,6 +127,7 @@ export class StageMap {
         this.hero.setFlipX(!first.mirrored);
         this.marker = scene.add.image(0, 0, config.ui.icons.buff).setFlipY(true);
         fitInBox(this.marker, 40, 40);
+        tagComponent('hero:', this.hero);
         this.world.add([this.hero, this.marker]);
         this.placeMarker();
         if (!prefersReducedMotion()) {
@@ -248,6 +252,7 @@ export class StageMap {
             fitInBox(check, 48, 48);
             root.add(check);
         }
+        tagComponent(`task:${task.id}`, root);
         this.floorLayer.add(root);
         return { root, door };
     }
@@ -410,6 +415,7 @@ export class StageMap {
         this.selected = index;
         this.pendingEnter = false;
         this.options.onSelect(this.floors[index].task.id);
+        AudioManager.setMusicHeat(musicHeat(this.config, this.floors[index].task));
         AudioManager.playSfx(this.scene, 'sfx_ui_tap');
         triggerHaptic(this.config, 8);
         this.placeMarker();
@@ -456,6 +462,7 @@ export class StageMap {
                 if (this.pendingEnter) this.openDoor();
                 return;
             }
+            AudioManager.playSfx(scene, 'sfx_step');
             if (Math.abs(target.x - hero.x) > 4) hero.setFlipX(target.x < hero.x);
             scene.tweens.add({ targets: hero, x: target.x, y: target.y, duration: legMs, onComplete: next });
         };

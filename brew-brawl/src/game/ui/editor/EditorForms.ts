@@ -25,7 +25,9 @@ import type {
     UnlockRuleType
 } from '../../types/config';
 import type { StudioSceneTarget, UnitAnimState } from '../../types/game';
-import { renderComponentInspector, type InspectorState } from './ComponentInspector';
+import { musicHeat } from '../../systems/MusicDirector';
+import { renderComponentInspector, renderFocusedComponent, type InspectorHost, type InspectorState } from './ComponentInspector';
+import { resolvePick, type PickTarget } from './pickTargets';
 import { makeLucideIcon } from './lucideIcons';
 import {
     createAddRowButton,
@@ -145,7 +147,14 @@ const FRIENDLY_ASSET_LABELS: Record<string, string> = {
     intent_block: 'Ikon Niat Bertahan',
     bgm_title: 'Musik Layar Judul',
     bgm_board: 'Musik Papan Pesanan',
-    bgm_battle: 'Musik Pertarungan',
+    bgm_battle: 'Musik Pertarungan Umum',
+    bgm_battle_meadow: 'Musik Gudang Kopi',
+    bgm_battle_forest: 'Musik Gua Teh',
+    bgm_battle_barren: 'Musik Dapur Kaldu',
+    bgm_battle_volcano: 'Musik Oven Raksasa',
+    bgm_result: 'Musik Struk',
+    sfx_windup: 'Suara Ancang-ancang Serangan Berat',
+    sfx_heavy_hit: 'Suara Serangan Berat',
     sfx_ui_tap: 'Suara Ketuk Tombol',
     sfx_card_play: 'Suara Main Kartu',
     sfx_hit: 'Suara Serangan Hero',
@@ -173,7 +182,9 @@ export interface EditorWorkbenchCallbacks {
     drawTexture: (canvas: HTMLCanvasElement, key: string, frameIndex?: number) => void;
     requestImageUpload: (textureKey: string, mode?: 'image' | 'spritesheet') => void;
     previewUnitAnim?: (unit: 'hero' | 'enemy', animName: UnitAnimState) => void;
-    previewAudio: (audioKey: string) => void;
+    previewAudio: (audioKey: string, heat?: number) => void;
+    /** The editor left the component that was pressed in the preview. */
+    onFocusCleared: () => void;
     onSectionChanged: (
         section: EditorSectionId,
         targetScene?: StudioSceneTarget,
@@ -199,6 +210,8 @@ export class NonItEditorController {
     };
 
     private readonly inspector: InspectorState = { tab: 'tree', search: '', open: new Set(), slotScene: 'title' };
+    /** Component pressed in the preview: only its own controls are shown. */
+    private focusRef: string | null = null;
     private bulkCount = 10;
     private bulkHpStep = 3;
     private livePreviewHost: HTMLElement | null = null;
@@ -214,6 +227,7 @@ export class NonItEditorController {
 
     public setSection(section: EditorSectionId, jumpScene = true): void {
         this.state.section = section;
+        this.clearFocus();
         this.render(false);
         if (!jumpScene) {
             this.cb.onSectionChanged(section, undefined);
@@ -233,6 +247,65 @@ export class NonItEditorController {
 
         const meta = STUDIO_NAV_SECTIONS.find((s) => s.id === section);
         this.cb.onSectionChanged(section, meta?.defaultScene);
+    }
+
+    /** Opens the controls of one component without moving the preview to another screen. */
+    public openComponent(ref: string): void {
+        const target = resolvePick(ref, this.cb.getNormalized());
+        if (!target) return;
+        this.focusRef = ref;
+        if (target.kind === 'hero' || target.kind === 'card') {
+            this.state.section = 'cards';
+            this.state.heroSelected = target.kind === 'hero';
+            if (target.kind === 'card') this.state.cardIndex = target.index;
+        } else if (target.kind === 'enemy') {
+            this.state.section = 'orders';
+            this.state.orderTab = 'monsters';
+            this.state.enemyIndex = target.index;
+        } else if (target.kind === 'task') {
+            this.state.section = 'orders';
+            this.state.orderTab = 'orders';
+            this.state.taskIndex = target.index;
+        } else {
+            this.state.section = 'components';
+            this.inspector.open.clear();
+        }
+        this.render(false);
+    }
+
+    public describeComponent(ref: string): string {
+        return resolvePick(ref, this.cb.getNormalized())?.label ?? '';
+    }
+
+    private clearFocus(): void {
+        if (this.focusRef === null) return;
+        this.focusRef = null;
+        this.cb.onFocusCleared();
+    }
+
+    private renderFocusHeader(target: PickTarget): void {
+        const bar = el('div', 'focus-bar');
+        const back = el('button', 'demo-btn', '← Semua menu');
+        back.type = 'button';
+        back.addEventListener('click', () => {
+            this.clearFocus();
+            this.render(false);
+        });
+        bar.append(back, el('h1', 'wb-title', target.label));
+        this.centerPane.appendChild(bar);
+    }
+
+    private inspectorHost(cfg: GameConfig): InspectorHost {
+        return {
+            cfg,
+            root: this.cb.getEditableRoot(),
+            state: this.inspector,
+            commit: (mutator) => this.cb.commitMutation(mutator),
+            rerender: () => this.render(),
+            jump: (scene) => this.cb.onSectionChanged('components', scene),
+            replaceImage: (key) => this.cb.requestImageUpload(key, cfg.assets.spritesheets[key] ? 'spritesheet' : 'image'),
+            listen: (key) => this.cb.previewAudio(key)
+        };
     }
 
     public getJsonScope(): JsonScopeBridge {
@@ -379,6 +452,10 @@ export class NonItEditorController {
         this.centerPane.innerHTML = '';
 
         const cfg = this.cb.getNormalized();
+        const target = this.focusRef ? resolvePick(this.focusRef, cfg) : null;
+        if (this.focusRef && !target) this.clearFocus();
+        this.centerPane.classList.toggle('focus-mode', target !== null);
+        if (target) this.renderFocusHeader(target);
         switch (this.state.section) {
             case 'identity':
                 this.renderIdentitySection(cfg);
@@ -399,6 +476,10 @@ export class NonItEditorController {
                 this.renderRulesSection(cfg);
                 break;
             case 'components':
+                if (target?.kind === 'fields') {
+                    renderFocusedComponent(this.inspectorHost(cfg), this.centerPane, target.fields, target.slot);
+                    break;
+                }
                 this.centerPane.appendChild(
                     createSectionHeader(
                         'Bongkar Pasang',
@@ -406,17 +487,7 @@ export class NonItEditorController {
                         'Setiap bagian bisa diubah, dipindah, digandakan, atau dilepas'
                     )
                 );
-                renderComponentInspector(
-                    {
-                        cfg,
-                        root: this.cb.getEditableRoot(),
-                        state: this.inspector,
-                        commit: (mutator) => this.cb.commitMutation(mutator),
-                        rerender: () => this.render(),
-                        jump: (scene) => this.cb.onSectionChanged('components', scene)
-                    },
-                    this.centerPane
-                );
+                renderComponentInspector(this.inspectorHost(cfg), this.centerPane);
                 break;
         }
 
@@ -2935,6 +3006,8 @@ export class NonItEditorController {
         );
         audioGrp.appendChild(setGrid);
 
+        this.centerPane.append(this.buildMusicCard(cfg), this.buildHeatCard(cfg));
+
         const audioCards = el('div', 'audio-card-grid');
         const audioMap =
             isObj(root.assets) && isObj(root.assets.audio)
@@ -2958,6 +3031,69 @@ export class NonItEditorController {
         audioGrp.appendChild(audioCards);
 
         this.centerPane.appendChild(audioGrp);
+    }
+
+    /** Every layered tune, playable at three temperatures. */
+    private buildMusicCard(cfg: GameConfig): HTMLElement {
+        const card = createGroupCard('Musik per Tempat');
+        const grid = el('div', 'audio-card-grid');
+        for (const [key, track] of Object.entries(cfg.assets.music)) {
+            const item = el('div', 'audio-row-card');
+            const places = track.places.map(getFriendlyAssetName).join(', ');
+            item.append(el('span', 'tile-name', getFriendlyAssetName(key)), el('div', 'field-hint', places || `${track.layers.length} lapisan`));
+            const row = el('div', 'music-heat-row');
+            const levels: Array<[string, number]> = track.layers.length > 1 ? [['Tenang', 0], ['Seru', 0.5], ['Membara', 1]] : [['Putar', 0]];
+            for (const [label, heat] of levels) {
+                const btn = el('button', 'demo-btn');
+                btn.type = 'button';
+                btn.append(makeLucideIcon(Play, 12), el('span', undefined, label));
+                btn.addEventListener('click', () => this.cb.previewAudio(key, heat));
+                row.appendChild(btn);
+            }
+            item.appendChild(row);
+            grid.appendChild(item);
+        }
+        card.appendChild(grid);
+        return card;
+    }
+
+    /** How difficulty, depth and danger turn the music up, with the outcome per level. */
+    private buildHeatCard(cfg: GameConfig): HTMLElement {
+        const card = createGroupCard('Panas Musik Pertarungan');
+        const heat = cfg.audioSettings.heat;
+        const set = (key: keyof typeof heat, value: number | boolean) => {
+            this.cb.commitMutation((d) => {
+                this.ensureObj(this.ensureObj(d, 'audioSettings'), 'heat')[key] = value;
+            });
+            this.render();
+        };
+        const grid = el('div', 'form-grid');
+        const fields: Array<[string, 'base' | 'perDifficulty' | 'depth' | 'lastWave' | 'danger']> = [
+            ['Panas awal', 'base'],
+            ['Tambah per tingkat kesulitan', 'perDifficulty'],
+            ['Tambah di level terdalam', 'depth'],
+            ['Tambah di ronde terakhir', 'lastWave'],
+            ['Tambah saat nyawa kritis', 'danger']
+        ];
+        for (const [label, key] of fields) {
+            grid.appendChild(createNumberStepperField(label, heat[key], 0, 1, 0.05, (v) => set(key, Number(v.toFixed(2)))));
+        }
+        card.append(createToggleSwitchField('Musik ikut memanas', heat.enabled, (v) => set('enabled', v)), grid);
+        const list = el('div', 'heat-list');
+        cfg.tasks.slice(0, 30).forEach((task, i) => {
+            const start = musicHeat(cfg, task);
+            const peak = musicHeat(cfg, task, { wave: task.waves.length - 1, waves: task.waves.length, lowestHpRatio: 0 });
+            const row = el('div', 'heat-row');
+            const track = el('span', 'heat-track');
+            const fill = el('span', 'heat-fill');
+            fill.style.left = `${start * 100}%`;
+            fill.style.width = `${Math.max(2, (peak - start) * 100)}%`;
+            track.appendChild(fill);
+            row.append(el('span', 'heat-name', `${i + 1}. ${task.menuName}`), track, el('span', 'field-hint', `${Math.round(start * 100)}–${Math.round(peak * 100)}%`));
+            list.appendChild(row);
+        });
+        card.appendChild(list);
+        return card;
     }
 
     // --- 6. ATURAN & STRUK ---

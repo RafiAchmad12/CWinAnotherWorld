@@ -2,6 +2,7 @@ import { Scene } from 'phaser';
 import { probeAvailableAssets } from '../config/AssetProbe';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
+import { canTellLoadingStory, GAME_LOADED_KEY, LOAD_PROGRESS_KEY } from './LoadingStoryScene';
 
 async function loadFontFace(fontFamily: string, url: string, weight: string): Promise<void> {
     const controller = new AbortController();
@@ -96,13 +97,25 @@ export class BootScene extends Scene {
             AudioManager.unlock();
         });
 
+        // The story belongs to a fresh start; asset reloads from the Studio skip it
+        const story = !this.returnScene && canTellLoadingStory(config) ? this.scene.get('LoadingStoryScene') : null;
+        this.registry.set(GAME_LOADED_KEY, false);
+        this.registry.set(LOAD_PROGRESS_KEY, 0);
+        const storyReady = new Promise<void>((resolve) => {
+            if (!story) return resolve();
+            story.events.once('create', () => resolve());
+            story.events.once('shutdown', () => resolve());
+            this.scene.launch('LoadingStoryScene');
+        });
+
         void Promise.all([
             tryLoadCustomFont(config.theme.typography.fontFamily, config.theme.typography.fontUrl),
             tryLoadCustomFont(
                 config.theme.typography.bodyFontFamily,
                 config.theme.typography.bodyFontUrl
             ),
-            probeAvailableAssets(config)
+            probeAvailableAssets(config),
+            storyReady
         ]).then(([, , availableAssets]) => {
             if (!this.scene.isActive()) return;
             this.scene.start('PreloadScene', {

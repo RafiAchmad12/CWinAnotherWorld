@@ -124,7 +124,7 @@ export type GameOutputEvent =
 
 export type GameOutputListener = (event: GameOutputEvent) => void;
 
-export type StudioSceneTarget = 'TitleScene' | 'OrderBoardScene' | 'BattleScene' | 'ResultScene';
+export type StudioSceneTarget = 'LoadingStoryScene' | 'TitleScene' | 'OrderBoardScene' | 'BattleScene' | 'ResultScene';
 
 export type UnitAnimState = 'idle' | 'attack' | 'hit' | 'dead' | 'guard' | 'cast' | 'cheer' | 'heavy' | 'walk';
 
@@ -135,6 +135,15 @@ export interface TextureFrameSourceInfo {
     sw: number;
     sh: number;
     frameCount: number;
+}
+
+/** Where a component is on the preview, in fractions of the screen. */
+export interface PickBox {
+    ref: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
 }
 
 export interface BrewBrawlApi {
@@ -151,6 +160,8 @@ export interface BrewBrawlApi {
         opts?: { taskId?: string; enemyId?: string; victory?: boolean }
     ): void;
     getActiveSceneKey?(): StudioSceneTarget | null;
-    previewAudioKey?(audioKey: string): void;
+    /** `heat` (0 to 1) sets how fierce a layered tune sounds. */
+    previewAudioKey?(audioKey: string, heat?: number): void;
+    getPickBoxes?(): PickBox[];
     onOutput(listener: GameOutputListener): () => void;
 }

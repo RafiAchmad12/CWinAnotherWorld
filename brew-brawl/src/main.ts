@@ -18,6 +18,8 @@ declare global {
     }
 }
 
+const isShippedSound = (url: unknown): boolean => typeof url === 'string' && url.startsWith('./assets/audio/');
+
 function mergeMissingAssetKeys(savedRaw: unknown, baseRaw: unknown): unknown {
     if (!savedRaw || typeof savedRaw !== 'object' || Array.isArray(savedRaw)) return savedRaw;
     if (!baseRaw || typeof baseRaw !== 'object' || Array.isArray(baseRaw)) return savedRaw;
@@ -28,7 +30,7 @@ function mergeMissingAssetKeys(savedRaw: unknown, baseRaw: unknown): unknown {
     if (saved.assets && typeof saved.assets === 'object' && base.assets && typeof base.assets === 'object') {
         const sAssets = saved.assets as Record<string, unknown>;
         const bAssets = base.assets as Record<string, unknown>;
-        for (const bucket of ['images', 'spritesheets', 'audio'] as const) {
+        for (const bucket of ['images', 'spritesheets', 'audio', 'music'] as const) {
             const bMap = bAssets[bucket];
             if (bMap && typeof bMap === 'object' && !Array.isArray(bMap)) {
                 if (!sAssets[bucket] || typeof sAssets[bucket] !== 'object' || Array.isArray(sAssets[bucket])) {
@@ -36,7 +38,8 @@ function mergeMissingAssetKeys(savedRaw: unknown, baseRaw: unknown): unknown {
                 }
                 const sMap = sAssets[bucket] as Record<string, unknown>;
                 for (const [k, v] of Object.entries(bMap as Record<string, unknown>)) {
-                    if (!(k in sMap)) {
+                    if (!(k in sMap) || (bucket === 'audio' && isShippedSound(sMap[k]))) {
+                        // Sounds from the shipped folder may have moved; uploads and links of one's own stay
                         sMap[k] = v;
                     } else if (bucket === 'spritesheets') {
                         // Same file as the shipped config: its frame layout describes the art on disk, a saved copy may be stale
@@ -47,6 +50,11 @@ function mergeMissingAssetKeys(savedRaw: unknown, baseRaw: unknown): unknown {
             }
         }
     }
+
+    // Drafts saved before the loading story existed get the shipped one
+    const sUi = saved.ui as Record<string, unknown> | undefined;
+    const bUi = base.ui as Record<string, unknown> | undefined;
+    if (sUi && bUi?.loadingStory && !('loadingStory' in sUi)) sUi.loadingStory = bUi.loadingStory;
 
     if (saved.presets && typeof saved.presets === 'object' && base.presets && typeof base.presets === 'object') {
         const sPresets = saved.presets as Record<string, unknown>;
@@ -170,8 +178,11 @@ async function bootstrap(): Promise<void> {
         getActiveSceneKey() {
             return controller?.getActiveSceneKey() ?? null;
         },
-        previewAudioKey(audioKey: string) {
-            controller?.previewAudioKey(audioKey);
+        previewAudioKey(audioKey: string, heat?: number) {
+            controller?.previewAudioKey(audioKey, heat);
+        },
+        getPickBoxes() {
+            return controller?.getPickBoxes() ?? [];
         },
         onOutput(listener) {
             return subscribeGameOutput(listener);

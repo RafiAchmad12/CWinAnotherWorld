@@ -48,6 +48,8 @@ export class ResultScene extends Scene {
         const reducedMotion = prefersReducedMotion();
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 140);
+        AudioManager.setMusicHeat(0);
+        AudioManager.startBgm(this, config.ui.sceneAssets.resultBgm, config);
 
         // Backdrop using the order's actual biome + warm dim overlay + vignette
         const stageBgKey = task.stageOverride?.bgKey ?? config.ui.sceneAssets.battleBg;

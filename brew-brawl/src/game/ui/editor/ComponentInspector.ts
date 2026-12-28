@@ -1,5 +1,5 @@
 import { auditConfig } from '../../config/ConfigAudit';
-import { COMPONENT_SLOTS, SLOT_SCENE_KEYS, type SlotScene } from '../../config/componentSlots';
+import { COMPONENT_SLOTS, SLOT_SCENE_KEYS, type ConfigField, type SlotDef, type SlotScene } from '../../config/componentSlots';
 import type { GameConfig } from '../../types/config';
 import type { StudioSceneTarget } from '../../types/game';
 import {
@@ -7,6 +7,7 @@ import {
     createDangerButton,
     createGroupCard,
     createNumberStepperField,
+    createTextureCanvas,
     createToggleSwitchField,
     el
 } from './uiPrimitives';
@@ -29,6 +30,8 @@ export interface InspectorHost {
     commit: (mutator: (draft: Record<string, unknown>) => void) => void;
     rerender: () => void;
     jump: (scene: StudioSceneTarget) => void;
+    replaceImage: (key: string) => void;
+    listen: (key: string) => void;
 }
 
 type Path = (string | number)[];
@@ -80,7 +83,28 @@ const LABELS: Record<string, string> = {
     layout: 'Tata Letak',
     components: 'Tekstur Tombol & Panel',
     icons: 'Ikon',
-    vfx: 'Efek Visual'
+    vfx: 'Efek Visual',
+    loadingStory: 'Cerita Loading',
+    hostActions: 'Tombol Platform',
+    music: 'Musik Berlapis',
+    heat: 'Panas Musik',
+    beats: 'Adegan',
+    clip: 'Gerakan',
+    caption: 'Kalimat',
+    sfx: 'Suara',
+    ms: 'Lama (ms)',
+    perDifficulty: 'Tambah per tingkat kesulitan',
+    depth: 'Tambah di level terdalam',
+    lastWave: 'Tambah di ronde terakhir',
+    danger: 'Tambah saat nyawa kritis',
+    dangerHpRatio: 'Batas nyawa kritis',
+    base: 'Panas awal',
+    places: 'Diputar di latar',
+    layers: 'Lapisan',
+    stageOverride: 'Arena',
+    bgKey: 'Latar',
+    bgmKey: 'Musik khusus',
+    ambientFx: 'Suasana'
 };
 
 const ENUMS: Record<string, string[]> = {
@@ -91,7 +115,7 @@ const ENUMS: Record<string, string[]> = {
     assetMode: ['auto', 'portrait', 'spritesheet'],
     ambientFx: ['steam', 'fireflies', 'embers', 'dust', 'breeze', 'none'],
     intentPattern: ['SEQUENTIAL', 'RANDOM'],
-    scene: ['title', 'board', 'battle', 'result'],
+    scene: ['loading', 'title', 'board', 'battle', 'result'],
     kind: ['image', 'text'],
     visual: ['order', 'cards', 'intents', 'serve']
 };
@@ -123,15 +147,17 @@ const SEEDS: Array<[RegExp, Json]> = [
     [/^ui\.decorations$/, DECORATION],
     [/\.lamps$/, { x: 40, y: 16 }],
     [/\.quotes$/, 'Kalimat baru'],
+    [/\.beats$/, { clip: '', caption: 'Kalimat baru', sfx: '', ms: 800 }],
+    [/\.(propKeys|places)$/, ''],
     [/\.microGuide$/, { step: '1', label: 'Langkah baru' }],
     [/\.requiredTaskIds$/, ''],
     [/\.startingDeck$/, '']
 ];
 
 /** Lists the game cannot run without keep at least one entry. */
-const KEEP_ONE = /^(cards|enemies|tasks|receiptRanks|hero\.startingDeck)$|\.(waves|intentLoop|slides)$/;
+const KEEP_ONE = /^(cards|enemies|tasks|receiptRanks|hero\.startingDeck)$|\.(waves|intentLoop|slides|layers)$/;
 /** Maps whose keys are free: entries can be added and removed. */
-const RECORDS = /^(assets\.images|assets\.audio|assets\.spritesheets|ui\.slots|assets\.spritesheets\.\w+\.animations)$/;
+const RECORDS = /^(assets\.images|assets\.audio|assets\.music|assets\.spritesheets|ui\.slots|assets\.spritesheets\.\w+\.animations)$/;
 
 const itemLabel = (value: Json, index: number): string => {
     if (isObj(value)) {
@@ -143,7 +169,7 @@ const itemLabel = (value: Json, index: number): string => {
 
 function assetKeys(cfg: GameConfig, audio: boolean): string[] {
     return audio
-        ? Object.keys(cfg.assets.audio)
+        ? [...Object.keys(cfg.assets.music), ...Object.keys(cfg.assets.audio)]
         : [...new Set([...Object.keys(cfg.assets.images), ...Object.keys(cfg.assets.spritesheets)])];
 }
 
@@ -151,11 +177,12 @@ function assetKeys(cfg: GameConfig, audio: boolean): string[] {
 function suggestions(path: Path): string | null {
     const key = String(path[path.length - 1]);
     const joined = path.join('.');
-    if (/Bgm$|SfxKey$|^bgmKey$/.test(key)) return 'ins-audio';
+    if (key === 'clip') return 'ins-clips';
+    if (/Bgm$|SfxKey$|^bgmKey$|^sfx$/.test(key)) return 'ins-audio';
     if (/enemyId$/.test(joined)) return 'ins-enemies';
     if (/startingDeck\.\d+$/.test(joined)) return 'ins-cards';
     if (/requiredTaskIds\.\d+$/.test(joined)) return 'ins-tasks';
-    if (/Key$|Bg$|Logo$|^ui\.(icons|vfx)\.|stageMap\.assets\.|mapOverride\./.test(joined)) return 'ins-images';
+    if (/Key$|Bg$|Logo$|propKeys\.|music\.\w+\.places\.|^ui\.(icons|vfx)\.|stageMap\.assets\.|mapOverride\./.test(joined)) return 'ins-images';
     return null;
 }
 
@@ -176,6 +203,7 @@ function buildDatalists(cfg: GameConfig): HTMLElement {
     list('ins-enemies', cfg.enemies.map((e) => e.id));
     list('ins-cards', cfg.cards.map((c) => c.id));
     list('ins-tasks', cfg.tasks.map((t) => t.id));
+    list('ins-clips', Object.keys(cfg.assets.spritesheets[cfg.ui.loadingStory.sheetKey]?.animations ?? {}));
     return box;
 }
 
@@ -439,7 +467,32 @@ function renderTree(host: InspectorHost, pane: HTMLElement): void {
     pane.append(search, results);
 }
 
-const SCENE_NAMES: Record<SlotScene, string> = { title: 'Judul', board: 'Peta Level', battle: 'Pertarungan', result: 'Struk' };
+const SCENE_NAMES: Record<SlotScene, string> = { loading: 'Loading', title: 'Judul', board: 'Peta Level', battle: 'Pertarungan', result: 'Struk' };
+
+/** Position, size and on/off switch of one component. */
+function buildSlotCard(host: InspectorHost, slot: SlotDef, title: string): HTMLElement {
+    const current = host.cfg.ui.slots[slot.id] ?? { visible: true, x: 0, y: 0, scale: 1 };
+    const changed = Boolean(host.cfg.ui.slots[slot.id]);
+    const set = (patch: Partial<typeof current>) =>
+        host.commit((draft) => {
+            const parent = parentOf(draft, host.cfg, ['ui', 'slots', slot.id]);
+            parent[slot.id] = { ...current, ...(isObj(parent[slot.id]) ? (parent[slot.id] as object) : {}), ...patch };
+        });
+    const reset = createDangerButton('Kembalikan', () => {
+        editNode(host, ['ui', 'slots'], (node) => void delete (node as Record<string, Json>)[slot.id]);
+    });
+    const card = createGroupCard(title, changed ? reset : undefined);
+    const grid = el('div', 'form-grid');
+    grid.append(
+        createNumberStepperField('Geser X', current.x, -720, 720, 4, (x) => set({ x })),
+        createNumberStepperField('Geser Y', current.y, -1280, 1280, 4, (y) => set({ y })),
+        createNumberStepperField('Ukuran (×)', current.scale, 0.3, 3, 0.05, (v) => set({ scale: Number(v.toFixed(2)) }))
+    );
+    if (slot.required) grid.appendChild(el('span', 'field-hint', 'Wajib ada supaya game bisa dimainkan: hanya bisa dipindah.'));
+    else grid.appendChild(createToggleSwitchField('Dipasang', current.visible, (visible) => set({ visible })));
+    card.appendChild(grid);
+    return card;
+}
 
 function renderLayout(host: InspectorHost, pane: HTMLElement): void {
     const bar = el('div', 'sub-switch-bar');
@@ -456,29 +509,7 @@ function renderLayout(host: InspectorHost, pane: HTMLElement): void {
     pane.appendChild(bar);
 
     const scene = host.state.slotScene;
-    for (const slot of COMPONENT_SLOTS.filter((s) => s.scene === scene)) {
-        const current = host.cfg.ui.slots[slot.id] ?? { visible: true, x: 0, y: 0, scale: 1 };
-        const changed = Boolean(host.cfg.ui.slots[slot.id]);
-        const set = (patch: Partial<typeof current>) =>
-            host.commit((draft) => {
-                const parent = parentOf(draft, host.cfg, ['ui', 'slots', slot.id]);
-                parent[slot.id] = { ...current, ...(isObj(parent[slot.id]) ? (parent[slot.id] as object) : {}), ...patch };
-            });
-        const reset = createDangerButton('Kembalikan', () => {
-            editNode(host, ['ui', 'slots'], (node) => void delete (node as Record<string, Json>)[slot.id]);
-        });
-        const card = createGroupCard(slot.label, changed ? reset : undefined);
-        const grid = el('div', 'form-grid');
-        grid.append(
-            createNumberStepperField('Geser X', current.x, -720, 720, 4, (x) => set({ x })),
-            createNumberStepperField('Geser Y', current.y, -1280, 1280, 4, (y) => set({ y })),
-            createNumberStepperField('Ukuran (×)', current.scale, 0.3, 3, 0.05, (v) => set({ scale: Number(v.toFixed(2)) }))
-        );
-        if (slot.required) grid.appendChild(el('span', 'field-hint', 'Wajib ada supaya game bisa dimainkan: hanya bisa dipindah.'));
-        else grid.appendChild(createToggleSwitchField('Dipasang', current.visible, (visible) => set({ visible })));
-        card.appendChild(grid);
-        pane.appendChild(card);
-    }
+    COMPONENT_SLOTS.filter((s) => s.scene === scene).forEach((slot) => pane.appendChild(buildSlotCard(host, slot, slot.label)));
 
     const decorations = createGroupCard('Hiasan Bebas di Layar Ini');
     host.cfg.ui.decorations.forEach((deco, i) => {
@@ -525,4 +556,33 @@ export function renderComponentInspector(host: InspectorHost, pane: HTMLElement)
     if (host.state.tab === 'tree') renderTree(host, pane);
     else if (host.state.tab === 'layout') renderLayout(host, pane);
     else renderCheck(host, pane);
+}
+
+/** Everything about one component pressed in the preview, and nothing else. */
+export function renderFocusedComponent(host: InspectorHost, pane: HTMLElement, fields: ConfigField[], slot?: SlotDef): void {
+    pane.appendChild(buildDatalists(host.cfg));
+    const shown = fields
+        .map(([path, label]) => ({ path: path.split('.').map((k) => (/^\d+$/.test(k) ? Number(k) : k)), label }))
+        .filter(({ path }) => read(host.cfg, path) !== undefined);
+    if (shown.length > 0) {
+        const card = createGroupCard('Isi & Tampilan');
+        const tree = el('div', 'ins-tree');
+        shown.forEach(({ path, label }, i) => {
+            const value = read(host.cfg, path);
+            // A single group needs no extra click to open
+            if (i === 0 && (isObj(value) || Array.isArray(value))) host.state.open.add(path.join('.'));
+            const row = renderNode(host, path, value, label);
+            const list = typeof value === 'string' && value ? suggestions(path) : null;
+            if (list === 'ins-images') {
+                row.prepend(createTextureCanvas(value as string, 40));
+                row.appendChild(smallButton('Ganti Gambar', 'Unggah gambar baru', false, () => host.replaceImage(value as string)));
+            } else if (list === 'ins-audio') {
+                row.appendChild(smallButton('Dengarkan', 'Putar', false, () => host.listen(value as string)));
+            }
+            tree.appendChild(row);
+        });
+        card.appendChild(tree);
+        pane.appendChild(card);
+    }
+    if (slot) pane.appendChild(buildSlotCard(host, slot, 'Posisi & Ukuran'));
 }

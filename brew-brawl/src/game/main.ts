@@ -1,7 +1,9 @@
 import { AUTO, Game, Scale, Types } from 'phaser';
 import { rebuildProceduralFallbacksInPlace } from './graphics/ProceduralAssetGenerator';
+import { collectPickBoxes } from './graphics/StudioPick';
 import { BattleScene } from './scenes/BattleScene';
 import { BootScene } from './scenes/BootScene';
+import { GAME_LOADED_KEY, LoadingStoryScene } from './scenes/LoadingStoryScene';
 import { OrderBoardScene } from './scenes/OrderBoardScene';
 import { PreloadScene } from './scenes/PreloadScene';
 import { ResultScene } from './scenes/ResultScene';
@@ -10,7 +12,7 @@ import { AudioManager } from './systems/AudioManager';
 import { subscribeGameOutput } from './systems/EventBus';
 import { GameStore } from './systems/GameStore';
 import type { GameConfig } from './types/config';
-import type { ShiftCompletedPayload, StudioSceneTarget, TextureFrameSourceInfo, UnitAnimState } from './types/game';
+import type { PickBox, ShiftCompletedPayload, StudioSceneTarget, TextureFrameSourceInfo, UnitAnimState } from './types/game';
 
 export class BrewBrawlGameController {
     private game: Game;
@@ -55,7 +57,7 @@ export class BrewBrawlGameController {
                 mode: Scale.FIT,
                 autoCenter: Scale.CENTER_BOTH
             },
-            scene: [BootScene, PreloadScene, TitleScene, OrderBoardScene, BattleScene, ResultScene]
+            scene: [BootScene, PreloadScene, TitleScene, OrderBoardScene, BattleScene, ResultScene, LoadingStoryScene]
         };
 
         this.game = new Game(phaserConfig);
@@ -68,6 +70,17 @@ export class BrewBrawlGameController {
         });
     }
 
+    /** A scene that is still fetching files does not count as active, so ask the loader's own flag as well. */
+    private isLoaded(): boolean {
+        return this.game.registry.get(GAME_LOADED_KEY) === true && !this.game.scene.isActive('PreloadScene');
+    }
+
+    /** Clears the flag right away: a scene jump may arrive before the boot scene has had its first frame. */
+    private startLoading(data?: { returnScene: string; returnData?: unknown }): void {
+        this.game.registry.set(GAME_LOADED_KEY, false);
+        this.game.scene.start('BootScene', data);
+    }
+
     public restartWithActiveConfig(): void {
         this.clearPendingLiveSync();
         AudioManager.stopBgm(true);
@@ -75,9 +88,10 @@ export class BrewBrawlGameController {
         for (const scene of activeScenes) {
             this.game.scene.stop(scene.scene.key);
         }
+        this.game.scene.stop('PreloadScene');
         const cfg = GameStore.getConfig();
         document.title = `${cfg.meta.gameTitle} — ${cfg.meta.brandName}`;
-        this.game.scene.start('BootScene');
+        this.startLoading();
     }
 
     public applyLiveConfigUpdate(prevConfig: GameConfig, nextConfig: GameConfig): void {
@@ -86,8 +100,10 @@ export class BrewBrawlGameController {
         document.title = `${nextConfig.meta.gameTitle} — ${nextConfig.meta.brandName}`;
 
         const activeScenes = this.game.scene.getScenes(true);
-        const playable = activeScenes.find((s) =>
-            ['BattleScene', 'OrderBoardScene', 'ResultScene', 'TitleScene'].includes(s.scene.key)
+        const playable = activeScenes.find(
+            (s) =>
+                ['BattleScene', 'OrderBoardScene', 'ResultScene', 'TitleScene'].includes(s.scene.key) ||
+                (s.scene.key === 'LoadingStoryScene' && this.isLoaded())
         );
 
         if (!playable) {
@@ -113,6 +129,10 @@ export class BrewBrawlGameController {
             };
         }
 
+        if (playable instanceof LoadingStoryScene) {
+            returnData = { preview: true };
+        }
+
         if (playable instanceof OrderBoardScene) {
             returnData = { focusTaskId: playable.focusTaskId };
         }
@@ -136,7 +156,7 @@ export class BrewBrawlGameController {
             for (const scene of activeScenes) {
                 this.game.scene.stop(scene.scene.key);
             }
-            this.game.scene.start('BootScene', { returnScene, returnData });
+            this.startLoading({ returnScene, returnData });
             return;
         }
 
@@ -190,7 +210,7 @@ export class BrewBrawlGameController {
     public getActiveSceneKey(): StudioSceneTarget | null {
         const active = this.game.scene.getScenes(true);
         const match = active.find((s) =>
-            ['TitleScene', 'OrderBoardScene', 'BattleScene', 'ResultScene'].includes(s.scene.key)
+            ['LoadingStoryScene', 'TitleScene', 'OrderBoardScene', 'BattleScene', 'ResultScene'].includes(s.scene.key)
         );
         return (match?.scene.key as StudioSceneTarget | undefined) ?? null;
     }
@@ -201,8 +221,10 @@ export class BrewBrawlGameController {
     ): void {
         this.clearPendingLiveSync();
         const active = this.game.scene.getScenes(true);
-        if (active.some((s) => s.scene.key === 'BootScene' || s.scene.key === 'PreloadScene')) {
+        if (!this.isLoaded()) {
             this.pendingJump = { sceneKey, opts };
+            // Someone is waiting for a certain screen: no story first
+            this.game.scene.stop('LoadingStoryScene');
             return;
         }
         this.pendingJump = null;
@@ -266,7 +288,9 @@ export class BrewBrawlGameController {
         for (const scene of active) {
             this.game.scene.stop(scene.scene.key);
         }
-        if (sceneKey === 'BattleScene') {
+        if (sceneKey === 'LoadingStoryScene') {
+            this.game.scene.start(sceneKey, { preview: true });
+        } else if (sceneKey === 'BattleScene') {
             this.game.scene.start('BattleScene', {
                 taskId: task.id,
                 enemyId: opts?.enemyId
@@ -276,11 +300,18 @@ export class BrewBrawlGameController {
         }
     }
 
-    public previewAudioKey(audioKey: string): void {
+    /** Tagged components of the screen being previewed; pressing none of them means the backdrop. */
+    public getPickBoxes(): PickBox[] {
+        const key = this.getActiveSceneKey();
+        return key ? collectPickBoxes(this.game.scene.getScene(key)) : [];
+    }
+
+    public previewAudioKey(audioKey: string, heat?: number): void {
         const active = this.game.scene.getScenes(true)[0];
         if (!active) return;
         AudioManager.unlock();
-        if (audioKey.startsWith('bgm_')) {
+        if (GameStore.getConfig().assets.music[audioKey] || audioKey.startsWith('bgm_')) {
+            if (heat !== undefined) AudioManager.setMusicHeat(heat);
             AudioManager.startBgm(active, audioKey, GameStore.getConfig());
         } else {
             AudioManager.playSfx(active, audioKey);

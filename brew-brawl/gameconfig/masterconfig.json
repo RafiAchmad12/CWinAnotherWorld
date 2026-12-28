@@ -829,22 +829,273 @@
             "repeat": -1
           }
         }
+      },
+      "story_fall": {
+        "url": "./assets/story/story_fall_sheet.png",
+        "frameWidth": 120,
+        "frameHeight": 88,
+        "displayScale": 7,
+        "anchorY": 0.6,
+        "animations": {
+          "gear_0": {
+            "start": 0,
+            "end": 3,
+            "frameRate": 9,
+            "repeat": -1
+          },
+          "gear_1": {
+            "start": 4,
+            "end": 7,
+            "frameRate": 9,
+            "repeat": -1
+          },
+          "gear_2": {
+            "start": 8,
+            "end": 11,
+            "frameRate": 9,
+            "repeat": -1
+          },
+          "gear_3": {
+            "start": 12,
+            "end": 15,
+            "frameRate": 9,
+            "repeat": -1
+          },
+          "gear_4": {
+            "start": 16,
+            "end": 19,
+            "frameRate": 9,
+            "repeat": -1
+          },
+          "gear_5": {
+            "start": 20,
+            "end": 23,
+            "frameRate": 9,
+            "repeat": -1
+          },
+          "land": {
+            "start": 24,
+            "end": 31,
+            "frameRate": 12,
+            "repeat": 0
+          }
+        }
+      },
+      "story_well": {
+        "url": "./assets/story/story_well_sheet.png",
+        "frameWidth": 90,
+        "frameHeight": 160,
+        "displayScale": 8,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 14,
+            "repeat": -1
+          }
+        }
       }
     },
     "audio": {
-      "bgm_title": "./assets/audio/bgm/bgm_title.mp3",
-      "bgm_board": "./assets/audio/bgm/bgm_board.mp3",
-      "bgm_battle": "./assets/audio/bgm/bgm_battle.mp3",
-      "sfx_ui_tap": "./assets/audio/sfx/sfx_ui_tap.wav",
-      "sfx_card_play": "./assets/audio/sfx/sfx_card_play.wav",
-      "sfx_hit": "./assets/audio/sfx/sfx_hit.wav",
-      "sfx_enemy_hit": "./assets/audio/sfx/sfx_enemy_hit.wav",
-      "sfx_block": "./assets/audio/sfx/sfx_block.wav",
-      "sfx_buff": "./assets/audio/sfx/sfx_buff.wav",
-      "sfx_heal": "./assets/audio/sfx/sfx_heal.wav",
-      "sfx_serve": "./assets/audio/sfx/sfx_serve.wav",
-      "sfx_victory": "./assets/audio/sfx/sfx_victory.wav",
-      "sfx_defeat": "./assets/audio/sfx/sfx_defeat.wav"
+      "sfx_ui_tap": "./assets/audio/sfx/sfx_ui_tap.mp3",
+      "sfx_ui_tap_2": "./assets/audio/sfx/sfx_ui_tap_2.mp3",
+      "sfx_ui_toggle": "./assets/audio/sfx/sfx_ui_toggle.mp3",
+      "sfx_denied": "./assets/audio/sfx/sfx_denied.mp3",
+      "sfx_card_draw": "./assets/audio/sfx/sfx_card_draw.mp3",
+      "sfx_card_draw_2": "./assets/audio/sfx/sfx_card_draw_2.mp3",
+      "sfx_card_draw_3": "./assets/audio/sfx/sfx_card_draw_3.mp3",
+      "sfx_card_select": "./assets/audio/sfx/sfx_card_select.mp3",
+      "sfx_card_play": "./assets/audio/sfx/sfx_card_play.mp3",
+      "sfx_card_play_2": "./assets/audio/sfx/sfx_card_play_2.mp3",
+      "sfx_card_play_3": "./assets/audio/sfx/sfx_card_play_3.mp3",
+      "sfx_whoosh": "./assets/audio/sfx/sfx_whoosh.mp3",
+      "sfx_whoosh_2": "./assets/audio/sfx/sfx_whoosh_2.mp3",
+      "sfx_hit": "./assets/audio/sfx/sfx_hit.mp3",
+      "sfx_hit_2": "./assets/audio/sfx/sfx_hit_2.mp3",
+      "sfx_hit_3": "./assets/audio/sfx/sfx_hit_3.mp3",
+      "sfx_heavy_hit": "./assets/audio/sfx/sfx_heavy_hit.mp3",
+      "sfx_heavy_hit_2": "./assets/audio/sfx/sfx_heavy_hit_2.mp3",
+      "sfx_enemy_hit": "./assets/audio/sfx/sfx_enemy_hit.mp3",
+      "sfx_enemy_hit_2": "./assets/audio/sfx/sfx_enemy_hit_2.mp3",
+      "sfx_enemy_hit_3": "./assets/audio/sfx/sfx_enemy_hit_3.mp3",
+      "sfx_block": "./assets/audio/sfx/sfx_block.mp3",
+      "sfx_block_2": "./assets/audio/sfx/sfx_block_2.mp3",
+      "sfx_heal": "./assets/audio/sfx/sfx_heal.mp3",
+      "sfx_buff": "./assets/audio/sfx/sfx_buff.mp3",
+      "sfx_windup": "./assets/audio/sfx/sfx_windup.mp3",
+      "sfx_serve": "./assets/audio/sfx/sfx_serve.mp3",
+      "sfx_wave_clear": "./assets/audio/sfx/sfx_wave_clear.mp3",
+      "sfx_victory": "./assets/audio/sfx/sfx_victory.mp3",
+      "sfx_defeat": "./assets/audio/sfx/sfx_defeat.mp3",
+      "sfx_stamp": "./assets/audio/sfx/sfx_stamp.mp3",
+      "sfx_print_tick": "./assets/audio/sfx/sfx_print_tick.mp3",
+      "sfx_print_tick_2": "./assets/audio/sfx/sfx_print_tick_2.mp3",
+      "sfx_score_tick": "./assets/audio/sfx/sfx_score_tick.mp3",
+      "sfx_turn_player": "./assets/audio/sfx/sfx_turn_player.mp3",
+      "sfx_turn_enemy": "./assets/audio/sfx/sfx_turn_enemy.mp3",
+      "sfx_portal": "./assets/audio/sfx/sfx_portal.mp3",
+      "sfx_step": "./assets/audio/sfx/sfx_step.mp3",
+      "sfx_step_2": "./assets/audio/sfx/sfx_step_2.mp3",
+      "sfx_step_3": "./assets/audio/sfx/sfx_step_3.mp3",
+      "sfx_story_fall": "./assets/audio/sfx/sfx_story_fall.mp3",
+      "sfx_story_piece": "./assets/audio/sfx/sfx_story_piece.mp3",
+      "sfx_story_piece_2": "./assets/audio/sfx/sfx_story_piece_2.mp3",
+      "sfx_story_piece_3": "./assets/audio/sfx/sfx_story_piece_3.mp3",
+      "sfx_story_land": "./assets/audio/sfx/sfx_story_land.mp3"
+    },
+    "music": {
+      "bgm_title": {
+        "places": [],
+        "gain": 0.7,
+        "loopStart": 0.12,
+        "loopSec": 45.714286,
+        "layers": [
+          {
+            "url": "./assets/audio/bgm/bgm_title.mp3",
+            "heat": 0
+          }
+        ]
+      },
+      "bgm_board": {
+        "places": [],
+        "gain": 0.7,
+        "loopStart": 0.12,
+        "loopSec": 38.4,
+        "layers": [
+          {
+            "url": "./assets/audio/bgm/bgm_board_1.mp3",
+            "heat": 0
+          },
+          {
+            "url": "./assets/audio/bgm/bgm_board_2.mp3",
+            "heat": 0.45
+          },
+          {
+            "url": "./assets/audio/bgm/bgm_board_3.mp3",
+            "heat": 0.85
+          }
+        ]
+      },
+      "bgm_battle_meadow": {
+        "places": [
+          "bg_battle_meadow"
+        ],
+        "gain": 0.7,
+        "loopStart": 0.12,
+        "loopSec": 31.47541,
+        "layers": [
+          {
+            "url": "./assets/audio/bgm/bgm_battle_meadow_1.mp3",
+            "heat": 0
+          },
+          {
+            "url": "./assets/audio/bgm/bgm_battle_meadow_2.mp3",
+            "heat": 0.45
+          },
+          {
+            "url": "./assets/audio/bgm/bgm_battle_meadow_3.mp3",
+            "heat": 0.85
+          }
+        ]
+      },
+      "bgm_battle_forest": {
+        "places": [
+          "bg_battle_forest"
+        ],
+        "gain": 0.7,
+        "loopStart": 0.12,
+        "loopSec": 33.684211,
+        "layers": [
+          {
+            "url": "./assets/audio/bgm/bgm_battle_forest_1.mp3",
+            "heat": 0
+          },
+          {
+            "url": "./assets/audio/bgm/bgm_battle_forest_2.mp3",
+            "heat": 0.45
+          },
+          {
+            "url": "./assets/audio/bgm/bgm_battle_forest_3.mp3",
+            "heat": 0.85
+          }
+        ]
+      },
+      "bgm_battle_barren": {
+        "places": [
+          "bg_battle_barren"
+        ],
+        "gain": 0.7,
+        "loopStart": 0.12,
+        "loopSec": 29.538462,
+        "layers": [
+          {
+            "url": "./assets/audio/bgm/bgm_battle_barren_1.mp3",
+            "heat": 0
+          },
+          {
+            "url": "./assets/audio/bgm/bgm_battle_barren_2.mp3",
+            "heat": 0.45
+          },
+          {
+            "url": "./assets/audio/bgm/bgm_battle_barren_3.mp3",
+            "heat": 0.85
+          }
+        ]
+      },
+      "bgm_battle_volcano": {
+        "places": [
+          "bg_battle_volcano"
+        ],
+        "gain": 0.7,
+        "loopStart": 0.12,
+        "loopSec": 25.945946,
+        "layers": [
+          {
+            "url": "./assets/audio/bgm/bgm_battle_volcano_1.mp3",
+            "heat": 0
+          },
+          {
+            "url": "./assets/audio/bgm/bgm_battle_volcano_2.mp3",
+            "heat": 0.45
+          },
+          {
+            "url": "./assets/audio/bgm/bgm_battle_volcano_3.mp3",
+            "heat": 0.85
+          }
+        ]
+      },
+      "bgm_battle": {
+        "places": [],
+        "gain": 0.7,
+        "loopStart": 0.12,
+        "loopSec": 30.47619,
+        "layers": [
+          {
+            "url": "./assets/audio/bgm/bgm_battle_1.mp3",
+            "heat": 0
+          },
+          {
+            "url": "./assets/audio/bgm/bgm_battle_2.mp3",
+            "heat": 0.45
+          },
+          {
+            "url": "./assets/audio/bgm/bgm_battle_3.mp3",
+            "heat": 0.85
+          }
+        ]
+      },
+      "bgm_result": {
+        "places": [],
+        "gain": 0.7,
+        "loopStart": 0.12,
+        "loopSec": 36.923077,
+        "layers": [
+          {
+            "url": "./assets/audio/bgm/bgm_result.mp3",
+            "heat": 0
+          }
+        ]
+      }
     }
   },
   "audioSettings": {
@@ -852,7 +1103,16 @@
     "bgmEnabled": true,
     "bgmVolume": 1,
     "sfxVolume": 0.75,
-    "synthFallbackPreset": "taiko_dojo"
+    "synthFallbackPreset": "taiko_dojo",
+    "heat": {
+      "enabled": true,
+      "base": 0.05,
+      "perDifficulty": 0.26,
+      "depth": 0.1,
+      "lastWave": 0.2,
+      "danger": 0.2,
+      "dangerHpRatio": 0.35
+    }
   },
   "ui": {
     "components": {
@@ -1283,6 +1543,65 @@
         "enterZoom": 3.4,
         "depthDarken": 0.45
       }
+    },
+    "loadingStory": {
+      "enabled": true,
+      "sheetKey": "story_fall",
+      "backdropKey": "story_well",
+      "propKeys": [
+        "menu_americano",
+        "menu_matcha",
+        "menu_tonkotsu",
+        "menu_shoyu",
+        "menu_croissant"
+      ],
+      "groundKey": "map_floor",
+      "skippable": true,
+      "skipHint": "Ketuk untuk lanjut",
+      "beats": [
+        {
+          "clip": "gear_0",
+          "caption": "Shift malam baru dimulai… lalu lantai kafe terbuka!",
+          "sfx": "sfx_story_fall",
+          "ms": 1500
+        },
+        {
+          "clip": "gear_1",
+          "caption": "",
+          "sfx": "sfx_story_piece",
+          "ms": 650
+        },
+        {
+          "clip": "gear_2",
+          "caption": "Dunia lain memberinya zirah,",
+          "sfx": "sfx_story_piece",
+          "ms": 750
+        },
+        {
+          "clip": "gear_3",
+          "caption": "",
+          "sfx": "sfx_story_piece",
+          "ms": 650
+        },
+        {
+          "clip": "gear_4",
+          "caption": "perisai tutup panci, dan golok dapur.",
+          "sfx": "sfx_story_piece",
+          "ms": 750
+        },
+        {
+          "clip": "gear_5",
+          "caption": "",
+          "sfx": "sfx_buff",
+          "ms": 800
+        },
+        {
+          "clip": "land",
+          "caption": "Barista telah menjadi Kesatria Dapur!",
+          "sfx": "sfx_story_land",
+          "ms": 1500
+        }
+      ]
     }
   },
   "rules": {

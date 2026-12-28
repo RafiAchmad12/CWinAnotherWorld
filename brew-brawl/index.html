@@ -54,9 +54,13 @@
                 <div id="preview-dock-header" class="preview-dock-header" style="display: none;">
                     <div class="preview-dock-title-row">
                         <span class="preview-pane-label">LIVE DEVICE PREVIEW</span>
-                        <span class="preview-autosync-badge">Auto-Sync Aktif</span>
+                        <div id="preview-mode-bar" class="preview-mode-bar" role="group" aria-label="Mode Pratinjau">
+                            <button type="button" data-preview-mode="pick" class="active" aria-pressed="true" title="Tekan komponen untuk mengeditnya">Pilih</button>
+                            <button type="button" data-preview-mode="play" aria-pressed="false" title="Mainkan game seperti biasa">Mainkan</button>
+                        </div>
                     </div>
                     <div id="scene-jump-bar" class="scene-jump-bar" role="tablist" aria-label="Lompat Layar Preview">
+                        <button type="button" class="scene-tab-btn" data-scene="LoadingStoryScene">Loading</button>
                         <button type="button" class="scene-tab-btn" data-scene="TitleScene">Title</button>
                         <button type="button" class="scene-tab-btn" data-scene="OrderBoardScene">Order</button>
                         <button type="button" class="scene-tab-btn" data-scene="BattleScene">Battle</button>

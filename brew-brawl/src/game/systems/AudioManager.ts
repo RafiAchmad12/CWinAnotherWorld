@@ -1,6 +1,8 @@
 import { Scene, Sound } from 'phaser';
 import type { AudioSettingsConfig, GameConfig } from '../types/config';
+import { isForceFallbackEnabled } from '../config/AssetProbe';
 import { GameStore } from '../systems/GameStore';
+import { LayeredMusic } from './LayeredMusic';
 
 export interface SfxOptions {
     pitch?: number;     // semitone offset, default 0
@@ -81,7 +83,8 @@ const DEFAULT_AUDIO_SETTINGS: AudioSettingsConfig = {
     bgmEnabled: true,
     bgmVolume: 0.45,
     sfxVolume: 0.75,
-    synthFallbackPreset: 'lofi_cafe'
+    synthFallbackPreset: 'lofi_cafe',
+    heat: { enabled: true, base: 0, perDifficulty: 0, depth: 0, lastWave: 0, danger: 0, dangerHpRatio: 0 }
 };
 
 const SFX_ALIAS_MAP: Record<string, string> = {
@@ -97,7 +100,17 @@ const SFX_ALIAS_MAP: Record<string, string> = {
     sfx_turn_player: 'sfx_buff',
     sfx_turn_enemy: 'sfx_enemy_hit',
     sfx_portal: 'sfx_heal',
-    sfx_whoosh: 'sfx_card_play'
+    sfx_whoosh: 'sfx_card_play',
+    sfx_windup: 'sfx_buff'
+};
+
+/** Sounds the built-in synth has no recipe for borrow a close one. */
+const SYNTH_ALIAS_MAP: Record<string, string> = {
+    sfx_windup: 'sfx_buff',
+    sfx_step: 'sfx_ui_tap',
+    sfx_story_fall: 'sfx_whoosh',
+    sfx_story_piece: 'sfx_block',
+    sfx_story_land: 'sfx_heavy_hit'
 };
 
 const DUCKING_SFX_KEYS = new Set<string>([
@@ -407,6 +420,10 @@ class AudioManagerImpl {
     private bgmBus: GainNode | null = null;
     private bgmFilter: BiquadFilterNode | null = null;
     private bgmDuckGain: GainNode | null = null;
+    private musicBus: GainNode | null = null;
+    private readonly layered = new LayeredMusic();
+    /** Tunes whose files could not be fetched this session. */
+    private readonly brokenMusic = new Set<string>();
 
     private noiseBuffer: AudioBuffer | null = null;
     private pulse25Wave: PeriodicWave | null = null;
@@ -562,6 +579,12 @@ class AudioManagerImpl {
         const bgmDuckGain = ctx.createGain();
         bgmDuckGain.gain.setValueAtTime(1, now);
 
+        // Recorded music skips the filter that softens the synth voices
+        const musicBus = ctx.createGain();
+        musicBus.gain.setValueAtTime(clamp(settings.bgmVolume, 0, 2), now);
+        musicBus.connect(bgmDuckGain);
+        this.musicBus = musicBus;
+
         sfxBus.connect(masterGain);
         bgmBus.connect(bgmFilter);
         bgmFilter.connect(bgmDuckGain);
@@ -627,11 +650,13 @@ class AudioManagerImpl {
 
             this.sfxBus.gain.setTargetAtTime(targetSfx, now, 0.015);
             this.bgmBus.gain.setTargetAtTime(targetBgm, now, 0.025);
+            this.musicBus?.gain.setTargetAtTime(targetBgm, now, 0.025);
             this.bgmFilter.frequency.setTargetAtTime(targetCutoff, now, 0.06);
         } else {
             this.masterGain.gain.setValueAtTime(targetMaster, now);
             this.sfxBus.gain.setValueAtTime(targetSfx, now);
             this.bgmBus.gain.setValueAtTime(targetBgm, now);
+            this.musicBus?.gain.setValueAtTime(targetBgm, now);
             this.bgmFilter.frequency.setValueAtTime(targetCutoff, now);
         }
     }
@@ -767,13 +792,21 @@ class AudioManagerImpl {
         }
 
         if (externalKey) {
+            const takes = this.getTakes(scene, externalKey);
+            const take = takes[Math.floor(Math.random() * takes.length)];
+            // Sounds with several takes repeat often, so they also vary a little in pitch; tuned ones stay in tune
+            const detune = pitch * 100 + (takes.length > 1 ? (Math.random() * 2 - 1) * 45 : 0);
+            const buffer: unknown = scene.cache.audio.get(take);
+            if (typeof AudioBuffer !== 'undefined' && buffer instanceof AudioBuffer) {
+                this.whenRunning(() => this.playBuffer(key, buffer, detune, volume, intensity));
+                return;
+            }
             try {
-                const detune = pitch * 100 + (Math.random() * 2 - 1) * 35;
                 const extVolume = clamp(settings.sfxVolume * volume, 0, 1.5);
                 if (DUCKING_SFX_KEYS.has(key)) {
                     this.duckBgm(0.45, 0.32);
                 }
-                scene.sound.play(externalKey, {
+                scene.sound.play(take, {
                     volume: extVolume,
                     detune
                 });
@@ -783,13 +816,45 @@ class AudioManagerImpl {
             }
         }
 
-        // 2. Web Audio 16-bit layered synth fallback
+        // 2. Web Audio layered synth fallback
+        this.whenRunning(() => this.triggerSynthSfx(SYNTH_ALIAS_MAP[key] ?? key, pitch, volume, intensity));
+    }
+
+    /** The sound itself plus any numbered takes of it (`key_2`, `key_3`, ...). */
+    private getTakes(scene: Scene, key: string): string[] {
+        const takes = [key];
+        while (scene.cache.audio.exists(`${key}_${takes.length + 1}`)) takes.push(`${key}_${takes.length + 1}`);
+        return takes;
+    }
+
+    private playBuffer(key: string, buffer: AudioBuffer, detune: number, volume: number, intensity: number): void {
+        const ctx = this.ctx;
+        if (!ctx || !this.sfxBus) return;
+        const nowMs = performance.now();
+        const gap = FAST_COOLDOWN_KEYS.has(key) ? FAST_TICK_COOLDOWN_MS : DEFAULT_COOLDOWN_MS;
+        if (nowMs - (this.keyLastPlayedMs.get(key) ?? -Infinity) < gap) return;
+        this.keyLastPlayedMs.set(key, nowMs);
+        if (DUCKING_SFX_KEYS.has(key)) this.duckBgm(0.45, Math.max(0.32, buffer.duration * 0.7));
+
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.playbackRate.value = Math.pow(2, detune / 1200);
+        const gain = ctx.createGain();
+        gain.gain.value = volume * (0.75 + intensity * 0.5);
+        source.connect(gain);
+        gain.connect(this.sfxBus);
+        source.onended = () => gain.disconnect();
+        source.start();
+    }
+
+    /** Runs now, or right after the browser lets sound start; a stale sound is dropped instead. */
+    private whenRunning(play: () => void): void {
         const ctx = this.ensureContext();
         if (!ctx || !this.sfxBus) return;
         this.syncBusGains(true);
 
         if (ctx.state === 'running') {
-            this.triggerSynthSfx(key, pitch, volume, intensity);
+            play();
         } else if (ctx.state === 'suspended') {
             const requestedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
             ctx.resume()
@@ -797,7 +862,7 @@ class AudioManagerImpl {
                     this.onContextRunning();
                     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
                     if (nowMs - requestedAt < 180 && GameStore.isSoundEnabled()) {
-                        this.triggerSynthSfx(key, pitch, volume, intensity);
+                        play();
                     }
                 })
                 .catch(() => {});
@@ -1800,6 +1865,22 @@ class AudioManagerImpl {
             return;
         }
 
+        // 0. Layered tune from the config
+        const track = config.assets.music[bgmKey];
+        const ctx = track && !this.brokenMusic.has(JSON.stringify(track)) && !isForceFallbackEnabled() ? this.ensureContext() : null;
+        if (track && ctx && this.musicBus) {
+            this.syncBusGains(true);
+            this.fadeOutActiveBgm(CROSSFADE_SEC, true);
+            this.activeBgmKey = bgmKey;
+            void this.layered.play(ctx, this.musicBus, bgmKey, track).then((ok) => {
+                if (ok) return;
+                this.brokenMusic.add(JSON.stringify(track));
+                if (this.lastRequestedBgmKey === bgmKey) this.startBgm(scene, bgmKey, config);
+            });
+            return;
+        }
+        this.layered.stop(CROSSFADE_SEC);
+
         // If already playing this exact track, just sync live volumes/preset
         if (this.activeBgmKey === bgmKey) {
             if (this.activePhaserBgm && !this.activePhaserBgm.pendingRemove && this.activePhaserBgm.isPlaying) {
@@ -2006,7 +2087,8 @@ class AudioManagerImpl {
         this.phaserFadeTimers.add(timerId);
     }
 
-    private fadeOutActiveBgm(fadeSec: number): void {
+    private fadeOutActiveBgm(fadeSec: number, keepLayered = false): void {
+        if (!keepLayered) this.layered.stop(fadeSec);
         if (this.activePhaserBgm) {
             const snd = this.activePhaserBgm;
             this.activePhaserBgm = null;
@@ -2511,7 +2593,17 @@ class AudioManagerImpl {
         });
     }
 
+    /** 0 is calm, 1 is a full blaze; layered tunes add or drop parts to match. */
+    public setMusicHeat(heat: number): void {
+        this.layered.setHeat(heat);
+    }
+
+    public getMusicState(): { key: string | null; heat: number; levels: number[] } {
+        return this.layered.getState();
+    }
+
     public stopBgm(clearRequested = true): void {
+        this.layered.stop(MUTE_RAMP_SEC);
         this.stopBgmScheduler();
 
         if (this.phaserDuckTimerId !== null && typeof window !== 'undefined') {
@@ -2589,5 +2681,7 @@ export const AudioManager: {
     playSfx(scene: Scene, key: string, opts?: SfxOptions): void;
     startBgm(scene: Scene, bgmKey: string, config: GameConfig): void;
     stopBgm(clearRequested?: boolean): void;
+    setMusicHeat(heat: number): void;
+    getMusicState(): { key: string | null; heat: number; levels: number[] };
     syncSoundState(scene: Scene, config: GameConfig): void;
 } = new AudioManagerImpl();

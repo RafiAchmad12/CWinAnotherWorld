@@ -76,5 +76,24 @@ export function auditConfig(raw: Record<string, unknown>, cfg: GameConfig): Audi
         if (!key) add('warn', `${who}: belum punya gambar.`);
         else if (!known(key)) add('warn', `${who}: gambar "${key}" belum terdaftar, memakai gambar cadangan.`);
     }
+
+    const { music, audio } = cfg.assets;
+    const { titleBgm, boardBgm, battleBgm, resultBgm } = cfg.ui.sceneAssets;
+    const tunes: Array<[string, string | undefined]> = [
+        ['Layar judul', titleBgm], ['Peta level', boardBgm], ['Pertarungan', battleBgm], ['Struk', resultBgm],
+        ...cfg.tasks.map((t, i): [string, string | undefined] => [`Level ${i + 1}`, t.stageOverride?.bgmKey])
+    ];
+    for (const [who, key] of tunes) {
+        if (key && !music[key] && !audio[key]) add('warn', `${who}: musik "${key}" belum terdaftar, memakai musik cadangan.`);
+    }
+    const story = cfg.ui.loadingStory;
+    if (story.enabled) {
+        const clips = cfg.assets.spritesheets[story.sheetKey]?.animations;
+        if (!clips || story.beats.length === 0) add('warn', 'Cerita loading: belum lengkap, memakai bar loading biasa.');
+        story.beats.forEach((beat, i) => {
+            if (clips && !clips[beat.clip]) add('warn', `Cerita loading, adegan ${i + 1}: animasi "${beat.clip}" tidak ada.`);
+            if (beat.sfx && !audio[beat.sfx]) add('warn', `Cerita loading, adegan ${i + 1}: suara "${beat.sfx}" belum terdaftar.`);
+        });
+    }
     return issues;
 }

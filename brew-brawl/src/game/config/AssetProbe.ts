@@ -7,7 +7,7 @@ export interface AvailableAssetsResult {
     audio: Set<string>;
 }
 
-function isForceFallbackEnabled(): boolean {
+export function isForceFallbackEnabled(): boolean {
     if (typeof window === 'undefined' || !window.location?.search) {
         return false;
     }

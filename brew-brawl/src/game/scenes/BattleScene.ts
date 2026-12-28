@@ -1,6 +1,7 @@
 import { GameObjects, Input, Math as PhaserMath, Scene, TintModes } from 'phaser';
 import { formatCopy, hexToNumber } from '../config/ConfigLoader';
 import { addDecorations, applySlot, trackSlots } from '../graphics/ComponentSlots';
+import { tagComponent } from '../graphics/StudioPick';
 import {
     createAtmosphereVignette,
     createEntityDisplay,
@@ -28,6 +29,7 @@ import { AudioManager } from '../systems/AudioManager';
 import { BattleEngine } from '../systems/BattleEngine';
 import { emitGameOutput } from '../systems/EventBus';
 import { GameStore } from '../systems/GameStore';
+import { battleMusicKey, musicHeat } from '../systems/MusicDirector';
 import type { CardCategory, StageAmbientFxType, TaskDef } from '../types/config';
 import type { CardInstance, UnitAnimState } from '../types/game';
 
@@ -249,8 +251,8 @@ export class BattleScene extends Scene {
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 140);
 
-        const bgmKey = task.stageOverride?.bgmKey ?? config.ui.sceneAssets.battleBgm;
-        AudioManager.startBgm(this, bgmKey, config);
+        AudioManager.setMusicHeat(musicHeat(config, task));
+        AudioManager.startBgm(this, battleMusicKey(config, task), config);
 
         if (!isLiveSyncRestore) {
             emitGameOutput({
@@ -497,6 +499,7 @@ export class BattleScene extends Scene {
                 Math.round(bgImg.width * coverScale),
                 Math.round(bgImg.height * coverScale)
             );
+            tagComponent(`stage:${task.id}`, bgImg);
             this.world.add(bgImg);
         } else {
             const top = hexToNumber(task.stageOverride?.bgStageTop ?? p.bgStageTop);
@@ -532,6 +535,7 @@ export class BattleScene extends Scene {
 
         // Hero Unit + Ground Shadow + Active Turn Ring
         this.heroContainer = this.add.container(this.heroBaseX, this.heroBaseY);
+        tagComponent('hero:', this.heroContainer);
         this.world.add(this.heroContainer);
         const heroScale = config.ui.layout.battle.heroScale;
         this.heroTurnRing = this.add
@@ -632,6 +636,7 @@ export class BattleScene extends Scene {
 
         // Enemy Unit + Ground Shadow + Active Turn Ring
         this.enemyContainer = this.add.container(this.enemyBaseX, this.enemyBaseY);
+        tagComponent(`enemy:${this.engine.getState().wave.enemyDef.id}`, this.enemyContainer);
         this.world.add(this.enemyContainer);
         const enemyScale = config.ui.layout.battle.enemyScale;
         this.enemyTurnRing = this.add
@@ -1142,6 +1147,13 @@ export class BattleScene extends Scene {
         const config = GameStore.getConfig();
         const state = this.engine.getState();
         const p = config.theme.palette;
+        AudioManager.setMusicHeat(
+            musicHeat(config, state.task, {
+                wave: state.wave.waveIndex,
+                waves: state.wave.totalWaves,
+                lowestHpRatio: Math.min(state.heroHp / state.heroMaxHp, state.wave.enemyHp / state.wave.enemyMaxHp)
+            })
+        );
 
         // Target & Wave Pill
         const targetStr = formatCopy(config.ui.copy.battleTargetFormat, {
@@ -1408,7 +1420,8 @@ export class BattleScene extends Scene {
                     font,
                     p.ink
                 );
-                this.handCardEntries.push(entry);
+                tagComponent(`card:${cardInstance.def.id}`, entry.container);
+            this.handCardEntries.push(entry);
                 this.handContainer.add(entry.container);
             });
             return;
@@ -1447,6 +1460,7 @@ export class BattleScene extends Scene {
                 font,
                 p.ink
             );
+            tagComponent(`card:${cardInstance.def.id}`, entry.container);
             this.handCardEntries.push(entry);
             this.handContainer.add(entry.container);
 
@@ -3264,7 +3278,7 @@ export class BattleScene extends Scene {
         if (cinematic) {
             this.setCinematic(true, 180);
             this.focusStage(opts.attackerBaseX, unitY, juice.windupZoom, Math.max(200, hitDelayMs - lungeMs - 60));
-            AudioManager.playSfx(this, 'sfx_buff', { pitch: -5, intensity: 0.8 });
+            AudioManager.playSfx(this, 'sfx_windup', { intensity: 0.8 });
             for (const delay of [60, 300]) {
                 this.time.delayedCall(delay, () => {
                     if (!this.scene.isActive()) return;

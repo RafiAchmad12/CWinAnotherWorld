@@ -20,6 +20,7 @@ import { addDecorations } from '../graphics/ComponentSlots';
 import { canShowStageMap, StageMap } from '../graphics/StageMap';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
+import { musicHeat } from '../systems/MusicDirector';
 import type { TaskDef } from '../types/config';
 
 interface TicketEntry {
@@ -81,6 +82,8 @@ export class OrderBoardScene extends Scene {
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         fadeInScene(this, config, 150);
+        const next = config.tasks.find((t) => !GameStore.isTaskCompleted(t.id)) ?? config.tasks[0];
+        AudioManager.setMusicHeat(musicHeat(config, next));
         AudioManager.startBgm(this, config.ui.sceneAssets.boardBgm, config);
         const { boardBg } = config.ui.sceneAssets;
 

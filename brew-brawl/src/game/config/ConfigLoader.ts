@@ -14,6 +14,9 @@ import type {
     HostActionsConfig,
     LevelWave,
     MetaConfig,
+    LoadingStoryConfig,
+    MusicHeatConfig,
+    MusicTrackConfig,
     PresetDescriptor,
     ReceiptRankDef,
     RenderConfig,
@@ -400,7 +403,30 @@ function normalizeSceneAssets(raw: Record<string, unknown>): SceneAssetsConfig {
         boardBg: asString(raw.boardBg, 'bg_board'),
         boardBgm: asString(raw.boardBgm, 'bgm_board'),
         battleBg: asString(raw.battleBg, 'bg_battle'),
-        battleBgm: asString(raw.battleBgm, 'bgm_battle')
+        battleBgm: asString(raw.battleBgm, 'bgm_battle'),
+        resultBgm: asString(raw.resultBgm, 'bgm_result')
+    };
+}
+
+function normalizeLoadingStory(raw: Record<string, unknown>): LoadingStoryConfig {
+    const strings = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
+    return {
+        enabled: asBoolean(raw.enabled, true),
+        sheetKey: asString(raw.sheetKey, 'story_fall'),
+        backdropKey: asString(raw.backdropKey, 'story_well'),
+        propKeys: strings(raw.propKeys),
+        groundKey: asString(raw.groundKey, ''),
+        skippable: asBoolean(raw.skippable, true),
+        skipHint: asString(raw.skipHint, ''),
+        beats: (Array.isArray(raw.beats) ? raw.beats : []).map((entry) => {
+            const beat = asRecord(entry);
+            return {
+                clip: asString(beat.clip, ''),
+                caption: asString(beat.caption, ''),
+                sfx: asString(beat.sfx, ''),
+                ms: clamp(asNumber(beat.ms, 700), 100, 10000)
+            };
+        })
     };
 }
 
@@ -919,6 +945,42 @@ function normalizeTasks(rawTasks: unknown, enemies: EnemyDef[]): TaskDef[] {
     });
 }
 
+function normalizeMusic(raw: Record<string, unknown>): Record<string, MusicTrackConfig> {
+    const music: Record<string, MusicTrackConfig> = {};
+    for (const [key, value] of Object.entries(raw)) {
+        const track = asRecord(value);
+        const layers = (Array.isArray(track.layers) ? track.layers : [])
+            .map((entry) => asRecord(entry))
+            .map((entry) => ({
+                url: sanitizeAssetUrl(asString(entry.url, '')),
+                heat: clamp(asNumber(entry.heat, 0), 0, 1)
+            }))
+            .filter((entry) => entry.url)
+            .sort((a, b) => a.heat - b.heat);
+        if (layers.length === 0) continue;
+        music[key] = {
+            places: (Array.isArray(track.places) ? track.places : []).filter((p): p is string => typeof p === 'string'),
+            gain: clamp(asNumber(track.gain, 0.7), 0, 2),
+            loopStart: Math.max(0, asNumber(track.loopStart, 0)),
+            loopSec: Math.max(0, asNumber(track.loopSec, 0)),
+            layers
+        };
+    }
+    return music;
+}
+
+function normalizeMusicHeat(raw: Record<string, unknown>): MusicHeatConfig {
+    return {
+        enabled: asBoolean(raw.enabled, true),
+        base: clamp(asNumber(raw.base, 0.05), 0, 1),
+        perDifficulty: clamp(asNumber(raw.perDifficulty, 0.26), 0, 1),
+        depth: clamp(asNumber(raw.depth, 0.1), 0, 1),
+        lastWave: clamp(asNumber(raw.lastWave, 0.2), 0, 1),
+        danger: clamp(asNumber(raw.danger, 0.2), 0, 1),
+        dangerHpRatio: clamp(asNumber(raw.dangerHpRatio, 0.35), 0, 1)
+    };
+}
+
 export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | null): GameConfig {
     if (!isRecord(rawInput)) {
         throw new Error('Config invalid: Root JSON must be an object.');
@@ -980,6 +1042,8 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
         if (typeof v === 'string') audio[k] = sanitizeAssetUrl(v);
     }
 
+    const music = normalizeMusic(asRecord(rawAssets.music));
+
     const rawSheets = asRecord(rawAssets.spritesheets);
     const spritesheets: AssetsConfig['spritesheets'] = {};
     for (const [k, v] of Object.entries(rawSheets)) {
@@ -1008,6 +1072,7 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
         images,
         spritesheets,
         audio,
+        music,
         pixelFallbacks:
             Object.keys(rawPixelFallbacks).length > 0
                 ? {
@@ -1026,7 +1091,8 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
         bgmEnabled: asBoolean(rawAudioSettings.bgmEnabled, true),
         bgmVolume: Math.max(0, Math.min(1, asNumber(rawAudioSettings.bgmVolume, 0.35))),
         sfxVolume: Math.max(0, Math.min(1, asNumber(rawAudioSettings.sfxVolume, 0.75))),
-        synthFallbackPreset: asString(rawAudioSettings.synthFallbackPreset, 'lofi_cafe')
+        synthFallbackPreset: asString(rawAudioSettings.synthFallbackPreset, 'lofi_cafe'),
+        heat: normalizeMusicHeat(asRecord(rawAudioSettings.heat))
     };
 
     const rawScoring = asRecord(rawRules.scoring);
@@ -1138,6 +1204,7 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
             slots: normalizeSlots(asRecord(rawUi.slots)),
             decorations: normalizeDecorations(rawUi.decorations, palette),
             sceneAssets: normalizeSceneAssets(asRecord(rawUi.sceneAssets)),
+            loadingStory: normalizeLoadingStory(asRecord(rawUi.loadingStory)),
             hostActions: normalizeHostActions(asRecord(rawUi.hostActions)),
             copy: normalizeUiCopy(asRecord(rawUi.copy))
         },

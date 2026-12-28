@@ -254,6 +254,29 @@ export interface DecorationDef {
     tint: string;
 }
 
+/** One moment of the loading story. */
+export interface LoadingBeatConfig {
+    /** Animation of the story sheet to play. */
+    clip: string;
+    /** Empty keeps the previous line on screen. */
+    caption: string;
+    sfx: string;
+    ms: number;
+}
+
+/** What plays while the game loads. The last beat waits until loading is done. */
+export interface LoadingStoryConfig {
+    enabled: boolean;
+    sheetKey: string;
+    backdropKey: string;
+    propKeys: string[];
+    /** Picture under the hero's feet in the last beat; empty for none. */
+    groundKey: string;
+    skippable: boolean;
+    skipHint: string;
+    beats: LoadingBeatConfig[];
+}
+
 /** Backdrop, crest and music of each screen. */
 export interface SceneAssetsConfig {
     titleBg: string;
@@ -263,6 +286,7 @@ export interface SceneAssetsConfig {
     boardBgm: string;
     battleBg: string;
     battleBgm: string;
+    resultBgm: string;
 }
 
 export type TutorialVisual = 'order' | 'cards' | 'intents' | 'serve';
@@ -587,7 +611,31 @@ export interface AssetsConfig {
     images: Record<string, string>;
     spritesheets: Record<string, SpritesheetAssetConfig>;
     audio: Record<string, string>;
+    music: Record<string, MusicTrackConfig>;
     pixelFallbacks?: PixelFallbacksConfig;
+}
+
+/** One tune, built from files that loop together. */
+export interface MusicTrackConfig {
+    /** Background keys of the places where this tune plays. */
+    places: string[];
+    gain: number;
+    /** Seconds into the file where the loop begins, and its length (0 = whole file). */
+    loopStart: number;
+    loopSec: number;
+    /** Lowest first; `heat` is the point (0 to 1) at which the layer is fully in. */
+    layers: Array<{ url: string; heat: number }>;
+}
+
+/** How the fight turns up the music. All values add up to a heat of 0 to 1. */
+export interface MusicHeatConfig {
+    enabled: boolean;
+    base: number;
+    perDifficulty: number;
+    depth: number;
+    lastWave: number;
+    danger: number;
+    dangerHpRatio: number;
 }
 
 export interface AudioSettingsConfig {
@@ -596,6 +644,7 @@ export interface AudioSettingsConfig {
     bgmVolume: number;
     sfxVolume: number;
     synthFallbackPreset: string;
+    heat: MusicHeatConfig;
 }
 
 export interface ScoringRules {
@@ -686,6 +735,7 @@ export interface GameConfig {
         slots: Record<string, ComponentSlotConfig>;
         decorations: DecorationDef[];
         sceneAssets: SceneAssetsConfig;
+        loadingStory: LoadingStoryConfig;
         hostActions: HostActionsConfig;
         copy: UiCopy;
     };

@@ -2,6 +2,7 @@ import { GameObjects, type Scene } from 'phaser';
 import { COMPONENT_SLOTS, type SlotScene } from '../config/componentSlots';
 import { hexToNumber } from '../config/ConfigLoader';
 import type { GameConfig } from '../types/config';
+import { tagComponent } from './StudioPick';
 import { resolveFontFamily } from './ThemedUI';
 
 const REQUIRED = new Set(COMPONENT_SLOTS.filter((s) => s.required).map((s) => s.id));
@@ -18,6 +19,7 @@ export function applySlot(
     objects: GameObjects.GameObject[],
     parent?: GameObjects.Container
 ): GameObjects.Container | undefined {
+    tagComponent(`slot:${id}`, ...objects);
     const slot = config.ui.slots[id];
     if (!slot || objects.length === 0) return undefined;
     const visible = slot.visible || REQUIRED.has(id);
@@ -77,6 +79,7 @@ export function addDecorations(scene: Scene, config: GameConfig, where: SlotScen
             if (d.tint) sprite.setTint(hexToNumber(d.tint));
             node = sprite;
         }
+        tagComponent(`deco:${d.id}`, node);
         node.setOrigin(0.5).setScale(d.scale).setAngle(d.angle).setAlpha(d.alpha).setDepth(d.depth);
     }
 }

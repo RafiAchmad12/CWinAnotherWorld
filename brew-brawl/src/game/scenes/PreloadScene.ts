@@ -200,7 +200,7 @@ export class PreloadScene extends Scene {
         const retriedStaticKeys = new Set<string>();
 
         const removeUnitAnims = (unitKey: string) => {
-            const names = new Set(['idle', 'attack', 'hit', 'dead', 'ko']);
+            const names = new Set(['idle', 'attack', 'hit', 'dead', 'ko', 'guard', 'cast', 'cheer', 'wave', 'play']);
             const sheetAnimNames = Object.keys(sheets[unitKey]?.animations ?? {});
             for (const n of sheetAnimNames) names.add(n);
             for (const animKey of names) {
@@ -252,7 +252,8 @@ export class PreloadScene extends Scene {
                 !retriedStaticKeys.has(key)
             ) {
                 const staticUrl = config.assets.images[key];
-                const staticAllowed = !available || available.staticForSheets.has(key);
+                const staticAllowed =
+                    !available || available.staticForSheets.has(key) || available.spritesheets.has(key);
                 if (staticUrl && staticAllowed) {
                     retriedStaticKeys.add(key);
                     removeUnitAnims(key);
@@ -390,13 +391,25 @@ export class PreloadScene extends Scene {
         if (titleCfg.portalSheetKey && this.textures.exists(titleCfg.portalSheetKey)) {
             let portalFrames = 0;
             if (this.loadedImageKeys.has(titleCfg.portalSheetKey)) {
-                portalFrames = this.sliceGridFrames(
-                    titleCfg.portalSheetKey,
-                    titleCfg.portalFrameWidth,
-                    titleCfg.portalFrameHeight,
-                    titleCfg.portalFrameCount,
+                // The sheet may be one strip or a grid; columns follow from the image width
+                const portalSrc = this.textures.get(titleCfg.portalSheetKey).getSourceImage();
+                const portalCols = Math.max(
                     1,
-                    config.render.pixelArt
+                    Math.min(
+                        titleCfg.portalFrameCount,
+                        Math.floor((portalSrc?.width ?? 0) / titleCfg.portalFrameWidth)
+                    )
+                );
+                portalFrames = Math.min(
+                    titleCfg.portalFrameCount,
+                    this.sliceGridFrames(
+                        titleCfg.portalSheetKey,
+                        titleCfg.portalFrameWidth,
+                        titleCfg.portalFrameHeight,
+                        portalCols,
+                        Math.ceil(titleCfg.portalFrameCount / portalCols),
+                        config.render.pixelArt
+                    )
                 );
             } else {
                 const tex = this.textures.get(titleCfg.portalSheetKey);

@@ -10,6 +10,8 @@ import type {
     EnemyIntentType,
     GameConfig,
     HeroDef,
+    HostActionPlacement,
+    HostActionsConfig,
     LevelWave,
     MetaConfig,
     PresetDescriptor,
@@ -26,6 +28,7 @@ import type {
     UiCopy,
     UiIconsMap,
     UiLayoutConfig,
+    UiVfxMap,
     UnlockRule
 } from '../types/config';
 
@@ -247,6 +250,7 @@ function normalizeUiComponents(rawComps: Record<string, unknown>, palette: Theme
         cardFrame: normalizeUiComponent(rawComps.cardFrame, 'ui_card_frame', 12, palette.textPrimary, palette.ink, 0, 14),
         cardSheet: {
             enabled: asBoolean(rawCardSheet.enabled, true),
+            bakedLayout: asBoolean(rawCardSheet.bakedLayout, false),
             textureKey: asString(rawCardSheet.textureKey, 'ui_card_sheet'),
             cellWidth: Math.max(16, asNumber(rawCardSheet.cellWidth, 71)),
             cellHeight: Math.max(16, asNumber(rawCardSheet.cellHeight, 95)),
@@ -266,6 +270,7 @@ function normalizeUiComponents(rawComps: Record<string, unknown>, palette: Theme
 function normalizeUiIcons(rawIcons: Record<string, unknown>): UiIconsMap {
     return {
         energy: asString(rawIcons.energy, 'icon_energy'),
+        energyEmpty: asString(rawIcons.energyEmpty, asString(rawIcons.energy, 'icon_energy')),
         shield: asString(rawIcons.shield, 'icon_shield'),
         buff: asString(rawIcons.buff, 'icon_buff'),
         soundOn: asString(rawIcons.soundOn, 'icon_sound_on'),
@@ -273,10 +278,43 @@ function normalizeUiIcons(rawIcons: Record<string, unknown>): UiIconsMap {
         back: asString(rawIcons.back, 'icon_back'),
         starFilled: asString(rawIcons.starFilled, 'icon_star_filled'),
         starEmpty: asString(rawIcons.starEmpty, 'icon_star_empty'),
+        difficultyFilled: asString(rawIcons.difficultyFilled, asString(rawIcons.starFilled, 'icon_star_filled')),
+        difficultyEmpty: asString(rawIcons.difficultyEmpty, asString(rawIcons.starEmpty, 'icon_star_empty')),
         check: asString(rawIcons.check, 'icon_check'),
         intentAttack: asString(rawIcons.intentAttack, 'intent_attack'),
         intentHeavy: asString(rawIcons.intentHeavy, 'intent_heavy'),
         intentBlock: asString(rawIcons.intentBlock, 'intent_block')
+    };
+}
+
+function normalizeUiVfx(rawVfx: Record<string, unknown>): UiVfxMap {
+    return {
+        slash: asString(rawVfx.slash, ''),
+        impact: asString(rawVfx.impact, ''),
+        steam: asString(rawVfx.steam, ''),
+        shield: asString(rawVfx.shield, ''),
+        heal: asString(rawVfx.heal, ''),
+        buff: asString(rawVfx.buff, '')
+    };
+}
+
+function normalizeHostActions(raw: Record<string, unknown>): HostActionsConfig {
+    const items = Array.isArray(raw.items) ? raw.items : [];
+    return {
+        enabled: asBoolean(raw.enabled, false),
+        items: items
+            .map((item) => {
+                const rec = asRecord(item);
+                const placement = asString(rec.placement, 'result');
+                return {
+                    id: asString(rec.id, ''),
+                    label: asString(rec.label, ''),
+                    placement: (placement === 'title' || placement === 'both'
+                        ? placement
+                        : 'result') as HostActionPlacement
+                };
+            })
+            .filter((item) => item.id && item.label)
     };
 }
 
@@ -353,6 +391,14 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
         taskCtaDone: asString(rawCopy.taskCtaDone, 'SELESAI'),
         taskCtaReplay: asString(rawCopy.taskCtaReplay, 'ULANGI'),
         taskCtaLocked: asString(rawCopy.taskCtaLocked, 'TERKUNCI'),
+        taskNextLabel: asString(rawCopy.taskNextLabel, 'PESANAN BERIKUTNYA'),
+        featuredLabel: asString(rawCopy.featuredLabel, 'MENU HARI INI'),
+        brewingLabel: asString(rawCopy.brewingLabel, 'MERACIK...'),
+        servedLabel: asString(rawCopy.servedLabel, 'SIAP!'),
+        skipHint: asString(rawCopy.skipHint, 'Ketuk untuk lanjut'),
+        newRecordLabel: asString(rawCopy.newRecordLabel, 'REKOR BARU!'),
+        bestScoreFormat: asString(rawCopy.bestScoreFormat, 'Terbaik {score}'),
+        defeatTip: asString(rawCopy.defeatTip, ''),
         backToTitleButton: asString(rawCopy.backToTitleButton, '< BALIK'),
         soundOnLabel: asString(rawCopy.soundOnLabel, 'SUARA ON'),
         soundOffLabel: asString(rawCopy.soundOffLabel, 'SUARA OFF'),
@@ -417,7 +463,11 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
             hpLeft: asString(rawLabels.hpLeft, 'Nyawa'),
             score: asString(rawLabels.score, 'Skor'),
             scoreUnit: asString(rawLabels.scoreUnit, 'POIN'),
-            note: asString(rawLabels.note, 'Catatan')
+            note: asString(rawLabels.note, 'Catatan'),
+            scoreBase: asString(rawLabels.scoreBase, 'Pesanan'),
+            scoreHp: asString(rawLabels.scoreHp, 'Sisa nyawa'),
+            scoreBlock: asString(rawLabels.scoreBlock, 'Ditahan'),
+            scoreTurns: asString(rawLabels.scoreTurns, 'Giliran')
         },
         nextTaskButton: asString(rawCopy.nextTaskButton, 'PESANAN LAIN'),
         nextOrderDirectButton: asString(rawCopy.nextOrderDirectButton, 'LANJUT'),
@@ -457,6 +507,7 @@ function normalizeUiLayout(rawLayout: Record<string, unknown>, rawCopy: Record<s
     const title = asRecord(rawLayout.title);
     const board = asRecord(rawLayout.orderBoard);
     const battle = asRecord(rawLayout.battle);
+    const result = asRecord(rawLayout.result);
     const mascot = asRecord(title.mascot);
     const rawQuotes = Array.isArray(mascot.quotes)
         ? mascot.quotes.filter((q): q is string => typeof q === 'string' && q.trim().length > 0)
@@ -483,6 +534,8 @@ function normalizeUiLayout(rawLayout: Record<string, unknown>, rawCopy: Record<s
             portalFrameHeight: Math.max(16, asNumber(title.portalFrameHeight, 96)),
             portalFrameCount: Math.max(1, asNumber(title.portalFrameCount, 6)),
             portalGlowColor: asString(title.portalGlowColor, '#4FA8F5'),
+            showPortalHint: asBoolean(title.showPortalHint, true),
+            showFeaturedMenu: asBoolean(title.showFeaturedMenu, true),
             mascot: {
                 enabled: asBoolean(mascot.enabled, true),
                 interactive: asBoolean(mascot.interactive, true),
@@ -504,7 +557,8 @@ function normalizeUiLayout(rawLayout: Record<string, unknown>, rawCopy: Record<s
             showDifficultyStars: asBoolean(board.showDifficultyStars, true),
             showEnemyPreview: asBoolean(board.showEnemyPreview, true),
             showRewardPoints: asBoolean(board.showRewardPoints, true),
-            minimalTickets: asBoolean(board.minimalTickets, true)
+            minimalTickets: asBoolean(board.minimalTickets, true),
+            featureNextTicket: asBoolean(board.featureNextTicket, true)
         },
         battle: {
             hudHeightRatio: asNumber(battle.hudHeightRatio, 0.1),
@@ -528,7 +582,14 @@ function normalizeUiLayout(rawLayout: Record<string, unknown>, rawCopy: Record<s
             autoEndTurn: asBoolean(battle.autoEndTurn, true),
             autoEndTurnDelayMs: Math.max(150, Math.min(2000, asNumber(battle.autoEndTurnDelayMs, 450))),
             heroScale: asNumber(battle.heroScale, 1.0),
-            enemyScale: asNumber(battle.enemyScale, 1.0)
+            enemyScale: asNumber(battle.enemyScale, 1.0),
+            showCardNames: asBoolean(battle.showCardNames, true),
+            showEndTurnButton: asBoolean(battle.showEndTurnButton, true),
+            cardHoldMs: Math.max(200, Math.min(1200, asNumber(battle.cardHoldMs, 380)))
+        },
+        result: {
+            payoffMs: Math.max(600, Math.min(5000, asNumber(result.payoffMs, 2000))),
+            showScoreBreakdown: asBoolean(result.showScoreBreakdown, true)
         }
     };
 }
@@ -573,6 +634,7 @@ function normalizeCards(rawCards: unknown): CardDef[] {
             shortLabel: asString(rec.shortLabel, ''),
             description: asString(rec.description, ''),
             sfxKey: typeof rec.sfxKey === 'string' && rec.sfxKey.length > 0 ? rec.sfxKey : undefined,
+            vfxKey: typeof rec.vfxKey === 'string' && rec.vfxKey.length > 0 ? rec.vfxKey : undefined,
             effects
         };
     });
@@ -621,6 +683,10 @@ function normalizeEnemies(rawEnemies: unknown, uiIcons: UiIconsMap): EnemyDef[] 
             spriteKey: asString(rec.spriteKey, ''),
             dropItemId: asString(rec.dropItemId, ''),
             dropItemName: asString(rec.dropItemName, ''),
+            dropIconKey:
+                typeof rec.dropIconKey === 'string' && rec.dropIconKey.length > 0
+                    ? rec.dropIconKey
+                    : undefined,
             attackSfxKey:
                 typeof rec.attackSfxKey === 'string' && rec.attackSfxKey.length > 0
                     ? rec.attackSfxKey
@@ -754,7 +820,8 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
         showDemoBar:
             demoOverride !== null && demoOverride !== undefined
                 ? demoOverride
-                : asBoolean(rawMeta.showDemoBar, true)
+                : asBoolean(rawMeta.showDemoBar, true),
+        saveProgress: asBoolean(rawMeta.saveProgress, true)
     };
 
     const render: RenderConfig = {
@@ -787,6 +854,14 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
                 url: sanitizeAssetUrl(v.url),
                 frameWidth: asNumber(v.frameWidth, 64),
                 frameHeight: asNumber(v.frameHeight, 64),
+                displayScale:
+                    typeof v.displayScale === 'number'
+                        ? Math.max(0.25, Math.min(8, asNumber(v.displayScale, 1)))
+                        : undefined,
+                anchorY:
+                    typeof v.anchorY === 'number'
+                        ? Math.max(0, Math.min(1, asNumber(v.anchorY, 1)))
+                        : undefined,
                 animations: isRecord(v.animations)
                     ? (v.animations as AssetsConfig['spritesheets'][string]['animations'])
                     : undefined
@@ -906,6 +981,8 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
             components: normalizeUiComponents(asRecord(rawUi.components), palette),
             icons: uiIcons,
             layout: normalizeUiLayout(asRecord(rawUi.layout), asRecord(rawUi.copy), palette),
+            vfx: normalizeUiVfx(asRecord(rawUi.vfx)),
+            hostActions: normalizeHostActions(asRecord(rawUi.hostActions)),
             copy: normalizeUiCopy(asRecord(rawUi.copy))
         },
         rules,

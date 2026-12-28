@@ -46,6 +46,9 @@ export class BrewBrawlGameController {
             },
             render: {
                 antialias: !config.render.pixelArt,
+                // Phaser picks the sampler from an interpolated varying. On rotated quads some GPUs round
+                // it to the wrong unit, which tears holes in card text; one texture per batch avoids it.
+                maxTextures: 1,
                 powerPreference: 'high-performance'
             },
             scale: {

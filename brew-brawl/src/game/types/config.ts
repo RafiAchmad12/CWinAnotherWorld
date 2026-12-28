@@ -21,6 +21,8 @@ export interface CardDef {
     shortLabel: string;
     description: string;
     sfxKey?: string;
+    /** Optional VFX sheet key played on the target instead of the default for its effect. */
+    vfxKey?: string;
     effects: CardEffect[];
 }
 
@@ -43,6 +45,8 @@ export interface EnemyDef {
     spriteKey: string;
     dropItemId: string;
     dropItemName: string;
+    /** Optional texture for the dropped ingredient; falls back to the enemy sprite. */
+    dropIconKey?: string;
     attackSfxKey?: string;
     blockSfxKey?: string;
     intentPattern: EnemyIntentPattern;
@@ -148,6 +152,7 @@ export interface UiComponentConfig {
 
 export interface UiIconsMap {
     energy: string;
+    energyEmpty: string;
     shield: string;
     buff: string;
     soundOn: string;
@@ -155,14 +160,42 @@ export interface UiIconsMap {
     back: string;
     starFilled: string;
     starEmpty: string;
+    difficultyFilled: string;
+    difficultyEmpty: string;
     check: string;
     intentAttack: string;
     intentHeavy: string;
     intentBlock: string;
 }
 
+/** Combat VFX sheet keys. An empty key (or a missing file) uses the procedural effect. */
+export interface UiVfxMap {
+    slash: string;
+    impact: string;
+    steam: string;
+    shield: string;
+    heal: string;
+    buff: string;
+}
+
+export type HostActionPlacement = 'title' | 'result' | 'both';
+
+/** Buttons that only notify the host platform; the game never acts on them itself. */
+export interface HostActionDef {
+    id: string;
+    label: string;
+    placement: HostActionPlacement;
+}
+
+export interface HostActionsConfig {
+    enabled: boolean;
+    items: HostActionDef[];
+}
+
 export interface CardSheetConfig {
     enabled: boolean;
+    /** True when the sheet art already contains the art window and value plate. */
+    bakedLayout: boolean;
     textureKey: string;
     cellWidth: number;
     cellHeight: number;
@@ -202,6 +235,10 @@ export interface ReceiptLabels {
     score: string;
     scoreUnit: string;
     note: string;
+    scoreBase: string;
+    scoreHp: string;
+    scoreBlock: string;
+    scoreTurns: string;
 }
 
 export interface UiCopy {
@@ -219,6 +256,14 @@ export interface UiCopy {
     taskCtaDone: string;
     taskCtaReplay: string;
     taskCtaLocked: string;
+    taskNextLabel: string;
+    featuredLabel: string;
+    brewingLabel: string;
+    servedLabel: string;
+    skipHint: string;
+    newRecordLabel: string;
+    bestScoreFormat: string;
+    defeatTip: string;
     backToTitleButton: string;
     soundOnLabel: string;
     soundOffLabel: string;
@@ -331,6 +376,8 @@ export interface UiLayoutConfig {
         portalFrameHeight: number;
         portalFrameCount: number;
         portalGlowColor: string;
+        showPortalHint: boolean;
+        showFeaturedMenu: boolean;
         mascot: TitleMascotConfig;
     };
     orderBoard: {
@@ -339,6 +386,7 @@ export interface UiLayoutConfig {
         showEnemyPreview: boolean;
         showRewardPoints: boolean;
         minimalTickets: boolean;
+        featureNextTicket: boolean;
     };
     battle: {
         hudHeightRatio: number;
@@ -363,6 +411,13 @@ export interface UiLayoutConfig {
         autoEndTurnDelayMs: number;
         heroScale: number;
         enemyScale: number;
+        showCardNames: boolean;
+        showEndTurnButton: boolean;
+        cardHoldMs: number;
+    };
+    result: {
+        payoffMs: number;
+        showScoreBreakdown: boolean;
     };
 }
 
@@ -411,12 +466,18 @@ export interface SpritesheetAnimConfig {
     end: number;
     frameRate: number;
     repeat: number;
+    /** Zero-based frame inside the clip where a hit lands; syncs damage to the art. */
+    hitFrame?: number;
 }
 
 export interface SpritesheetAssetConfig {
     url: string;
     frameWidth: number;
     frameHeight: number;
+    /** Logical pixels per source pixel. When set, units keep native proportions. */
+    displayScale?: number;
+    /** Ground line of the frame, 0 (top) to 1 (bottom). */
+    anchorY?: number;
     animations?: Record<string, SpritesheetAnimConfig>;
 }
 
@@ -480,6 +541,7 @@ export interface MetaConfig {
     gameTitle: string;
     subtitle: string;
     showDemoBar: boolean;
+    saveProgress: boolean;
 }
 
 export interface RenderConfig {
@@ -506,6 +568,8 @@ export interface GameConfig {
         components: UiComponentsMap;
         icons: UiIconsMap;
         layout: UiLayoutConfig;
+        vfx: UiVfxMap;
+        hostActions: HostActionsConfig;
         copy: UiCopy;
     };
     rules: RulesConfig;

@@ -122,7 +122,7 @@ export type GameOutputListener = (event: GameOutputEvent) => void;
 
 export type StudioSceneTarget = 'TitleScene' | 'OrderBoardScene' | 'BattleScene' | 'ResultScene';
 
-export type UnitAnimState = 'idle' | 'attack' | 'hit' | 'dead';
+export type UnitAnimState = 'idle' | 'attack' | 'hit' | 'dead' | 'guard' | 'cast' | 'cheer';
 
 export interface TextureFrameSourceInfo {
     source: HTMLImageElement | HTMLCanvasElement;

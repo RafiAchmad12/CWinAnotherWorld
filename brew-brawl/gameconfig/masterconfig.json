@@ -107,191 +107,593 @@
       "icon_back": "./assets/icons/ui/icon_back.png",
       "icon_star_filled": "./assets/icons/ui/icon_star_filled.png",
       "icon_star_empty": "./assets/icons/ui/icon_star_empty.png",
-      "icon_check": "./assets/icons/ui/icon_check.png"
+      "icon_check": "./assets/icons/ui/icon_check.png",
+      "icon_energy_empty": "./assets/icons/ui/icon_energy_empty.png",
+      "icon_bean_filled": "./assets/icons/ui/icon_bean_filled.png",
+      "icon_bean_empty": "./assets/icons/ui/icon_bean_empty.png",
+      "drop_dark_roast": "./assets/items/drop_dark_roast.png",
+      "drop_matcha_powder": "./assets/items/drop_matcha_powder.png",
+      "drop_golden_dough": "./assets/items/drop_golden_dough.png",
+      "drop_chashu_slice": "./assets/items/drop_chashu_slice.png",
+      "drop_shoyu_kelp": "./assets/items/drop_shoyu_kelp.png"
     },
     "spritesheets": {
       "hero_barista": {
         "url": "./assets/characters/hero/hero_barista_sheet.png",
-        "frameWidth": 64,
-        "frameHeight": 64,
+        "frameWidth": 144,
+        "frameHeight": 120,
+        "displayScale": 2,
+        "anchorY": 0.9,
         "animations": {
           "idle": {
             "start": 0,
-            "end": 2,
-            "frameRate": 5,
+            "end": 7,
+            "frameRate": 9,
             "repeat": -1
           },
           "attack": {
-            "start": 3,
-            "end": 5,
+            "start": 8,
+            "end": 15,
+            "frameRate": 16,
+            "repeat": 0,
+            "hitFrame": 4
+          },
+          "hit": {
+            "start": 16,
+            "end": 19,
+            "frameRate": 14,
+            "repeat": 0
+          },
+          "guard": {
+            "start": 20,
+            "end": 23,
             "frameRate": 12,
             "repeat": 0
           },
-          "hit": {
-            "start": 6,
-            "end": 7,
-            "frameRate": 10,
+          "dead": {
+            "start": 24,
+            "end": 27,
+            "frameRate": 8,
             "repeat": 0
           },
-          "dead": {
-            "start": 8,
-            "end": 9,
-            "frameRate": 6,
+          "cast": {
+            "start": 28,
+            "end": 33,
+            "frameRate": 12,
+            "repeat": 0
+          },
+          "cheer": {
+            "start": 34,
+            "end": 39,
+            "frameRate": 10,
             "repeat": 0
           }
         }
       },
       "enemy_bean_grizzly": {
         "url": "./assets/characters/enemies/enemy_bean_grizzly_sheet.png",
-        "frameWidth": 64,
-        "frameHeight": 64,
+        "frameWidth": 144,
+        "frameHeight": 120,
+        "displayScale": 2,
+        "anchorY": 0.9,
         "animations": {
           "idle": {
             "start": 0,
-            "end": 2,
-            "frameRate": 5,
+            "end": 7,
+            "frameRate": 9,
             "repeat": -1
           },
           "attack": {
-            "start": 3,
-            "end": 5,
+            "start": 8,
+            "end": 15,
+            "frameRate": 16,
+            "repeat": 0,
+            "hitFrame": 4
+          },
+          "hit": {
+            "start": 16,
+            "end": 19,
+            "frameRate": 14,
+            "repeat": 0
+          },
+          "guard": {
+            "start": 20,
+            "end": 23,
             "frameRate": 12,
             "repeat": 0
           },
-          "hit": {
-            "start": 6,
-            "end": 7,
-            "frameRate": 10,
-            "repeat": 0
-          },
           "dead": {
-            "start": 8,
-            "end": 9,
-            "frameRate": 6,
+            "start": 24,
+            "end": 27,
+            "frameRate": 8,
             "repeat": 0
           }
         }
       },
       "enemy_leaf_slime": {
         "url": "./assets/characters/enemies/enemy_leaf_slime_sheet.png",
-        "frameWidth": 64,
-        "frameHeight": 64,
+        "frameWidth": 144,
+        "frameHeight": 120,
+        "displayScale": 2,
+        "anchorY": 0.9,
         "animations": {
           "idle": {
             "start": 0,
-            "end": 2,
-            "frameRate": 5,
+            "end": 7,
+            "frameRate": 9,
             "repeat": -1
           },
           "attack": {
-            "start": 3,
-            "end": 5,
+            "start": 8,
+            "end": 15,
+            "frameRate": 16,
+            "repeat": 0,
+            "hitFrame": 4
+          },
+          "hit": {
+            "start": 16,
+            "end": 19,
+            "frameRate": 14,
+            "repeat": 0
+          },
+          "guard": {
+            "start": 20,
+            "end": 23,
             "frameRate": 12,
             "repeat": 0
           },
-          "hit": {
-            "start": 6,
-            "end": 7,
-            "frameRate": 10,
-            "repeat": 0
-          },
           "dead": {
-            "start": 8,
-            "end": 9,
-            "frameRate": 6,
+            "start": 24,
+            "end": 27,
+            "frameRate": 8,
             "repeat": 0
           }
         }
       },
       "enemy_butter_golem": {
         "url": "./assets/characters/enemies/enemy_butter_golem_sheet.png",
-        "frameWidth": 64,
-        "frameHeight": 64,
+        "frameWidth": 144,
+        "frameHeight": 120,
+        "displayScale": 2,
+        "anchorY": 0.9,
         "animations": {
           "idle": {
             "start": 0,
-            "end": 2,
-            "frameRate": 5,
+            "end": 7,
+            "frameRate": 9,
             "repeat": -1
           },
           "attack": {
-            "start": 3,
-            "end": 5,
+            "start": 8,
+            "end": 15,
+            "frameRate": 16,
+            "repeat": 0,
+            "hitFrame": 4
+          },
+          "hit": {
+            "start": 16,
+            "end": 19,
+            "frameRate": 14,
+            "repeat": 0
+          },
+          "guard": {
+            "start": 20,
+            "end": 23,
             "frameRate": 12,
             "repeat": 0
           },
-          "hit": {
-            "start": 6,
-            "end": 7,
-            "frameRate": 10,
-            "repeat": 0
-          },
           "dead": {
-            "start": 8,
-            "end": 9,
-            "frameRate": 6,
+            "start": 24,
+            "end": 27,
+            "frameRate": 8,
             "repeat": 0
           }
         }
       },
       "enemy_chashu_boar": {
         "url": "./assets/characters/enemies/enemy_chashu_boar_sheet.png",
-        "frameWidth": 64,
-        "frameHeight": 64,
+        "frameWidth": 144,
+        "frameHeight": 120,
+        "displayScale": 2,
+        "anchorY": 0.9,
         "animations": {
           "idle": {
             "start": 0,
-            "end": 2,
-            "frameRate": 5,
+            "end": 7,
+            "frameRate": 9,
             "repeat": -1
           },
           "attack": {
-            "start": 3,
-            "end": 5,
+            "start": 8,
+            "end": 15,
+            "frameRate": 16,
+            "repeat": 0,
+            "hitFrame": 4
+          },
+          "hit": {
+            "start": 16,
+            "end": 19,
+            "frameRate": 14,
+            "repeat": 0
+          },
+          "guard": {
+            "start": 20,
+            "end": 23,
             "frameRate": 12,
             "repeat": 0
           },
-          "hit": {
-            "start": 6,
-            "end": 7,
-            "frameRate": 10,
-            "repeat": 0
-          },
           "dead": {
-            "start": 8,
-            "end": 9,
-            "frameRate": 6,
+            "start": 24,
+            "end": 27,
+            "frameRate": 8,
             "repeat": 0
           }
         }
       },
       "enemy_nori_kraken": {
         "url": "./assets/characters/enemies/enemy_nori_kraken_sheet.png",
-        "frameWidth": 64,
-        "frameHeight": 64,
+        "frameWidth": 144,
+        "frameHeight": 120,
+        "displayScale": 2,
+        "anchorY": 0.9,
         "animations": {
           "idle": {
             "start": 0,
-            "end": 2,
-            "frameRate": 5,
+            "end": 7,
+            "frameRate": 9,
             "repeat": -1
           },
           "attack": {
-            "start": 3,
-            "end": 5,
+            "start": 8,
+            "end": 15,
+            "frameRate": 16,
+            "repeat": 0,
+            "hitFrame": 4
+          },
+          "hit": {
+            "start": 16,
+            "end": 19,
+            "frameRate": 14,
+            "repeat": 0
+          },
+          "guard": {
+            "start": 20,
+            "end": 23,
             "frameRate": 12,
             "repeat": 0
           },
-          "hit": {
-            "start": 6,
+          "dead": {
+            "start": 24,
+            "end": 27,
+            "frameRate": 8,
+            "repeat": 0
+          }
+        }
+      },
+      "hero_barista_portrait": {
+        "url": "./assets/characters/hero/hero_barista_portrait_sheet.png",
+        "frameWidth": 168,
+        "frameHeight": 136,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
             "end": 7,
+            "frameRate": 9,
+            "repeat": -1
+          },
+          "wave": {
+            "start": 8,
+            "end": 15,
             "frameRate": 10,
             "repeat": 0
-          },
-          "dead": {
-            "start": 8,
-            "end": 9,
-            "frameRate": 6,
+          }
+        }
+      },
+      "menu_americano": {
+        "url": "./assets/items/menu_americano_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "menu_matcha": {
+        "url": "./assets/items/menu_matcha_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "menu_croissant": {
+        "url": "./assets/items/menu_croissant_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "menu_tonkotsu": {
+        "url": "./assets/items/menu_tonkotsu_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "menu_shoyu": {
+        "url": "./assets/items/menu_shoyu_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "drop_dark_roast": {
+        "url": "./assets/items/drop_dark_roast_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "drop_matcha_powder": {
+        "url": "./assets/items/drop_matcha_powder_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "drop_golden_dough": {
+        "url": "./assets/items/drop_golden_dough_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "drop_chashu_slice": {
+        "url": "./assets/items/drop_chashu_slice_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "drop_shoyu_kelp": {
+        "url": "./assets/items/drop_shoyu_kelp_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "icon_portafilter": {
+        "url": "./assets/icons/cards/card_portafilter_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "icon_steam": {
+        "url": "./assets/icons/cards/card_steam_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "icon_tray": {
+        "url": "./assets/icons/cards/card_tray_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "icon_apron": {
+        "url": "./assets/icons/cards/card_apron_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "icon_doubleshot": {
+        "url": "./assets/icons/cards/card_doubleshot_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "icon_quicksip": {
+        "url": "./assets/icons/cards/card_quicksip_sheet.png",
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "displayScale": 2,
+        "animations": {
+          "idle": {
+            "start": 0,
+            "end": 7,
+            "frameRate": 7,
+            "repeat": -1
+          }
+        }
+      },
+      "vfx_slash": {
+        "url": "./assets/vfx/vfx_slash.png",
+        "frameWidth": 96,
+        "frameHeight": 96,
+        "displayScale": 2,
+        "animations": {
+          "play": {
+            "start": 0,
+            "end": 5,
+            "frameRate": 18,
+            "repeat": 0
+          }
+        }
+      },
+      "vfx_impact": {
+        "url": "./assets/vfx/vfx_impact.png",
+        "frameWidth": 96,
+        "frameHeight": 96,
+        "displayScale": 2,
+        "animations": {
+          "play": {
+            "start": 0,
+            "end": 5,
+            "frameRate": 18,
+            "repeat": 0
+          }
+        }
+      },
+      "vfx_steam": {
+        "url": "./assets/vfx/vfx_steam.png",
+        "frameWidth": 96,
+        "frameHeight": 96,
+        "displayScale": 2,
+        "animations": {
+          "play": {
+            "start": 0,
+            "end": 5,
+            "frameRate": 18,
+            "repeat": 0
+          }
+        }
+      },
+      "vfx_shield": {
+        "url": "./assets/vfx/vfx_shield.png",
+        "frameWidth": 96,
+        "frameHeight": 96,
+        "displayScale": 2,
+        "animations": {
+          "play": {
+            "start": 0,
+            "end": 5,
+            "frameRate": 18,
+            "repeat": 0
+          }
+        }
+      },
+      "vfx_heal": {
+        "url": "./assets/vfx/vfx_heal.png",
+        "frameWidth": 96,
+        "frameHeight": 96,
+        "displayScale": 2,
+        "animations": {
+          "play": {
+            "start": 0,
+            "end": 5,
+            "frameRate": 18,
+            "repeat": 0
+          }
+        }
+      },
+      "vfx_buff": {
+        "url": "./assets/vfx/vfx_buff.png",
+        "frameWidth": 96,
+        "frameHeight": 96,
+        "displayScale": 2,
+        "animations": {
+          "play": {
+            "start": 0,
+            "end": 5,
+            "frameRate": 18,
             "repeat": 0
           }
         }
@@ -429,8 +831,8 @@
       "cardSheet": {
         "enabled": true,
         "textureKey": "ui_card_sheet",
-        "cellWidth": 71,
-        "cellHeight": 95,
+        "cellWidth": 82,
+        "cellHeight": 110,
         "cols": 4,
         "rows": 2,
         "categoryFrames": {
@@ -438,7 +840,8 @@
           "DEFEND": 0,
           "UTILITY": 3,
           "BUFF": 6
-        }
+        },
+        "bakedLayout": true
       },
       "receiptPaper": {
         "textureKey": "ui_receipt_paper",
@@ -462,7 +865,10 @@
       "check": "icon_check",
       "intentAttack": "intent_attack",
       "intentHeavy": "intent_heavy",
-      "intentBlock": "intent_block"
+      "intentBlock": "intent_block",
+      "energyEmpty": "icon_energy_empty",
+      "difficultyFilled": "icon_bean_filled",
+      "difficultyEmpty": "icon_bean_empty"
     },
     "layout": {
       "title": {
@@ -471,9 +877,9 @@
         "showGuideAsIcon": true,
         "sparkleCount": 10,
         "portalSheetKey": "portal_isekai",
-        "portalFrameWidth": 96,
-        "portalFrameHeight": 96,
-        "portalFrameCount": 6,
+        "portalFrameWidth": 148,
+        "portalFrameHeight": 148,
+        "portalFrameCount": 8,
         "portalGlowColor": "#4FA8F5",
         "mascot": {
           "enabled": true,
@@ -509,10 +915,10 @@
         "handHeightRatio": 0.32,
         "handMode": "fan",
         "handColumns": 2,
-        "fanCardScale": 2.3,
-        "fanSpacingPx": 148,
+        "fanCardScale": 2,
+        "fanSpacingPx": 168,
         "fanArchDropPx": 8,
-        "fanAngleStep": 3.0,
+        "fanAngleStep": 3,
         "fanInspectLiftPx": 48,
         "fanInspectScale": 1.14,
         "showHelperStrip": false,
@@ -523,8 +929,8 @@
         "cardPlayMode": "instant",
         "autoEndTurn": true,
         "autoEndTurnDelayMs": 280,
-        "heroScale": 1.15,
-        "enemyScale": 1.15
+        "heroScale": 1.25,
+        "enemyScale": 1.25
       }
     },
     "copy": {
@@ -673,6 +1079,14 @@
           }
         ]
       }
+    },
+    "vfx": {
+      "slash": "vfx_slash",
+      "impact": "vfx_impact",
+      "steam": "vfx_steam",
+      "shield": "vfx_shield",
+      "heal": "vfx_heal",
+      "buff": "vfx_buff"
     }
   },
   "rules": {
@@ -749,7 +1163,8 @@
           "type": "DAMAGE",
           "value": 11
         }
-      ]
+      ],
+      "vfxKey": "vfx_steam"
     },
     {
       "id": "card_tray_parry",
@@ -845,7 +1260,8 @@
           "iconKey": "intent_heavy",
           "label": "Tindihan Berat"
         }
-      ]
+      ],
+      "dropIconKey": "drop_dark_roast"
     },
     {
       "id": "enemy_leaf_slime",
@@ -875,7 +1291,8 @@
           "iconKey": "intent_block",
           "label": "Gelembung Busa"
         }
-      ]
+      ],
+      "dropIconKey": "drop_matcha_powder"
     },
     {
       "id": "enemy_butter_golem",
@@ -905,7 +1322,8 @@
           "iconKey": "intent_attack",
           "label": "Remah Tajam"
         }
-      ]
+      ],
+      "dropIconKey": "drop_golden_dough"
     },
     {
       "id": "enemy_chashu_boar",
@@ -935,7 +1353,8 @@
           "iconKey": "intent_heavy",
           "label": "Amukan Wajan"
         }
-      ]
+      ],
+      "dropIconKey": "drop_chashu_slice"
     },
     {
       "id": "enemy_nori_kraken",
@@ -965,7 +1384,8 @@
           "iconKey": "intent_block",
           "label": "Balutan Rumput Laut"
         }
-      ]
+      ],
+      "dropIconKey": "drop_shoyu_kelp"
     }
   ],
   "tasks": [

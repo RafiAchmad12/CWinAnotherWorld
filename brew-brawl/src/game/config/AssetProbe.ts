@@ -61,14 +61,8 @@ export async function probeAvailableAssets(config: GameConfig): Promise<Availabl
 
     for (const [key, url] of Object.entries(config.assets.images)) {
         if (!url) continue;
-        if (sheets[key]) {
-            tasks.push(
-                isRealAssetAvailable(url).then((ok) => {
-                    if (ok) staticForSheets.add(key);
-                })
-            );
-            continue;
-        }
+        // Keys with a sheet only need their static file when the sheet itself is missing
+        if (sheets[key]) continue;
         tasks.push(
             isRealAssetAvailable(url).then((ok) => {
                 if (ok) images.add(key);
@@ -77,10 +71,15 @@ export async function probeAvailableAssets(config: GameConfig): Promise<Availabl
     }
 
     for (const [key, sheet] of Object.entries(sheets)) {
-        if (!sheet.url) continue;
+        if (!sheet.url && !config.assets.images[key]) continue;
         tasks.push(
-            isRealAssetAvailable(sheet.url).then((ok) => {
-                if (ok) spritesheets.add(key);
+            isRealAssetAvailable(sheet.url).then(async (ok) => {
+                if (ok) {
+                    spritesheets.add(key);
+                    return;
+                }
+                const staticUrl = config.assets.images[key];
+                if (staticUrl && (await isRealAssetAvailable(staticUrl))) staticForSheets.add(key);
             })
         );
     }

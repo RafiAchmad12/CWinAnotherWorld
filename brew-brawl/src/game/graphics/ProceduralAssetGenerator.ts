@@ -2092,6 +2092,11 @@ function drawBattleBackground(
     trackGeneratedKey(scene, key);
 }
 
+/** True when a texture was drawn by the fallback generator instead of loaded from a file. */
+export function isGeneratedTexture(scene: Scene, key: string): boolean {
+    return ((scene.registry.get(GENERATED_REGISTRY_KEY) as string[] | undefined) ?? []).includes(key);
+}
+
 /**
  * Rebuilds procedural fallback textures immediately inside any active scene when palette
  * colors or new custom keys are edited live, preserving any real external loaded textures.

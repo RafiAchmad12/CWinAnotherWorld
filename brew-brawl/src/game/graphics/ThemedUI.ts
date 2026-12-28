@@ -1,5 +1,5 @@
 import { GameObjects, Geom, Scene } from 'phaser';
-import type { GameConfig, ThemePalette, UiComponentConfig } from '../types/config';
+import type { GameConfig, SpritesheetAssetConfig, ThemePalette, UiComponentConfig } from '../types/config';
 import { hexToNumber } from '../config/ConfigLoader';
 
 export const MIN_LOGICAL_TOUCH_TARGET = 96;
@@ -539,7 +539,7 @@ export function createSegmentedHpBar(opts: SegmentedHpBarOptions): SegmentedHpBa
     const labelText = scene.add
         .text(0, -1, '', {
             fontFamily,
-            fontSize: '18px',
+            fontSize: `${Math.max(18, Math.round(height * 0.58))}px`,
             fontStyle: 'bold',
             color: palette.textLight,
             stroke: palette.ink,
@@ -662,6 +662,100 @@ export function createPixelSceneBackdrop(
     return g;
 }
 
+/** Scales an image to fit a box while keeping the proportions of its frame. */
+export function fitInBox(obj: GameObjects.Image | GameObjects.Sprite, width: number, height: number): void {
+    const scale = Math.min(width / Math.max(1, obj.width), height / Math.max(1, obj.height));
+    obj.setScale(scale);
+}
+
+const opaqueTopCache = new Map<string, number>();
+
+/** First row of the current frame that contains visible pixels, used to place labels above a unit. */
+function measureOpaqueTop(sprite: GameObjects.Sprite, cacheKey: string): number {
+    const cached = opaqueTopCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+    const frame = sprite.frame;
+    const fw = frame.cutWidth;
+    const fh = frame.cutHeight;
+    let top = 0;
+    try {
+        const canvas = document.createElement('canvas');
+        canvas.width = fw;
+        canvas.height = fh;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (ctx) {
+            const src = frame.source.image as CanvasImageSource;
+            ctx.drawImage(src, frame.cutX, frame.cutY, fw, fh, 0, 0, fw, fh);
+            const data = ctx.getImageData(0, 0, fw, fh).data;
+            const firstOpaque = data.findIndex((v, i) => i % 4 === 3 && v > 40);
+            top = firstOpaque < 0 ? 0 : Math.floor(firstOpaque / 4 / fw);
+        }
+    } catch {
+        // Cross-origin art cannot be read back; the full frame height is a safe default
+    }
+    opaqueTopCache.set(cacheKey, top);
+    return top;
+}
+
+/**
+ * Sizes a battle unit. Sheets with `displayScale` stand on their ground line at native
+ * proportions; anything else keeps the classic square box. Returns the y of the unit's head.
+ */
+export function layoutUnitSprite(
+    sprite: GameObjects.Sprite,
+    sheet: SpritesheetAssetConfig | undefined,
+    unitScale: number,
+    footY: number,
+    legacyBox = 156
+): { native: boolean; topY: number } {
+    const isNative =
+        sheet?.displayScale !== undefined &&
+        sprite.width === sheet.frameWidth &&
+        sprite.height === sheet.frameHeight;
+    if (!isNative || !sheet?.displayScale) {
+        const box = legacyBox * unitScale;
+        sprite.setOrigin(0.5).setPosition(0, 0);
+        fitInBox(sprite, box, box);
+        return { native: false, topY: -box / 2 };
+    }
+    const scale = sheet.displayScale * unitScale;
+    const anchorY = sheet.anchorY ?? 1;
+    sprite.setOrigin(0.5, anchorY).setPosition(0, footY).setScale(scale);
+    const top = measureOpaqueTop(sprite, `${sprite.texture.key}|${sheet.url}`);
+    return { native: true, topY: footY - (anchorY * sheet.frameHeight - top) * scale };
+}
+
+/** Milliseconds from the start of a clip until its configured hit frame (0 when unset). */
+export function getHitDelayMs(sheet: SpritesheetAssetConfig | undefined, animName: string): number {
+    const anim = sheet?.animations?.[animName];
+    if (!anim?.hitFrame || anim.frameRate <= 0) return 0;
+    return Math.round((anim.hitFrame / anim.frameRate) * 1000);
+}
+
+/** Plays a one-shot VFX sheet. Returns false when the sheet is absent so callers can fall back. */
+export function playVfxSheet(
+    scene: Scene,
+    layer: GameObjects.Container,
+    config: GameConfig,
+    key: string,
+    x: number,
+    y: number,
+    opts: { scale?: number; flipX?: boolean; angle?: number } = {}
+): boolean {
+    const animKey = `${key}:play`;
+    if (!key || !scene.textures.exists(key) || !scene.anims.exists(animKey)) return false;
+    const displayScale = config.assets.spritesheets[key]?.displayScale ?? 2;
+    const fx = scene.add
+        .sprite(x, y, key, 0)
+        .setScale(displayScale * (opts.scale ?? 1))
+        .setFlipX(Boolean(opts.flipX))
+        .setAngle(opts.angle ?? 0);
+    layer.add(fx);
+    fx.once('animationcomplete', () => fx.destroy());
+    fx.play(animKey);
+    return true;
+}
+
 export function createEntityDisplay(
     scene: Scene,
     x: number,
@@ -673,7 +767,8 @@ export function createEntityDisplay(
 ): GameObjects.Sprite {
     const tex = scene.textures.exists(textureKey) ? scene.textures.get(textureKey) : null;
     const initialFrame = tex && tex.has('0') ? 0 : undefined;
-    const sprite = scene.add.sprite(x, y, textureKey, initialFrame).setDisplaySize(width, height);
+    const sprite = scene.add.sprite(x, y, textureKey, initialFrame);
+    fitInBox(sprite, width, height);
     const idleAnim = `${textureKey}:idle`;
     if (playIdle && scene.anims.exists(idleAnim)) {
         sprite.play(idleAnim);

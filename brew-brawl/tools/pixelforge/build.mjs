@@ -4,11 +4,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { savePng, sheet } from './core.mjs';
-import { HERO, HERO_HIT, HW, HH, HG } from './hero.mjs';
+import { HERO, HERO_HIT, STORY, HW, HH, HG } from './hero.mjs';
 import { MONSTERS, MONSTER_HIT } from './monsters.mjs';
 import { MENU, DROPS, CARDS, ICONS, VFX } from './items.mjs';
 import { FRAMES, cardSheet, crest } from './ui.mjs';
-import { BATTLE, DOOR_ANIMS, board, doorFrames, gateSheet, lamp, platform, stairs, title } from './dungeon.mjs';
+import { BATTLE, DOOR_ANIMS, board, doorFrames, gateSheet, WELL, well, lamp, platform, stairs, title } from './dungeon.mjs';
 
 const argv = process.argv.slice(2), outAt = argv.indexOf('--out'), check = argv.includes('--check'), sync = argv.includes('--sync');
 const ROOT = outAt >= 0 ? argv[outAt + 1] : join(dirname(fileURLToPath(import.meta.url)), '../../public/assets');
@@ -35,6 +35,16 @@ function unit(dir, key, make, hits, names) {
 }
 unit('characters/hero', 'hero_barista', HERO, HERO_HIT);
 unit('characters/hero', 'hero_barista_portrait', HERO, {}, ['idle', 'walk', 'wave', 'cheer']);
+jobs['story/story_fall_sheet.png'] = () => {
+    const frames = [], animations = {};
+    for (const [name, list] of Object.entries(STORY())) { animations[name] = { start: frames.length, end: frames.length + list.length - 1, frameRate: name === 'land' ? 12 : 9, repeat: name === 'land' ? 0 : -1 }; frames.push(...list.map((f) => f.render())); }
+    manifest.story_fall = { url: './assets/story/story_fall_sheet.png', frameWidth: HW, frameHeight: HH, displayScale: 7, anchorY: 0.6, animations };
+    return sheet(frames, 8);
+};
+jobs['story/story_well_sheet.png'] = () => {
+    manifest.story_well = { url: './assets/story/story_well_sheet.png', frameWidth: WELL.w, frameHeight: WELL.h, displayScale: 8, animations: { idle: { start: 0, end: WELL.n - 1, frameRate: 14, repeat: -1 } } };
+    return sheet(Array.from({ length: WELL.n }, (_, i) => well(i / WELL.n).render()), 4);
+};
 for (const [k, make] of Object.entries(MONSTERS)) unit('characters/enemies', k, make, MONSTER_HIT);
 
 const strip = (dir, key, make, name, size, n, rate, loop, scale) => (jobs[`${dir}/${name}.png`] = () => {

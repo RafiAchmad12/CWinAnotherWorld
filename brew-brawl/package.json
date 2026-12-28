@@ -19,7 +19,9 @@
     "dev-nolog": "vite --config vite/config.dev.mjs",
     "build-nolog": "vite build --config vite/config.prod.mjs",
     "assets": "node tools/pixelforge/build.mjs",
-    "assets:check": "node tools/pixelforge/build.mjs --check"
+    "assets:check": "node tools/pixelforge/build.mjs --check",
+    "audio": "node tools/soundforge/build.mjs",
+    "audio:check": "node tools/soundforge/build.mjs --check"
   },
   "devDependencies": {
     "typescript": "~5.7.2",

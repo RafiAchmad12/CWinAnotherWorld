@@ -19,9 +19,13 @@ const lid = (k = 1) => {
     return p.outline();
 };
 
+/** The coffee cup the barista was holding when the floor gave way. */
+const cup = (() => { const p = new Px(13, 13); p.rect(2, 3, 7, 7, (i) => ['#ffffff', '#f6f4ff', '#f6f4ff', '#f6f4ff', '#d8d6ea', '#d8d6ea', '#a8a4c4'][i]); p.rect(3, 3, 5, 1, C.leather[1]); p.rect(9, 5, 2, 1, '#d8d6ea').rect(10, 5, 1, 3, '#d8d6ea').rect(9, 8, 2, 1, '#a8a4c4'); return p.outline(); })();
 const REST = {
     x: 0, y: 0, crouch: 0, lean: 0, head: [0, 0], tilt: 0, sw: [-9, 1], ang: -38, sh: [10, 3], shk: 1, legs: [[-4, 0], [4, 0]],
-    cape: 0, lift: 0, plume: 0, eye: 'open', mouth: 0, glow: 0, smear: null, spin: 0, spark: 0
+    cape: 0, lift: 0, plume: 0, eye: 'open', mouth: 0, glow: 0, smear: null, spin: 0, spark: 0,
+    /** Loading story only: 0 barista, then +1 boots, +2 armour, +3 helm, +4 shield, 5 the full knight. */
+    gear: 5
 };
 
 function capePart(f, x, y, p) {
@@ -42,7 +46,7 @@ function capePart(f, x, y, p) {
 function head(f, x, y, p) {
     const h = new Px(40, 40), ox = 20, oy = 22;
     // plume: a long feather that trails the motion
-    h.part((l) => { for (let i = 0; i < 9; i++) { const t = i / 8, px = ox - 1 - t * 9 - p.plume * t * 4, py = oy - 14 - Math.sin(t * 2.6) * 4 + t * t * 7 + Math.sin(p.wave + t * 3) * t; l.rect(px, py, 2, i > 6 ? 1 : 3, (_, j) => C.cape[j === 0 ? 4 : j === 1 ? 3 : 2]); } });
+    if (p.gear >= 3) h.part((l) => { for (let i = 0; i < 9; i++) { const t = i / 8, px = ox - 1 - t * 9 - p.plume * t * 4, py = oy - 14 - Math.sin(t * 2.6) * 4 + t * t * 7 + Math.sin(p.wave + t * 3) * t; l.rect(px, py, 2, i > 6 ? 1 : 3, (_, j) => C.cape[j === 0 ? 4 : j === 1 ? 3 : 2]); } });
     // hair and face
     h.part((l) => {
         l.ball(ox, oy, 10.5, 9.5, C.hair, 0.02);
@@ -60,6 +64,13 @@ function head(f, x, y, p) {
     e(ox + 1); e(ox + 7);
     h.set(ox - 2, oy + 6, '#f58c7c').set(ox - 1, oy + 6, '#f58c7c').set(ox + 9, oy + 6, '#f58c7c');
     if (p.mouth > 0.5) h.rect(ox + 4, oy + 6, 2, 2, '#8c2434'); else h.rect(ox + 4, oy + 7, 2, 1, C.skin[0]);
+    if (p.gear < 3) {
+        // barista: fringe blown up by the fall, green cap with a brass bean
+        h.part((l) => { l.each((X, Y) => { const u = (X + 0.5 - ox) / 11, v = (Y + 0.5 - oy + 1) / 10; if (Y < oy - 3 && u * u + v * v < 1) l.set(X, Y, C.cloth[u < -0.3 ? 3 : u > 0.5 ? 1 : 2]); }); l.rect(ox + 2, oy - 8, 3, 3, (i, j) => C.brass[i + j > 2 ? 2 : 4]); });
+        h.part((l) => l.rect(ox - 3, oy - 4, 17, 2, (i, j) => C.cloth[j ? 1 : 3]));
+        h.part((l) => { for (let i = 0; i < 4; i++) l.rect(ox - 11 + i, oy - 5 - i - (i % 2), 2, 5, C.hair[i % 2 ? 3 : 2]); });
+        f.turn(h, ox, oy + 8, x, y, p.tilt); return;
+    }
     // pot helm: dome, brass rim, side handle and rivets
     h.part((l) => {
         l.each((X, Y) => { const u = (X + 0.5 - ox) / 11.5, v = (Y + 0.5 - oy + 1) / 12.5; if (Y < oy - 1 && u * u + v * v < 1) { const q = 0.62 - u * 0.4 - v * 0.34 - 0.2; l.set(X, Y, C.steel[Math.max(1, Math.min(4, Math.floor(q * 4.4 + 0.4)))]); } });
@@ -70,42 +81,49 @@ function head(f, x, y, p) {
     h.part((l) => { l.rect(ox - 15, oy - 5, 2, 4, C.leather[2]); l.set(ox - 14, oy - 5, C.leather[3]); });
     f.turn(h, ox, oy + 8, x, y, p.tilt);
 }
-function leg(f, x, y, fx, fy) {
-    f.part((l) => { l.limb(x, y, fx, fy - 2, 2, 2, C.steel); });
-    f.part((l) => { l.rect(fx - 2, fy - 2, 6, 3, (i, j) => C.leather[j === 0 ? 3 : i > 3 ? 1 : 2]); l.clear(Math.round(fx) + 3, Math.round(fy) - 2); });
+function leg(f, x, y, fx, fy, gear) {
+    f.part((l) => { l.limb(x, y, fx, fy - 2, 2, 2, gear < 1 ? C.leather : C.steel); });
+    if (gear < 1) f.part((l) => { l.rect(fx - 2, fy - 2, 5, 2, (i, j) => (j ? '#ffffff' : C.cape[3])); }); else f.part((l) => { l.rect(fx - 2, fy - 2, 6, 3, (i, j) => C.leather[j === 0 ? 3 : i > 3 ? 1 : 2]); l.clear(Math.round(fx) + 3, Math.round(fy) - 2); });
 }
 export function hero(pp) {
     const p = pose(REST, pp); p.wave = p.wave ?? 0;
     const f = new Px(HW, HH);
     if (p.lie) return lying(f, p);
     const x = CX + p.x, foot = HG + p.y, hip = foot - 7 + p.crouch, tx = x + p.lean, ty = hip - 6 + p.crouch * 0.3;
-    capePart(f, tx, ty - 3, p);
-    leg(f, x + 2, hip, x + p.legs[1][0], foot + Math.min(0, p.legs[1][1]));
-    leg(f, x - 2, hip, x + p.legs[0][0], foot + Math.min(0, p.legs[0][1]));
+    if (p.gear >= 5) capePart(f, tx, ty - 3, p);
+    leg(f, x + 2, hip, x + p.legs[1][0], foot + Math.min(0, p.legs[1][1]), p.gear);
+    leg(f, x - 2, hip, x + p.legs[0][0], foot + Math.min(0, p.legs[0][1]), p.gear);
     // far arm and shield
+    const plain = p.gear < 2, SLEEVE = ['#5a5478', '#a8a4c4', '#d8d6ea', '#f6f4ff', '#ffffff'], arm = plain ? SLEEVE : C.steel;
     const shx = tx + p.sh[0], shy = ty + p.sh[1];
-    f.part((l) => l.limb(tx + 4, ty - 1, shx - 1, shy, 2, 1.8, C.steel, -0.12));
+    f.part((l) => l.limb(tx + 4, ty - 1, shx - 1, shy, 2, 1.8, arm, -0.12));
     // torso: breastplate over a green tabard, belt with a spice pouch
-    f.part((l) => {
+    if (plain) f.part((l) => {
+        // white shirt, green apron with a pocket
+        l.ball(tx, ty, 6.6, 6.2, SLEEVE, 0); l.rect(tx - 4, ty - 3, 9, 7, (i) => C.cloth[i < 2 ? 3 : i > 6 ? 1 : 2]);
+        l.rect(x - 6, hip - 2, 12, 6, (i, j) => C.cloth[j === 0 ? 1 : i < 3 ? 3 : i > 8 ? 1 : 2]); l.rect(x - 1, hip, 5, 3, (i, j) => C.cloth[j ? 3 : 1]);
+    }); else f.part((l) => {
         l.ball(tx, ty, 7, 6.2, C.steel, 0); l.rect(tx - 1, ty - 4, 5, 9, (i, j) => C.cloth[i === 0 ? 3 : i > 3 ? 1 : 2]);
         l.rect(x - 6, hip - 2, 13, 2, (i, j) => C.leather[j ? 1 : 2]); l.rect(x + 1, hip - 2, 2, 2, C.brass[3]);
         l.rect(x - 5, hip, 11, 3, (i, j) => (i > 3 && i < 8 ? C.cloth[j === 2 ? 1 : 2] : C.steel[i < 4 ? 2 : 1]));
     });
-    f.part((l) => l.rect(x - 7, hip - 2, 4, 4, (i, j) => C.leather[j === 0 ? 3 : 2]));
+    if (!plain) f.part((l) => l.rect(x - 7, hip - 2, 4, 4, (i, j) => C.leather[j === 0 ? 3 : 2]));
     head(f, tx + p.head[0], ty - 7 + p.head[1], p);
     // scarf knot sits over the neck
-    f.part((l) => l.rect(tx - 5 + p.head[0] * 0.5, ty - 6, 11, 2, (i, j) => C.cape[j ? 2 : i < 6 ? 4 : 3]));
-    const L = lid(p.shk); f.turn(L, 8, 9, shx, shy, 0);
+    if (p.gear >= 5) f.part((l) => l.rect(tx - 5 + p.head[0] * 0.5, ty - 6, 11, 2, (i, j) => C.cape[j ? 2 : i < 6 ? 4 : 3]));
+    if (p.gear >= 4) f.turn(lid(p.shk), 8, 9, shx, shy, 0);
+    else f.part((l) => l.ball(shx, shy, 2.2, 2.2, plain ? C.skin : C.leather, 0.1));
     // near arm holds the cleaver
     const hx = tx + p.sw[0], hy = ty + p.sw[1];
     const blade = () => {
+        if (p.gear < 5) { f.turn(cup, 5, 6, hx, hy - 2, p.ang); return; }
         f.turn(cleaver, 5, 22, hx, hy, p.ang);
         if (p.glow > 0.1) { const q = (p.ang * Math.PI) / 180, bx = hx + Math.sin(q) * 13, by = hy - Math.cos(q) * 13, r = 3 + p.glow * 4; for (let i = 0; i < 8; i++) { const a = i * 0.785 + p.spin, k = i % 2 ? r + 3 : r + 6; f.set(bx + Math.cos(a) * k, by + Math.sin(a) * k, i % 2 ? '#fff0a0' : '#ffffff'); if (p.glow > 0.6) f.set(bx + Math.cos(a) * (k + 2), by + Math.sin(a) * (k + 2), '#ffc94a'); } }
     };
     blade();
-    f.part((l) => l.limb(tx - 5, ty - 1, hx, hy, 2.2, 1.8, C.steel));
-    f.part((l) => l.ball(tx - 5, ty - 2, 3.6, 3.2, C.steel, 0.1));
-    f.part((l) => l.ball(hx, hy, 2.2, 2.2, C.leather, 0.1));
+    f.part((l) => l.limb(tx - 5, ty - 1, hx, hy, 2.2, 1.8, arm));
+    f.part((l) => l.ball(tx - 5, ty - 2, plain ? 2.6 : 3.6, plain ? 2.6 : 3.2, arm, 0.1));
+    f.part((l) => l.ball(hx, hy, 2.2, 2.2, plain ? C.skin : C.leather, 0.1));
     if (p.smear) smear(f, tx, ty, p.smear);
     if (p.spark > 0.1) for (let i = 0; i < 6; i++) { const a = -2.6 + i * 0.42, r = 24 + p.spark * 8; f.set(x + Math.cos(a) * r, ty + Math.sin(a) * r, i % 2 ? '#fff0a0' : '#ffffff'); }
     return f;
@@ -160,3 +178,12 @@ export const HERO = () => {
 };
 /** Frame index inside the clip on which the blow lands. */
 export const HERO_HIT = { attack: 4, heavy: 11 };
+
+/** Loading story: one falling loop per piece of gear, then the landing. */
+export const STORY = () => {
+    const fall = (gear) => cycle(4, (a, i) => ({ gear, x: 2, y: -10, legs: [[-6 - Math.sin(a), -2 - Math.cos(a) * 2], [6 + Math.cos(a), -5 + Math.sin(a) * 2]], sw: [gear < 5 ? -13 : -9, -7 + Math.sin(a) * 2], ang: gear < 5 ? -20 + Math.sin(a) * 14 : -24, sh: [10, -6 - Math.sin(a) * 2], head: [0, Math.sin(a) > 0 ? 0 : 1], cape: 0.2 + Math.sin(a) * 0.2, lift: 1.5 + Math.sin(a) * 0.15, plume: -0.6 + Math.sin(a) * 0.4, wave: a, eye: gear < 2 ? 'hurt' : gear < 5 ? (i === 3 ? 'shut' : 'open') : 'fierce', mouth: gear < 3 ? 1 : 0, spark: gear && i === 0 ? 0.5 : 0 }));
+    const drop = { y: -12, crouch: 0, sw: [-8, -9], ang: -24, sh: [10, -5], lift: 1.4, eye: 'fierce', legs: [[-5, 0], [5, -3]], wave: 1 };
+    const land = keys(pose(REST, drop), [{ y: 0, crouch: 8, sw: [-10, 4], ang: -100, sh: [10, 5], lift: 0.9, legs: [[-9, 0], [8, 0]], head: [0, 2] }, 2, 'snap'], [{ lift: 0.2, crouch: 7 }, 2, 'out'], [{ crouch: 0, sw: [-4, -13], ang: 12, sh: [10, 1], lift: 0.3, cape: 0.6, eye: 'happy', mouth: 1, head: [0, 0], glow: 0.7, legs: [[-5, 0], [5, 0]] }, 4, 'out']).map((k) => ({ wave: 0.8, ...k }));
+    const clips = Object.fromEntries([0, 1, 2, 3, 4, 5].map((g) => [`gear_${g}`, fall(g)])); clips.land = land;
+    return Object.fromEntries(Object.entries(clips).map(([k, v]) => [k, v.map((q) => ({ render: () => hero(q).render() }))]));
+};

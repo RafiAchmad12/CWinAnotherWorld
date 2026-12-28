@@ -43,15 +43,17 @@ function door(mode, open, pulse) {
         let c = C.wood[u < 1 || u > 15 ? 0 : Math.floor(u) % 4 === 3 ? 0 : Math.floor(u) % 4 === 0 ? 3 : 2];
         if (y === 14 || y === 15 || y === 28 || y === 29) c = lit ? C.steel[y % 2 ? 1 : 3] : NIGHT[3];
         if (!lit) c = c === C.wood[0] ? NIGHT[0] : y === 14 || y === 28 ? NIGHT[4] : NIGHT[2];
-        f.set(x, y, c);
+        // an open leaf stays in view: bright free edge, and a shadow on the light behind it
+        if (open >= 0.1 && lx === w - 1) c = C.wood[4] ?? C.wood[3];
+        f.set(x, y, c); if (open >= 0.1 && lx === w - 1 && inside(x + 1, y)) f.set(x + 1, y, GLOW[0]);
     });
     if (lit && open < 0.1) { f.rect(17, 21, 2, 3, C.brass[3]).set(17, 21, C.brass[4]); for (let y = 6; y < DH - 1; y++) for (const x of [5, 20]) if (inside(x, y)) f.set(x, y, GLOW[pulse > 0.5 ? 3 : 2]); f.each((x, y) => { if (inside(x, y) && !inside(x, y - 1)) f.set(x, y, GLOW[3]); }); f.rect(6, DH - 2, 14, 1, GLOW[pulse > 0.5 ? 4 : 3]); }
     if (!lit) { for (let i = 0; i < 14; i++) { f.set(6 + i, 12 + i, i % 2 ? C.steel[2] : C.steel[1]); f.set(19 - i, 12 + i, i % 2 ? C.steel[2] : C.steel[1]); } f.part((l) => { l.rect(10, 17, 6, 5, C.brass[2]).rect(10, 17, 6, 1, C.brass[3]); l.rect(11, 14, 4, 3, C.steel[2]); }); f.rect(12, 19, 2, 2, LINE); }
     return skew(f);
 }
-/** Frames: 0 locked, 1-4 shut and glowing, 5-10 opening, 11-14 open. */
+/** Frames: 0 locked, 1-4 shut and glowing, 5-10 opening, 11-14 standing open with the leaf against the hinge. */
 export const DOOR_ANIMS = { locked: [0, 0, 1, 0], idle: [1, 4, 5, -1], open: [5, 10, 16, 0], cleared: [11, 14, 6, -1] };
-export const doorFrames = () => [door('locked', 0, 0), ...[0, 0.5, 1, 0.5].map((p) => door('shut', 0, p)), ...[0.12, 0.35, 0.6, 0.8, 0.92, 1].map((o) => door('open', o, 1)), ...[0, 0.5, 1, 0.5].map((p) => door('open', 1, p))];
+export const doorFrames = () => [door('locked', 0, 0), ...[0, 0.5, 1, 0.5].map((p) => door('shut', 0, p)), ...[0.12, 0.22, 0.34, 0.44, 0.54, 0.52].map((o) => door('open', o, 1)), ...[0, 0.5, 1, 0.5].map((p) => door('open', 0.52, p))];
 
 /** Wall panel beside a door; lit ones count the difficulty. */
 export const lamp = (on) => { const f = new Px(7, 14); f.each((x, y) => { const d = Math.min(x, 6 - x, y, 13 - y); f.set(x, y, d === 0 ? LINE : on ? GLOW[d === 1 ? 3 : 2] : NIGHT[d === 1 ? 3 : 2]); }); return skew(f); };
@@ -173,3 +175,19 @@ export const BATTLE = {
     // the great oven
     bg_battle_volcano: () => room({ wall: ['#260a24', '#401232', '#641c3c', '#8c2c42', '#bc4a48'], trim: ['#34102c', '#5c1c3a', '#8c2f42', '#c45048', '#f88c5c'], floor: ['#260a24', '#5a1c3a', '#782844', '#b44848', '#ffa468'], glow: ['#a8281e', '#ee5a1c', '#ffa62e', '#ffd860', '#fffbd0'], seed: 5, props: (f) => { for (let x = 0; x < RW; x++) { const y = 121 + Math.sin(x * 0.2) * 2 + Math.sin(x * 0.07) * 2; if (Math.abs(x - 72) > 52) { f.rect(x, y, 1, RH - Math.floor(y), C.ember[1]).set(x, y, C.ember[3]).set(x, y + 1, C.ember[2]); } } barrel(f, 25, 80); f.part((l) => { l.rect(110, 78, 18, 4, C.wood[2]); for (let i = 0; i < 3; i++) l.ball(114 + i * 5, 76, 3, 2.6, C.crust, 0.1); l.rect(112, 82, 3, 14, C.wood[1]).rect(124, 82, 3, 14, C.wood[1]); }); } })
 };
+
+/** Loading story: falling down the well between the cafe and the dungeon. Loops over `n` frames. */
+export const WELL = { w: 90, h: 160, n: 8 };
+export function well(t) {
+    const f = new Px(WELL.w, WELL.h), R = ['#0a0d2c', '#141650', '#24227a', '#3c36a4', '#6a5cd0'];
+    f.each((x, y) => {
+        const dx = x + 0.5 - 45, dy = (y + 0.5 - 74) * 0.82, r = Math.hypot(dx, dy) + 0.01, depth = Math.log(r) * 3.4 - t * 2, ring = Math.floor(depth), v = depth - ring;
+        const turn = (Math.atan2(dy, dx) / Math.PI + 1) * 7 + (((ring % 2) + 2) % 2) * 0.5, u = turn - Math.floor(turn), even = ((ring % 2) + 2) % 2;
+        if (r < 11 + Math.sin(turn * 2.7) * 0.8) { f.set(x, y, r < 5 ? GLOW[4] : r < 8 ? GLOW[3] : GLOW[2]); return; }
+        // masonry rings: mortar, a lit inner lip, faces that darken toward the rim
+        const fog = r < 17 ? 1 : 0, far = r > 62 ? 1 : 0;
+        let k = (even ? 2 : 3) - far; if (v < 0.13 || u < 1.6 / Math.max(6, r)) k = 0; else if (v < 0.27) k = 4 - far; else if (v > 0.82) k = 1;
+        f.set(x, y, fog ? GLOW[k > 2 ? 1 : 0] : R[Math.max(0, k)]);
+    });
+    return f;
+}

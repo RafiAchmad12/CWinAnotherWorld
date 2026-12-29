@@ -64,11 +64,17 @@ function bindAutoFullscreen(): void {
             const playing = document.body.classList.contains('prod-mode');
             if (!armed || !playing || document.fullscreenElement || !GameStore.getConfig()?.render.autoFullscreen) return;
             armed = false;
-            root.requestFullscreen({ navigationUI: 'hide' })
-                .then(() => (screen.orientation as ScreenOrientation & { lock?(o: string): Promise<void> }).lock?.('portrait'))
-                .catch(() => {
-                    // Refused by the browser or the host page: the game plays on inside the tab
-                });
+            root.requestFullscreen({ navigationUI: 'hide' }).then(
+                () => {
+                    const orientation = screen.orientation as ScreenOrientation & { lock?(o: string): Promise<void> };
+                    // Not every phone allows the lock; fullscreen works without it
+                    orientation?.lock?.('portrait').catch(() => {});
+                },
+                () => {
+                    // Refused this time: the game plays on inside the tab and the next tap tries again
+                    armed = true;
+                }
+            );
         },
         { capture: true, passive: true }
     );

@@ -2,6 +2,7 @@ import { formatCopy } from '../config/ConfigLoader';
 import type { CardDef, EnemyDef, EnemyIntent, GameConfig, LevelWave, TaskDef } from '../types/config';
 import type {
     ActiveWaveState,
+    BattleSnapshot,
     BattleState,
     CardInstance,
     CardPlayOutcome,
@@ -70,6 +71,67 @@ export class BattleEngine {
 
     public getState(): BattleState {
         return this.state;
+    }
+
+    /** Null while something is being resolved: only a waiting player can be resumed. */
+    public toSnapshot(): BattleSnapshot | null {
+        const s = this.state;
+        if (s.status !== 'PLAYER_TURN') return null;
+        const ids = (pile: CardInstance[]) => pile.map((card) => card.def.id);
+        return {
+            taskId: s.task.id,
+            turn: s.turn,
+            heroHp: s.heroHp,
+            heroShield: s.heroShield,
+            energy: s.energy,
+            nextAttackMultiplier: s.nextAttackMultiplier,
+            totalDamageDealt: s.totalDamageDealt,
+            totalDamageBlocked: s.totalDamageBlocked,
+            cardsPlayed: s.cardsPlayed,
+            elapsedMs: Date.now() - s.startedAtMs,
+            hand: ids(s.hand),
+            drawPile: ids(s.drawPile),
+            discardPile: ids(s.discardPile),
+            waveIndex: s.wave.waveIndex,
+            enemyHp: s.wave.enemyHp,
+            enemyShield: s.wave.enemyShield,
+            intentIndex: s.wave.intentIndex
+        };
+    }
+
+    /** Continues a fight saved under the same rules; the caller checks that they did not change. */
+    public static fromSnapshot(config: GameConfig, task: TaskDef, snap: BattleSnapshot): BattleEngine {
+        const engine = new BattleEngine(config, task);
+        const cards = (ids: string[]) =>
+            ids.map((id) => {
+                const def = engine.cardMap.get(id);
+                if (!def) throw new Error(`Saved card "${id}" no longer exists`);
+                return { uid: nextCardUid(id), def };
+            });
+        const wave = engine.createWaveState(task, snap.waveIndex);
+        engine.state = {
+            ...engine.state,
+            turn: snap.turn,
+            heroHp: snap.heroHp,
+            heroShield: snap.heroShield,
+            energy: snap.energy,
+            nextAttackMultiplier: snap.nextAttackMultiplier,
+            totalDamageDealt: snap.totalDamageDealt,
+            totalDamageBlocked: snap.totalDamageBlocked,
+            cardsPlayed: snap.cardsPlayed,
+            startedAtMs: Date.now() - snap.elapsedMs,
+            hand: cards(snap.hand),
+            drawPile: cards(snap.drawPile),
+            discardPile: cards(snap.discardPile),
+            wave: {
+                ...wave,
+                enemyHp: snap.enemyHp,
+                enemyShield: snap.enemyShield,
+                intentIndex: snap.intentIndex,
+                currentIntent: engine.buildScaledIntent(wave.enemyDef, snap.intentIndex, wave.waveConfig)
+            }
+        };
+        return engine;
     }
 
     public getAllWaveEnemyNames(): string[] {

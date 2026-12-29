@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
@@ -19,102 +20,56 @@ const copyGameConfigs = () => {
     };
 };
 
-const generatePwaServiceWorker = () => {
-    return {
-        name: 'generate-pwa-sw',
-        closeBundle() {
-            const distDir = path.resolve(process.cwd(), 'dist');
-            if (!fs.existsSync(distDir)) return;
-            const urls = ['./'];
-            const studioChunks = /^assets\/(EditorForms|PreviewPicker|uiPrimitives|lucideIcons|shellIcons|x)-[\w-]+\.js$/;
-            const walk = (dir) => {
-                for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-                    const full = path.join(dir, ent.name);
-                    if (ent.isDirectory()) {
-                        walk(full);
-                    } else if (ent.isFile()) {
-                        const rel = path.relative(distDir, full).replace(/\\/g, '/');
-                        if (
-                            // Music (7 MB) is cached when first played; the Studio is not for players
-                            rel.startsWith('assets/audio/bgm/') ||
-                            studioChunks.test(rel) ||
-                            ent.name === 'sw.js' ||
-                            ent.name.endsWith('.map') ||
-                            ent.name.endsWith('.md') ||
-                            ent.name === '.gitkeep'
-                        ) {
-                            continue;
-                        }
-                        urls.push(`./${rel}`);
-                    }
-                }
-            };
-            walk(distDir);
-            const version = `brew-brawl-${Date.now().toString(36)}`;
-            const swSource = `/* Auto-generated Brew Brawl Offline PWA Service Worker */
-const CACHE_NAME = '${version}';
-const PRECACHE_URLS = ${JSON.stringify(urls)};
+/** Every file below `dir` as a path relative to it, without notes and placeholders. */
+const listFiles = (dir) =>
+    fs
+        .readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((ent) => ent.isFile() && !/\.(md|map)$|^\.gitkeep$|^sw\.js$/.test(ent.name))
+        .map((ent) => path.relative(dir, path.join(ent.parentPath, ent.name)).replace(/\\/g, '/'))
+        .sort();
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).then(() => self.skipWaiting())
-  );
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-
-  // Page and config: newest first, saved copy when offline. Query strings (?demo, ?_t) share one copy
-  const isPage = req.mode === 'navigate';
-  if (isPage || url.pathname.includes('/gameconfig/')) {
-    const key = isPage ? './' : url.origin + url.pathname;
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(key, copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match(key).then((r) => r || Response.error()))
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-        }
-        return res;
-      });
-    })
-  );
-});
-`;
-            fs.writeFileSync(path.join(distDir, 'sw.js'), swSource, 'utf-8');
-        }
-    };
+const hashFiles = (dir, files) => {
+    const hash = createHash('sha256');
+    for (const file of files) hash.update(file).update(fs.readFileSync(path.join(dir, file)));
+    return hash.digest('hex').slice(0, 10);
 };
+
+const publicDir = path.resolve(process.cwd(), 'public');
+const assetVersion = hashFiles(path.join(publicDir, 'assets'), listFiles(path.join(publicDir, 'assets')));
+const styleVersion = hashFiles(publicDir, ['style.css']);
+
+const versionStylesheet = () => ({
+    name: 'version-stylesheet',
+    transformIndexHtml: (html) => html.replace('./style.css', `./style.css?v=${styleVersion}`)
+});
+
+const generatePwaServiceWorker = () => ({
+    name: 'generate-pwa-sw',
+    closeBundle() {
+        const distDir = path.resolve(process.cwd(), 'dist');
+        if (!fs.existsSync(distDir)) return;
+        const files = listFiles(distDir);
+        const shipped = new Set(listFiles(path.join(publicDir, 'assets')).map((file) => `assets/${file}`));
+        // Music (7 MB) is cached when first played; the Studio is not for players
+        const studio = /^assets\/(EditorForms|PreviewPicker|uiPrimitives|lucideIcons|shellIcons|x)-[\w-]+\.js$/;
+        const assets = files.filter((f) => shipped.has(f) && !f.startsWith('assets/audio/bgm/')).map((f) => `./${f}?v=${assetVersion}`);
+        const shell = files
+            .filter((f) => !shipped.has(f) && !studio.test(f) && f !== 'index.html')
+            .map((f) => (f === 'style.css' ? `./style.css?v=${styleVersion}` : `./${f}`));
+        const source = fs
+            .readFileSync(path.resolve(process.cwd(), 'vite/sw.template.js'), 'utf8')
+            .replace('__SHELL_VERSION__', hashFiles(distDir, files.filter((f) => !shipped.has(f))))
+            .replace('__ASSET_VERSION__', assetVersion)
+            .replace('__SHELL_URLS__', JSON.stringify(['./', ...shell]))
+            .replace('__ASSET_URLS__', JSON.stringify(assets));
+        fs.writeFileSync(path.join(distDir, 'sw.js'), source, 'utf-8');
+    }
+});
 
 export default defineConfig({
     base: './',
     logLevel: 'warn',
+    define: { __ASSET_VERSION__: JSON.stringify(assetVersion) },
     resolve: {
         // The game uses no physics: this official build leaves out Matter (110 KB)
         alias: [{ find: /^phaser$/, replacement: path.resolve(process.cwd(), 'node_modules/phaser/dist/phaser-arcade-physics.min.js') }]
@@ -145,6 +100,7 @@ export default defineConfig({
         port: 8080
     },
     plugins: [
+        versionStylesheet(),
         copyGameConfigs(),
         generatePwaServiceWorker()
     ]

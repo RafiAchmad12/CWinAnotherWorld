@@ -1321,6 +1321,17 @@ export function isForceFallbackEnabled(): boolean {
     return params.get('fallback') === '1' || params.get('forceFallback') === '1';
 }
 
+/** The Studio is open: always on the dev server unless ?demo=0, and on a deployed build only with ?demo=1. */
+export function isStudioSession(): boolean {
+    const { demoOverride } = resolveQueryParams();
+    return import.meta.env.PROD ? demoOverride === true : demoOverride !== false;
+}
+
+/** Shipped files keep their name between releases, so the release is part of the address and caches never mix two. */
+export function assetUrl(url: string): string {
+    return __ASSET_VERSION__ && url.startsWith('./assets/') && !url.includes('?') ? `${url}?v=${__ASSET_VERSION__}` : url;
+}
+
 export async function fetchConfigBundleFromUrl(
     url: string,
     requestedPresetKey?: string,

@@ -279,7 +279,7 @@ export class BrewBrawlGameController {
                 allTasksCompleted: false,
                 endedAt: new Date().toISOString()
             };
-            GameStore.setLastResult(previewResult);
+            GameStore.setLastResult(previewResult, false);
         }
 
         const currentPlayable = this.getActiveSceneKey();

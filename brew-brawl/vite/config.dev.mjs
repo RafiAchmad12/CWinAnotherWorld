@@ -51,6 +51,7 @@ const devSaveConfigPlugin = () => ({
 
 export default defineConfig({
     base: './',
+    define: { __ASSET_VERSION__: JSON.stringify('') },
     build: {
         rollupOptions: {
             output: {

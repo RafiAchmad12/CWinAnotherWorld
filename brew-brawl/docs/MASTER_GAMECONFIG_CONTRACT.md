@@ -80,7 +80,7 @@ flowchart LR
   "backgroundColor": "#0A0D2C"
 }
 ```
-`render.autoFullscreen` menyembunyikan bar browser pada ketukan pertama pemain HP (browser menolak tanpa ketukan). Safari iPhone mungkin tidak mendukungnya; di sana game dipasang lewat menu Bagikan. `render.backgroundColor` juga mewarnai bar status.
+`render.autoFullscreen` menyembunyikan bar browser pada setiap ketukan pemain HP selama bar itu masih terlihat, jadi pemain yang tidak sengaja keluar cukup mengetuk lagi (browser menolak tanpa ketukan). Adegan terakhir cerita pembuka menunggu ketukan itu paling lama 10 detik. Safari iPhone mungkin tidak mendukungnya; di sana game dipasang lewat menu Bagikan. `render.backgroundColor` juga mewarnai bar status.
 
 ### 4.2 `theme`
 Seluruh warna UI, gradient arena (saat background PNG belum tersedia), kartu, HP/Shield bar, dan font:
@@ -178,7 +178,7 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
   - `EnemyIntent.type` dibatasi pada 3 tipe inti: `"ATTACK" | "HEAVY_ATTACK" | "BLOCK"` (masing-masing mendukung custom `iconKey` dan `label`).
 
 ### 4.6 `tasks[]` (Dynamic Level & Order Board)
-`tutorialUi.slides` menerima 3 atau 4 langkah. `meta.saveProgress` menyimpan progres di perangkat pemain.
+`tutorialUi.slides` menerima 3 atau 4 langkah. `meta.saveProgress` menyimpan progres dan pertarungan yang belum selesai di perangkat pemain. Studio memakai catatan terpisah (`brew-brawl:studio:...`) dan tidak menyimpan pertarungan.
 
 Setiap item di `tasks[]` mewakili 1 tiket pesanan / level pada Order Board (otomatis mendukung scroll jika jumlah level > 3):
 - Format dasar (`enemyId`): langsung bertarung melawan 1 monster.
@@ -244,7 +244,7 @@ Engine memancarkan event melalui Phaser `EventBus` internal (`InternalEvents` / 
 - `getPresets()` / `switchPreset(presetKey)`: membaca daftar preset dan mengganti preset aktif secara live.
 - `loadConfig(rawConfig, label?)`: memuat konfigurasi JSON baru dan langsung me-hot-reload scene aktif tanpa refresh halaman.
 - `getSessionState()`: membaca `{ presetKey, completedTaskIds, soundEnabled, lastResult }`.
-- `jumpToScene(sceneKey, opts?)` / `getActiveSceneKey()`: melompat langsung ke `'LoadingStoryScene' | 'TitleScene' | 'OrderBoardScene' | 'BattleScene' | 'ResultScene'` (opsional `{ taskId, enemyId, victory }`).
+- `jumpToScene(sceneKey, opts?)` / `getActiveSceneKey()`: melompat langsung ke `'LoadingStoryScene' | 'TitleScene' | 'OrderBoardScene' | 'BattleScene' | 'ResultScene'` (opsional `{ taskId, enemyId, victory }`). `jumpToScene`, `previewUnitAnim`, `previewAudioKey`, `getPickBoxes`, dan pembaca tekstur hanya ada saat Studio terbuka, tidak pada game pemain.
 - `previewUnitAnim(unit, animName)` / `previewAudioKey(audioKey, heat?)`: memicu animasi (`'idle' | 'attack' | 'hit' | 'dead'`) atau audio preview di Live Preview.
 - `getPickBoxes()`: posisi tiap komponen di layar (`{ ref, x, y, w, h }`, pecahan 0 sampai 1), dipakai Studio untuk edit lewat klik.
 - `getTexturePreviewSource(key)` / `getTextureFrameInfo(key, frameIndex?)`: inspeksi sumber canvas/image dan pemotongan frame spritesheet untuk panel editor.

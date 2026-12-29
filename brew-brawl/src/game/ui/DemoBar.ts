@@ -1,4 +1,4 @@
-import { isMasterConfig, MASTER_CONFIG_URL, SAVED_CONFIG_STORAGE_KEY } from '../config/ConfigLoader';
+import { isMasterConfig, isStudioSession, MASTER_CONFIG_URL, SAVED_CONFIG_STORAGE_KEY } from '../config/ConfigLoader';
 import { GameStore } from '../systems/GameStore';
 import type { BrewBrawlApi, StudioSceneTarget, UnitAnimState } from '../types/game';
 import type { NonItEditorController } from './editor/EditorForms';
@@ -91,8 +91,7 @@ export function initDemoBar(
     const isExplicitDemoEnabled = explicitDemoParam === '1' || explicitDemoParam === 'true';
     const isStudioPermitted = (showDemoBarFlag: boolean): boolean => {
         // Hard production release guardrail: never leak Studio chrome on prod builds unless ?demo=1 is explicitly set
-        if (import.meta.env.PROD && !isExplicitDemoEnabled) return false;
-        return showDemoBarFlag;
+        return isStudioSession() && showDemoBarFlag;
     };
     let prodPreviewHidden = isMobileTouchDevice && !isExplicitDemoEnabled;
     let layoutRafId: number | null = null;

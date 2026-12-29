@@ -37,6 +37,8 @@ interface BattleSceneInitData {
     taskId?: string;
     enemyId?: string;
     preservedEngine?: BattleEngine;
+    /** Continue the fight saved on this device. */
+    resume?: boolean;
 }
 
 interface FanCardEntry {
@@ -207,8 +209,11 @@ export class BattleScene extends Scene {
 
     public create(data?: BattleSceneInitData): void {
         const config = GameStore.getConfig();
-        const isLiveSyncRestore = Boolean(data?.preservedEngine);
-        if (data?.preservedEngine) {
+        const saved = data?.resume ? GameStore.loadBattle() : null;
+        const isLiveSyncRestore = Boolean(data?.preservedEngine || saved);
+        if (saved) {
+            this.engine = saved;
+        } else if (data?.preservedEngine) {
             this.engine = data.preservedEngine;
             this.engine.syncConfig(config);
         } else {
@@ -284,6 +289,13 @@ export class BattleScene extends Scene {
         if (!isLiveSyncRestore) {
             this.showTurnBanner(config.ui.copy.turnBannerPlayer, config.theme.palette.accent);
         }
+        this.awaitPlayer();
+    }
+
+    /** The player is to move: remember the fight, and end the turn when nothing can be played. */
+    private awaitPlayer(): void {
+        GameStore.saveBattle(this.engine);
+        this.scheduleAutoEndTurnIfNeeded();
     }
 
     public update(time: number, delta: number): void {
@@ -1502,6 +1514,7 @@ export class BattleScene extends Scene {
             this.openExitConfirmModal();
             return;
         }
+        GameStore.clearBattle();
         if (config.ui.layout.orderBoard.enableOrderBoard) {
             this.scene.start('OrderBoardScene');
         } else {
@@ -2321,6 +2334,7 @@ export class BattleScene extends Scene {
             this.events.off('shutdown', onShutdown);
             overlay.destroy(true);
             this.exitConfirmOverlay = undefined;
+            GameStore.clearBattle();
             if (config.ui.layout.orderBoard.enableOrderBoard) {
                 this.scene.start('OrderBoardScene');
             } else {
@@ -3011,9 +3025,7 @@ export class BattleScene extends Scene {
 
         this.isAnimating = false;
         this.refreshAllUI(true);
-
-        // Auto-End Turn when no playable card remains (zero manual friction for casual players)
-        this.scheduleAutoEndTurnIfNeeded();
+        this.awaitPlayer();
     }
 
     private handleWaveTransition(): void {
@@ -3061,6 +3073,7 @@ export class BattleScene extends Scene {
                     this.isAnimating = false;
                     this.shouldAnimateHandDeal = true;
                     this.refreshAllUI(true);
+                    this.awaitPlayer();
                 }
             });
         });
@@ -3398,6 +3411,7 @@ export class BattleScene extends Scene {
             this.shouldAnimateHandDeal = true;
             AudioManager.playSfx(this, 'sfx_turn_player', { volume: 0.7 });
             this.refreshAllUI(true);
+            this.awaitPlayer();
             if (nextOutcome.enemyShieldGained > 0) {
                 const latestConfig = GameStore.getConfig();
                 const p = latestConfig.theme.palette;

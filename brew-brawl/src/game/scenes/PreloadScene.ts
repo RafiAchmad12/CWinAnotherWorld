@@ -1,5 +1,5 @@
 import { GameObjects, Scene, Textures } from 'phaser';
-import { hexToNumber, isForceFallbackEnabled } from '../config/ConfigLoader';
+import { assetUrl, hexToNumber, isForceFallbackEnabled } from '../config/ConfigLoader';
 import { darkenHex, lightenHex, mixHex } from '../graphics/PixelSpriteLibrary';
 import {
     clearGeneratedFallbackTextures,
@@ -8,6 +8,7 @@ import {
 import { fadeInScene, resolveFontFamily } from '../graphics/ThemedUI';
 import { emitGameOutput } from '../systems/EventBus';
 import { GameStore } from '../systems/GameStore';
+import { loadSoundsInBackground } from '../systems/SoundLoader';
 import type { GameConfig } from '../types/config';
 import { GAME_LOADED_KEY, LOAD_PROGRESS_KEY, LOADED_IMAGE_URLS_KEY } from './LoadingStoryScene';
 
@@ -76,13 +77,13 @@ export class PreloadScene extends Scene {
                 removeUnitAnims(key);
             }
             if (!this.textures.exists(key)) {
-                this.load.image(key, url);
+                this.load.image(key, assetUrl(url));
             } else {
                 const tex = this.textures.get(key);
                 if (tex.frameTotal > 2) {
                     this.textures.remove(key);
                     removeUnitAnims(key);
-                    this.load.image(key, url);
+                    this.load.image(key, assetUrl(url));
                 } else {
                     this.loadedImageKeys.add(key);
                 }
@@ -118,7 +119,7 @@ export class PreloadScene extends Scene {
                         this.textures.remove(key);
                     }
                     nextImageUrls[key] = staticUrl;
-                    this.load.image(key, staticUrl);
+                    this.load.image(key, assetUrl(staticUrl));
                 }
             }
         };
@@ -143,7 +144,7 @@ export class PreloadScene extends Scene {
                     removeUnitAnims(key);
                 }
                 if (!this.textures.exists(key)) {
-                    this.load.spritesheet(key, sheet.url, {
+                    this.load.spritesheet(key, assetUrl(sheet.url), {
                         frameWidth: sheet.frameWidth,
                         frameHeight: sheet.frameHeight
                     });
@@ -157,7 +158,7 @@ export class PreloadScene extends Scene {
                     ) {
                         this.textures.remove(key);
                         removeUnitAnims(key);
-                        this.load.spritesheet(key, sheet.url, {
+                        this.load.spritesheet(key, assetUrl(sheet.url), {
                             frameWidth: sheet.frameWidth,
                             frameHeight: sheet.frameHeight
                         });
@@ -173,15 +174,12 @@ export class PreloadScene extends Scene {
             }
         }
 
-        // Queue audio; a file that fails to load is replaced by the synth
+        // Sounds are fetched after the game has started; here only outdated ones are dropped
         for (const [key, url] of Object.entries(config.assets.audio)) {
             if (!url || skipFiles) continue;
             nextAudioUrls[key] = url;
             if (prevAudioUrls[key] && prevAudioUrls[key] !== url && this.cache.audio.exists(key)) {
                 this.cache.audio.remove(key);
-            }
-            if (!this.cache.audio.exists(key)) {
-                this.load.audio(key, url);
             }
         }
 
@@ -465,6 +463,8 @@ export class PreloadScene extends Scene {
             }
         }
 
+        loadSoundsInBackground(this, this.registry.get(LOADED_AUDIO_URLS_KEY) as Record<string, string>);
+
         const begin = () => {
             emitGameOutput({
                 type: 'game:ready',
@@ -475,7 +475,8 @@ export class PreloadScene extends Scene {
                 }
             });
 
-            this.scene.start(this.returnScene || 'TitleScene', this.returnData);
+            if (!this.returnScene && GameStore.hasSavedBattle()) this.scene.start('BattleScene', { resume: true });
+            else this.scene.start(this.returnScene || 'TitleScene', this.returnData);
         };
         this.registry.set(GAME_LOADED_KEY, true);
         if (this.scene.isActive('LoadingStoryScene')) this.scene.get('LoadingStoryScene').events.once('shutdown', begin);

@@ -1,7 +1,8 @@
 import { GameObjects, Scene, Textures, TintModes } from 'phaser';
-import { hexToNumber, isForceFallbackEnabled } from '../config/ConfigLoader';
+import { assetUrl, hexToNumber, isForceFallbackEnabled } from '../config/ConfigLoader';
 import { applySlot, addDecorations } from '../graphics/ComponentSlots';
 import { prefersReducedMotion, resolveBodyFontFamily, resolveFontFamily } from '../graphics/ThemedUI';
+import { needsFullscreenTap } from '../systems/AppShell';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
 import type { GameConfig, LoadingBeatConfig, SpritesheetAssetConfig } from '../types/config';
@@ -13,6 +14,8 @@ export const GAME_LOADED_KEY = '__gameLoaded';
 
 const PROGRESS_SEGMENTS = 14;
 const EXIT_MS = 280;
+/** How long the landing waits for the tap that lets the browser go fullscreen. */
+const TAP_WAIT_MS = 10000;
 
 export function canTellLoadingStory(config: GameConfig): boolean {
     const story = config.ui.loadingStory;
@@ -62,7 +65,7 @@ export class LoadingStoryScene extends Scene {
         for (const key of [ui.loadingStory.sheetKey, ui.loadingStory.backdropKey]) {
             const sheet = assets.spritesheets[key];
             if (!sheet?.url || this.textures.exists(key)) continue;
-            this.load.spritesheet(key, sheet.url, { frameWidth: sheet.frameWidth, frameHeight: sheet.frameHeight });
+            this.load.spritesheet(key, assetUrl(sheet.url), { frameWidth: sheet.frameWidth, frameHeight: sheet.frameHeight });
             // The main loader sees these as done and does not fetch them again
             this.load.once(`filecomplete-spritesheet-${key}`, () => {
                 urls[key] = sheet.url;
@@ -84,7 +87,7 @@ export class LoadingStoryScene extends Scene {
 
         this.input.on('pointerdown', () => {
             AudioManager.unlock();
-            if (story.skippable && this.isLoaded()) this.leave();
+            if (this.isLoaded() && (story.skippable || this.awaitsTap())) this.leave();
         });
         this.nextBeat();
     }
@@ -175,11 +178,18 @@ export class LoadingStoryScene extends Scene {
         this.hero.setAngle(Math.sin(this.totalMs / 420) * 24 * wild);
         if (!calm) this.driftProps(last ? [] : story.propKeys, dt);
         this.drawProgress(config, dt);
-        this.hint.setAlpha(story.skippable && this.isLoaded() && !this.leaving ? 0.65 + Math.sin(this.totalMs / 260) * 0.3 : 0);
+        this.hint.setAlpha((story.skippable || this.awaitsTap()) && this.isLoaded() && !this.leaving ? 0.65 + Math.sin(this.totalMs / 260) * 0.3 : 0);
 
         if (this.leaving || this.beatMs < beat.ms) return;
-        if (last) this.leave();
+        if (last) {
+            if (!this.awaitsTap() || this.beatMs > beat.ms + TAP_WAIT_MS) this.leave();
+        }
         else if (this.beat + 1 < story.beats.length - 1 || this.isLoaded()) this.nextBeat();
+    }
+
+    /** Browsers only go fullscreen on a tap, so the story ends with one where that is still to come. */
+    private awaitsTap(): boolean {
+        return !this.preview && this.beat === GameStore.getConfig().ui.loadingStory.beats.length - 1 && needsFullscreenTap();
     }
 
     private isLoaded(): boolean {

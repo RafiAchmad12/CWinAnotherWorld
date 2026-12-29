@@ -22,7 +22,7 @@ npm run audio        # Bangun ulang musik & efek (SoundForge); audio:check untuk
 - **Dev Studio Workbench (Dev Default)**: `http://localhost:8080/` — Editor visual Non-IT (preset *Mode Kasual 3 Detik* / *Mode Klasik Lengkap*), *Live Device Preview* yang bisa diklik untuk langsung membuka editor komponennya (mode **Pilih** / **Mainkan**), top bar ramping (**`Simpan`**, **`Pratinjau HP`**, dropdown **`Alat & Ekspor ▾`** berisi *Output Telemetri IT*, *Edit Data JSON*, *Unduh Konfigurasi*, *Kembalikan ke Awal*).
 - **Mode Produksi WebView (Release Default)**: Pada build `npm run build-nolog`, **Dev Studio & override `localStorage` diblokir otomatis** agar tidak pernah bocor ke pengguna akhir. Di dev server, gunakan `http://localhost:8080/?demo=0` untuk uji tampilan penuh.
 - **Staging / Review Klien**: Tambahkan `?demo=1` bila perlu membuka Studio secara eksplisit pada build staging.
-- **PWA**: `src/game/systems/AppShell.ts` mengatur layar penuh otomatis, tombol pasang, dan service worker. Yang disimpan untuk offline: semua kecuali musik (disimpan saat pertama diputar) dan Dev Studio. Uji dengan build produksi, bukan dev server.
+- **PWA**: `src/game/systems/AppShell.ts` mengatur layar penuh otomatis, tombol pasang, dan service worker. Service worker dibuat dari `vite/sw.template.js`. Yang disimpan untuk offline: semua kecuali musik (disimpan saat pertama diputar) dan Dev Studio. File di `public/assets` diberi `?v=<hash>` saat build, jadi rilis baru tidak tercampur file lama dan gambar hanya diunduh ulang bila berubah. Uji dengan build produksi, bukan dev server.
 - **Config / Preset Eksternal**: `?configUrl=./custom.json&preset=ramen`.
 
 ---

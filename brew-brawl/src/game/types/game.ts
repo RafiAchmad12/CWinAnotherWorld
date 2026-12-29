@@ -37,6 +37,27 @@ export interface BattleState {
     status: 'PLAYER_TURN' | 'ENEMY_TURN' | 'WAVE_TRANSITION' | 'VICTORY' | 'DEFEAT';
 }
 
+/** An unfinished fight at the start of a player decision, small enough to write after every move. */
+export interface BattleSnapshot {
+    taskId: string;
+    turn: number;
+    heroHp: number;
+    heroShield: number;
+    energy: number;
+    nextAttackMultiplier: number;
+    totalDamageDealt: number;
+    totalDamageBlocked: number;
+    cardsPlayed: number;
+    elapsedMs: number;
+    hand: string[];
+    drawPile: string[];
+    discardPile: string[];
+    waveIndex: number;
+    enemyHp: number;
+    enemyShield: number;
+    intentIndex: number;
+}
+
 export interface SessionState {
     presetKey: string;
     completedTaskIds: string[];

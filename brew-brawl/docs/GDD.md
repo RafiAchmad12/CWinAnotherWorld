@@ -34,7 +34,7 @@ flowchart LR
 3. **Arena**: ketuk kartu untuk bermain, tahan untuk membaca. Satu petunjuk hanya muncul di giliran pertama.
 4. **Struk**: brand, menu, rincian skor, rekor baru, dan saran singkat saat kalah.
 
-Progres, skor terbaik, dan pilihan suara tersimpan di perangkat pemain per `configId` (`meta.saveProgress`).
+Progres, skor terbaik, dan pilihan suara tersimpan di perangkat pemain per `configId` (`meta.saveProgress`). Pertarungan yang belum selesai juga tersimpan setiap kali giliran pemain: bila game tertutup, game dibuka lagi langsung di pertarungan itu (paling lama 6 jam, dan hanya bila aturan kartu, musuh, dan level belum berubah).
 
 ---
 

@@ -1,3 +1,4 @@
+import { assetUrl } from '../config/ConfigLoader';
 import type { MusicTrackConfig } from '../types/config';
 
 interface Playing {
@@ -16,7 +17,7 @@ const FADE_SEC = 0.9;
 const DECODE_RATE = 32000;
 
 async function fetchBuffer(url: string): Promise<AudioBuffer> {
-    const res = await fetch(url);
+    const res = await fetch(assetUrl(url));
     if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) {
         throw new Error(`Music file unavailable: ${url}`);
     }

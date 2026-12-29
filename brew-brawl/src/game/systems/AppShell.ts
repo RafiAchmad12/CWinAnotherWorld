@@ -49,38 +49,45 @@ export function onInstallChange(listener: () => void): () => void {
     return () => installListeners.delete(listener);
 }
 
+/** True while a phone player still sees the browser bars and a tap would hide them. */
+export function needsFullscreenTap(): boolean {
+    return (
+        document.fullscreenEnabled === true &&
+        !document.fullscreenElement &&
+        // An installed game is fullscreen from the start
+        !window.matchMedia('(display-mode: fullscreen)').matches &&
+        window.matchMedia('(pointer: coarse)').matches &&
+        document.body.classList.contains('prod-mode') &&
+        GameStore.getConfig()?.render.autoFullscreen === true
+    );
+}
+
 /**
- * Hides the browser bars on the first tap; browsers refuse to do so without one. Leaving fullscreen on
- * purpose is respected until the player comes back from another app.
+ * Hides the browser bars on any tap while they show, so an accidental swipe out of fullscreen is undone
+ * by the next tap. Browsers refuse without a tap, and differ in which event of the tap they accept.
  */
 function bindAutoFullscreen(): void {
-    const root = document.documentElement;
-    if (!document.fullscreenEnabled || !window.matchMedia('(pointer: coarse)').matches || isInstalledApp()) return;
-    let armed = true;
-
-    document.addEventListener(
-        'pointerup',
-        () => {
-            const playing = document.body.classList.contains('prod-mode');
-            if (!armed || !playing || document.fullscreenElement || !GameStore.getConfig()?.render.autoFullscreen) return;
-            armed = false;
-            root.requestFullscreen({ navigationUI: 'hide' }).then(
-                () => {
-                    const orientation = screen.orientation as ScreenOrientation & { lock?(o: string): Promise<void> };
-                    // Not every phone allows the lock; fullscreen works without it
-                    orientation?.lock?.('portrait').catch(() => {});
-                },
-                () => {
-                    // Refused this time: the game plays on inside the tab and the next tap tries again
-                    armed = true;
-                }
-            );
-        },
-        { capture: true, passive: true }
-    );
-    document.addEventListener('visibilitychange', () => {
-        if (document.hidden) armed = true;
-    });
+    let pending = false;
+    const enter = () => {
+        if (pending || navigator.userActivation?.isActive === false || !needsFullscreenTap()) return;
+        pending = true;
+        document.documentElement
+            .requestFullscreen({ navigationUI: 'hide' })
+            .then(() => {
+                const orientation = screen.orientation as ScreenOrientation & { lock?(o: string): Promise<void> };
+                // Not every phone allows the lock; fullscreen works without it
+                orientation?.lock?.('portrait').catch(() => {});
+            })
+            .catch(() => {
+                // Refused: the game plays on inside the tab and the next tap tries again
+            })
+            .finally(() => {
+                pending = false;
+            });
+    };
+    for (const type of ['pointerup', 'touchend', 'click']) {
+        document.addEventListener(type, enter, { capture: true, passive: true });
+    }
 }
 
 /** Everything that makes the page behave like an app instead of a website. */

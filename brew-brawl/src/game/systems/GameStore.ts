@@ -1,11 +1,23 @@
+import { isStudioSession } from '../config/ConfigLoader';
 import type { GameConfig, PresetDescriptor, ResolvedConfigBundle, TaskDef } from '../types/config';
-import type { SessionState, ShiftCompletedPayload } from '../types/game';
+import type { BattleSnapshot, SessionState, ShiftCompletedPayload } from '../types/game';
+import { BattleEngine } from './BattleEngine';
+
+/** An unfinished fight older than this is dropped; the order it belonged to is long served. */
+const BATTLE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+
+type BestResults = Record<string, { score: number; rankTitle: string }>;
+interface SavedProgress {
+    done: string[];
+    best: BestResults;
+    sound?: boolean;
+}
 
 class GameStoreImpl {
     private config!: GameConfig;
     private rawSource: unknown = null;
     private presets: PresetDescriptor[] = [];
-    private bestTaskResults: Record<string, { score: number; rankTitle: string }> = {};
+    private bestTaskResults: BestResults = {};
     private lastWasRecord = false;
     private safeInsets: { top: number; bottom: number } = { top: 0, bottom: 0 };
     private session: SessionState = {
@@ -26,50 +38,116 @@ class GameStoreImpl {
             soundEnabled: bundle.activeConfig.audioSettings.enabledByDefault
         };
         this.restoreProgress();
+        window.removeEventListener('storage', this.onOtherTab);
+        window.addEventListener('storage', this.onOtherTab);
     }
 
-    private storageKey(): string {
-        return `brew-brawl:progress:${this.config.meta.configId}`;
+    /** Another tab of the same game made progress. */
+    private onOtherTab = (ev: StorageEvent): void => {
+        if (ev.key === this.storageKey() && ev.newValue) this.restoreProgress();
+    };
+
+    /** The Studio keeps its own records, so trying things out never touches what a player has saved. */
+    private storageKey(kind: 'progress' | 'battle' = 'progress'): string {
+        return `brew-brawl:${isStudioSession() ? 'studio:' : ''}${kind}:${this.config.meta.configId}`;
     }
 
-    /** Records and sound choice live on this device only. Storage may be blocked in a WebView, so failures are ignored. */
-    private restoreProgress(): void {
-        if (!this.config.meta.saveProgress) return;
+    /** Whatever is stored, with damaged entries left out. Storage may be blocked in a WebView: then nothing. */
+    private readProgress(): SavedProgress {
+        const saved: SavedProgress = { done: [], best: {} };
         try {
-            const raw = window.localStorage.getItem(this.storageKey());
-            if (!raw) return;
-            const data = JSON.parse(raw) as { done?: unknown; best?: unknown; sound?: unknown };
-            const ids = new Set(this.config.tasks.map((t) => t.id));
-            if (Array.isArray(data.done)) {
-                this.session.completedTaskIds = data.done.filter((id): id is string => typeof id === 'string' && ids.has(id));
-            }
-            if (data.best && typeof data.best === 'object') {
-                for (const [id, entry] of Object.entries(data.best as Record<string, { score?: unknown; rankTitle?: unknown }>)) {
-                    if (ids.has(id) && typeof entry?.score === 'number' && Number.isFinite(entry.score)) {
-                        this.bestTaskResults[id] = { score: entry.score, rankTitle: String(entry.rankTitle ?? '') };
+            const data = JSON.parse(window.localStorage.getItem(this.storageKey()) ?? '{}') as Record<string, unknown> | null;
+            if (Array.isArray(data?.done)) saved.done = data.done.filter((id): id is string => typeof id === 'string');
+            if (data?.best && typeof data.best === 'object') {
+                for (const [id, raw] of Object.entries(data.best as Record<string, { score?: unknown; rankTitle?: unknown } | null>)) {
+                    if (typeof raw?.score === 'number' && Number.isFinite(raw.score)) {
+                        saved.best[id] = { score: raw.score, rankTitle: String(raw.rankTitle ?? '') };
                     }
                 }
             }
-            if (typeof data.sound === 'boolean') this.session.soundEnabled = data.sound;
+            if (typeof data?.sound === 'boolean') saved.sound = data.sound;
         } catch {
             // Unreadable progress simply starts fresh
         }
+        return saved;
     }
 
+    private restoreProgress(): void {
+        if (!this.config.meta.saveProgress) return;
+        const saved = this.readProgress();
+        const known = (id: string) => this.config.tasks.some((t) => t.id === id);
+        this.session.completedTaskIds = [...new Set([...this.session.completedTaskIds, ...saved.done.filter(known)])];
+        for (const [id, entry] of Object.entries(saved.best)) {
+            if (known(id) && entry.score >= (this.bestTaskResults[id]?.score ?? -Infinity)) this.bestTaskResults[id] = entry;
+        }
+        if (saved.sound !== undefined) this.session.soundEnabled = saved.sound;
+    }
+
+    /** Adds to what is stored instead of replacing it: another tab, or a level missing from this config, keeps its record. */
     private persistProgress(): void {
         if (!this.config.meta.saveProgress) return;
+        const { done, best } = this.readProgress();
+        for (const [id, entry] of Object.entries(this.bestTaskResults)) {
+            if (entry.score >= (best[id]?.score ?? -Infinity)) best[id] = entry;
+        }
+        this.write(this.storageKey(), {
+            done: [...new Set([...done, ...this.session.completedTaskIds])],
+            best,
+            sound: this.session.soundEnabled
+        });
+    }
+
+    private write(key: string, value: unknown): void {
         try {
-            window.localStorage.setItem(
-                this.storageKey(),
-                JSON.stringify({
-                    done: this.session.completedTaskIds,
-                    best: this.bestTaskResults,
-                    sound: this.session.soundEnabled
-                })
-            );
+            window.localStorage.setItem(key, JSON.stringify(value));
         } catch {
             // Private mode or full storage: keep playing from memory
         }
+    }
+
+    /** Changes whenever the fight would play differently, so a save never continues under other rules. */
+    private battleRules(task: TaskDef): string {
+        const { hero, cards, enemies, rules } = this.config;
+        const text = JSON.stringify([hero, cards, enemies, rules, task]);
+        let hash = 0;
+        for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0;
+        return hash.toString(36);
+    }
+
+    /** Called whenever the player is to move. The Studio does not save: it must open where the editor left off. */
+    public saveBattle(engine: BattleEngine): void {
+        if (!this.config.meta.saveProgress || isStudioSession()) return;
+        const snap = engine.toSnapshot();
+        if (snap) this.write(this.storageKey('battle'), { at: Date.now(), rules: this.battleRules(engine.getState().task), snap });
+    }
+
+    public clearBattle(): void {
+        try {
+            window.localStorage.removeItem(this.storageKey('battle'));
+        } catch {
+            // Nothing could have been saved either
+        }
+    }
+
+    public loadBattle(): BattleEngine | null {
+        if (!this.config.meta.saveProgress || isStudioSession()) return null;
+        try {
+            const raw = window.localStorage.getItem(this.storageKey('battle'));
+            if (!raw) return null;
+            const saved = JSON.parse(raw) as { at: number; rules: string; snap: BattleSnapshot };
+            const task = this.getTaskById(saved.snap.taskId);
+            if (task && saved.rules === this.battleRules(task) && Date.now() - saved.at < BATTLE_MAX_AGE_MS) {
+                return BattleEngine.fromSnapshot(this.config, task, saved.snap);
+            }
+        } catch {
+            // Damaged save: dropped below
+        }
+        this.clearBattle();
+        return null;
+    }
+
+    public hasSavedBattle(): boolean {
+        return this.loadBattle() !== null;
     }
 
     /** True when the last victory beat an earlier score on the same task. */
@@ -142,10 +220,12 @@ class GameStoreImpl {
         }
     }
 
-    public setLastResult(result: ShiftCompletedPayload): void {
+    /** `record` is false for made-up results that only show what the receipt looks like. */
+    public setLastResult(result: ShiftCompletedPayload, record = true): void {
         this.session.lastResult = result;
         this.lastWasRecord = false;
-        if (result.victory) {
+        if (record) this.clearBattle();
+        if (record && result.victory) {
             const prev = this.bestTaskResults[result.taskId];
             this.lastWasRecord = Boolean(prev && result.score > prev.score);
             if (!prev || result.score >= prev.score) {

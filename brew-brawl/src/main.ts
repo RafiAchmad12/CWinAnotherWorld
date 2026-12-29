@@ -1,6 +1,7 @@
 import {
     fetchConfigBundleFromUrl,
     isMasterConfig,
+    isStudioSession,
     MASTER_CONFIG_URL,
     resolveConfigBundle,
     resolveQueryParams,
@@ -92,7 +93,7 @@ async function bootstrap(): Promise<void> {
         );
     }
 
-    const allowSavedDraftOverride = import.meta.env.DEV || query.demoOverride === true;
+    const allowSavedDraftOverride = import.meta.env.DEV || isStudioSession();
     if (allowSavedDraftOverride && activeConfigUrl === MASTER_CONFIG_URL && typeof localStorage !== 'undefined') {
         try {
             const savedRawText = localStorage.getItem(SAVED_CONFIG_STORAGE_KEY);
@@ -164,6 +165,16 @@ async function bootstrap(): Promise<void> {
                 }
             });
         },
+        getActiveSceneKey() {
+            return controller?.getActiveSceneKey() ?? null;
+        },
+        onOutput(listener) {
+            return subscribeGameOutput(listener);
+        }
+    };
+
+    // Tools that skip scenes or fake results exist only while the Studio is open, never for players
+    const studioTools: Partial<BrewBrawlApi> = {
         getTexturePreviewSource(key: string) {
             return controller?.getTexturePreviewSource(key) ?? null;
         },
@@ -176,19 +187,14 @@ async function bootstrap(): Promise<void> {
         jumpToScene(sceneKey, opts) {
             controller?.jumpToScene(sceneKey, opts);
         },
-        getActiveSceneKey() {
-            return controller?.getActiveSceneKey() ?? null;
-        },
         previewAudioKey(audioKey: string, heat?: number) {
             controller?.previewAudioKey(audioKey, heat);
         },
         getPickBoxes() {
             return controller?.getPickBoxes() ?? [];
-        },
-        onOutput(listener) {
-            return subscribeGameOutput(listener);
         }
     };
+    if (isStudioSession()) Object.assign(api, studioTools);
 
     window.BrewBrawl = api;
     const stopWaiting = subscribeGameOutput((ev) => {
@@ -203,6 +209,7 @@ async function bootstrap(): Promise<void> {
     const initMetrics = demoHandle.getViewportMetrics();
     controller = new BrewBrawlGameController('game-container', initMetrics.width, initMetrics.height);
     controller.getPhaserGame().events.once('ready', () => {
+        document.getElementById('boot-splash')?.remove();
         syncDemoBar();
     });
 }
@@ -210,5 +217,12 @@ async function bootstrap(): Promise<void> {
 // Bound right away: the browser may offer the install before the config has arrived
 initAppShell();
 document.addEventListener('DOMContentLoaded', () => {
-    void bootstrap();
+    bootstrap().catch((err) => {
+        console.error('[BrewBrawl] Start failed:', err);
+        const splash = document.getElementById('boot-splash');
+        splash?.classList.add('failed');
+        splash?.addEventListener('click', () => window.location.reload());
+        // The connection often comes back by itself
+        window.addEventListener('online', () => window.location.reload(), { once: true });
+    });
 });

@@ -162,6 +162,8 @@ export interface UiIconsMap {
     soundOn: string;
     soundOff: string;
     back: string;
+    /** Button that installs the game on the home screen. */
+    install: string;
     starFilled: string;
     starEmpty: string;
     difficultyFilled: string;
@@ -382,6 +384,8 @@ export interface UiCopy {
     backToTitleButton: string;
     soundOnLabel: string;
     soundOffLabel: string;
+    installTitle: string;
+    installBody: string;
     battleTargetFormat: string;
     turnFormat: string;
     turnOwnerPlayer: string;
@@ -713,6 +717,8 @@ export interface RenderConfig {
     roundPixels: boolean;
     logicalWidth: number;
     logicalHeight: number;
+    /** Hide the browser bars on the first tap of a phone player. */
+    autoFullscreen: boolean;
     backgroundColor: string;
 }
 
@@ -747,9 +753,6 @@ export interface GameConfig {
     receiptRanks: ReceiptRankDef[];
     defeatRank: DefeatRankDef;
 }
-
-/** Loose raw JSON input before normalization (supports single config or masterconfig presets). */
-export type RawGameConfig = Record<string, unknown>;
 
 export interface PresetDescriptor {
     key: string;

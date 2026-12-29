@@ -425,9 +425,8 @@ export function initDemoBar(
         if (navRail) navRail.style.display = isDevMode ? 'flex' : 'none';
         if (editorPane) editorPane.style.display = isDevMode ? 'flex' : 'none';
         if (previewHeader) previewHeader.style.display = isDevMode ? 'flex' : 'none';
-        if (previewPane) {
-            previewPane.style.background = isDevMode ? '' : cfg.render.backgroundColor;
-        }
+        document.documentElement.style.setProperty('--game-bg', cfg.render.backgroundColor);
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cfg.render.backgroundColor);
         if (btnBackToDev) {
             const allowBackToDev = !isMobileTouchDevice || isExplicitDemoEnabled;
             btnBackToDev.style.display =

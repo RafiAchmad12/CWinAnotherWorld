@@ -1,6 +1,5 @@
 import { GameObjects, Scene, Textures } from 'phaser';
-import type { AvailableAssetsResult } from '../config/AssetProbe';
-import { hexToNumber } from '../config/ConfigLoader';
+import { hexToNumber, isForceFallbackEnabled } from '../config/ConfigLoader';
 import { darkenHex, lightenHex, mixHex } from '../graphics/PixelSpriteLibrary';
 import {
     clearGeneratedFallbackTextures,
@@ -15,7 +14,6 @@ import { GAME_LOADED_KEY, LOAD_PROGRESS_KEY, LOADED_IMAGE_URLS_KEY } from './Loa
 const LOADED_AUDIO_URLS_KEY = '__loadedAudioUrls';
 
 interface PreloadInitData {
-    availableAssets?: AvailableAssetsResult;
     returnScene?: string;
     returnData?: object;
 }
@@ -23,7 +21,6 @@ interface PreloadInitData {
 export class PreloadScene extends Scene {
     private loadedImageKeys = new Set<string>();
     private loadedSheetKeys = new Set<string>();
-    private availableAssets?: AvailableAssetsResult;
     private returnScene?: string;
     private returnData?: object;
 
@@ -32,7 +29,6 @@ export class PreloadScene extends Scene {
     }
 
     public init(data?: PreloadInitData): void {
-        this.availableAssets = data?.availableAssets;
         this.returnScene = data?.returnScene;
         this.returnData = data?.returnData;
     }
@@ -57,7 +53,7 @@ export class PreloadScene extends Scene {
         // The story covers the screen on a fresh start; otherwise show a plain progress plaque
         const drawProgress = this.scene.isActive('LoadingStoryScene') ? () => {} : this.drawPlaque(config);
 
-        const available = this.availableAssets;
+        const skipFiles = isForceFallbackEnabled();
         const sheets = config.assets.spritesheets;
         const retriedStaticKeys = new Set<string>();
 
@@ -115,9 +111,7 @@ export class PreloadScene extends Scene {
                 !retriedStaticKeys.has(key)
             ) {
                 const staticUrl = config.assets.images[key];
-                const staticAllowed =
-                    !available || available.staticForSheets.has(key) || available.spritesheets.has(key);
-                if (staticUrl && staticAllowed) {
+                if (staticUrl) {
                     retriedStaticKeys.add(key);
                     removeUnitAnims(key);
                     if (this.textures.exists(key)) {
@@ -135,15 +129,14 @@ export class PreloadScene extends Scene {
 
         // Queue standard images (non-spritesheet keys)
         for (const [key, url] of Object.entries(config.assets.images)) {
-            if (!url || sheets[key]) continue;
-            if (available && !available.images.has(key)) continue;
+            if (!url || sheets[key] || skipFiles) continue;
             queueStaticImage(key, url);
         }
 
         // Queue spritesheets, falling back cleanly to static image when sheet is unavailable
         for (const [key, sheet] of Object.entries(sheets)) {
-            const sheetAvailable = Boolean(sheet.url) && (!available || available.spritesheets.has(key));
-            if (sheetAvailable) {
+            if (skipFiles) break;
+            if (sheet.url) {
                 nextImageUrls[key] = sheet.url;
                 if (prevImageUrls[key] !== sheet.url && this.textures.exists(key)) {
                     this.textures.remove(key);
@@ -174,18 +167,15 @@ export class PreloadScene extends Scene {
                 }
             } else {
                 const staticUrl = config.assets.images[key];
-                const staticAvailable =
-                    Boolean(staticUrl) && (!available || available.staticForSheets.has(key));
-                if (staticUrl && staticAvailable) {
+                if (staticUrl) {
                     queueStaticImage(key, staticUrl);
                 }
             }
         }
 
-        // Queue audio (only real audio files verified by preflight check)
+        // Queue audio; a file that fails to load is replaced by the synth
         for (const [key, url] of Object.entries(config.assets.audio)) {
-            if (!url) continue;
-            if (available && !available.audio.has(key)) continue;
+            if (!url || skipFiles) continue;
             nextAudioUrls[key] = url;
             if (prevAudioUrls[key] && prevAudioUrls[key] !== url && this.cache.audio.exists(key)) {
                 this.cache.audio.remove(key);

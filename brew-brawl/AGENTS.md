@@ -6,8 +6,8 @@
 - **Bundler**: Vite (`vite/config.dev.mjs`, `vite/config.prod.mjs`).
 - **Safe Dev/Build Commands**:
   - Typecheck: `npx tsc --noEmit`
-  - Dev server (no telemetry): `npm run dev-nolog` (port `8080`)
-  - Prod build (no telemetry): `npm run build-nolog`
+  - Dev server: `npm run dev-nolog` (port `8080`)
+  - Prod build: `npm run build-nolog`
   - Art: `npm run assets` / `assets:check`; audio: `npm run audio` / `audio:check` (never hand-edit generated PNG/MP3 files)
 
 ## 2. Scope: Pure Game Creation (Input-Output Only)

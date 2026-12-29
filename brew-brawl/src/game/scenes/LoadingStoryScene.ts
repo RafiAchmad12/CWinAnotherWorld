@@ -1,6 +1,5 @@
 import { GameObjects, Scene, Textures, TintModes } from 'phaser';
-import { isForceFallbackEnabled } from '../config/AssetProbe';
-import { hexToNumber } from '../config/ConfigLoader';
+import { hexToNumber, isForceFallbackEnabled } from '../config/ConfigLoader';
 import { applySlot, addDecorations } from '../graphics/ComponentSlots';
 import { prefersReducedMotion, resolveBodyFontFamily, resolveFontFamily } from '../graphics/ThemedUI';
 import { AudioManager } from '../systems/AudioManager';
@@ -75,16 +74,40 @@ export class LoadingStoryScene extends Scene {
     public create(): void {
         const config = GameStore.getConfig();
         const story = config.ui.loadingStory;
-        const p = config.theme.palette;
-        const { width: w, height: h } = this.scale;
-        const safe = GameStore.getSafeInsets();
         if (!this.textures.exists(story.sheetKey)) {
             this.scene.stop();
             return;
         }
         if (config.render.pixelArt) this.textures.get(story.sheetKey).setFilter(Textures.FilterMode.NEAREST);
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
+        this.build(config);
 
+        this.input.on('pointerdown', () => {
+            AudioManager.unlock();
+            if (story.skippable && this.isLoaded()) this.leave();
+        });
+        this.nextBeat();
+    }
+
+    /** Redraws for a new screen size without starting the story over. */
+    public relayout(): void {
+        if (this.beat < 0) return;
+        const caption = this.caption.text;
+        this.tweens.killAll();
+        this.children.removeAll(true);
+        this.props = [];
+        this.backdrop = undefined;
+        const config = GameStore.getConfig();
+        this.build(config);
+        this.caption.setText(caption);
+        if (this.beat === config.ui.loadingStory.beats.length - 1) this.addGround();
+    }
+
+    private build(config: GameConfig): void {
+        const story = config.ui.loadingStory;
+        const p = config.theme.palette;
+        const { width: w, height: h } = this.scale;
+        const safe = GameStore.getSafeInsets();
         if (this.textures.exists(story.backdropKey)) {
             if (config.render.pixelArt) this.textures.get(story.backdropKey).setFilter(Textures.FilterMode.NEAREST);
             this.backdrop = this.add.sprite(w / 2, h / 2, story.backdropKey, 0);
@@ -118,12 +141,16 @@ export class LoadingStoryScene extends Scene {
         this.hint = label(h - safe.bottom - 64, story.skipHint, 20, p.textLight, resolveBodyFontFamily(config)).setAlpha(0);
         applySlot(this, config, 'loading.skip', [this.hint]);
         addDecorations(this, config, 'loading');
+    }
 
-        this.input.on('pointerdown', () => {
-            AudioManager.unlock();
-            if (story.skippable && this.isLoaded()) this.leave();
-        });
-        this.nextBeat();
+    private addGround(): void {
+        const { groundKey } = GameStore.getConfig().ui.loadingStory;
+        if (!this.textures.exists(groundKey)) return;
+        this.add
+            .image(this.hero.x, this.hero.y + this.hero.displayHeight * 0.25, groundKey)
+            .setDepth(3)
+            .setScale(this.hero.scale)
+            .setOrigin(0.5, 0.6);
     }
 
     public update(_time: number, delta: number): void {
@@ -176,14 +203,7 @@ export class LoadingStoryScene extends Scene {
         if (beat.sfx) AudioManager.playSfx(this, beat.sfx);
         if (beat.caption) this.caption.setText(beat.caption);
         const last = this.beat === story.beats.length - 1;
-        if (last && this.textures.exists(story.groundKey)) {
-            const feet = this.hero.y + this.hero.displayHeight * 0.25;
-            this.add
-                .image(this.hero.x, feet, story.groundKey)
-                .setDepth(3)
-                .setScale(this.hero.scale)
-                .setOrigin(0.5, 0.6);
-        }
+        if (last) this.addGround();
         if (this.beat === 0 || prefersReducedMotion()) return;
 
         // A piece of gear snaps on: flash, bump and a ring of sparks

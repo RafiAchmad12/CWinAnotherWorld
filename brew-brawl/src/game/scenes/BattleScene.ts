@@ -191,6 +191,10 @@ export class BattleScene extends Scene {
         return this.isAnimating;
     }
 
+    public isModalOpen(): boolean {
+        return Boolean(this.exitConfirmOverlay || this.pileModalOverlay);
+    }
+
     public previewUnitAnim(unit: 'hero' | 'enemy', animName: UnitAnimState): void {
         const config = GameStore.getConfig();
         if (unit === 'hero') {

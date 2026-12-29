@@ -105,11 +105,6 @@ function trackGeneratedAnim(scene: Scene, animKey: string): void {
     }
 }
 
-export function isGeneratedFallbackTexture(scene: Scene, key: string): boolean {
-    const existing = (scene.registry.get(GENERATED_REGISTRY_KEY) as string[] | undefined) ?? [];
-    return existing.includes(key);
-}
-
 export function clearGeneratedFallbackTextures(scene: Scene): void {
     const animKeys = (scene.registry.get(GENERATED_ANIMS_REGISTRY_KEY) as string[] | undefined) ?? [];
     for (const animKey of animKeys) {

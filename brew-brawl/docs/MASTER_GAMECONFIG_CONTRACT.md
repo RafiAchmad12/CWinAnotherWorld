@@ -12,7 +12,7 @@ Dokumen ini menjadi kontrak data tunggal (*Single Source of Truth*) agar engine 
 
 ```mermaid
 flowchart LR
-    IN["Input: gameconfig/masterconfig.json\n(atau ?configUrl= / Live JSON Editor)"] --> ENGINE["Agnostic Phaser 4 Engine\n(ConfigLoader -> AssetProbe -> BattleEngine -> Scenes)"]
+    IN["Input: gameconfig/masterconfig.json\n(atau ?configUrl= / Live JSON Editor)"] --> ENGINE["Agnostic Phaser 4 Engine\n(ConfigLoader -> BattleEngine -> Scenes)"]
     ENGINE --> FALLBACK["Auto-Fallback Renderer & 8-bit Synth\n(Aktif otomatis jika PNG/WAV/TTF belum ada)"]
     ENGINE --> UI["4 Layar WebView 9:16\nTitle -> Dynamic Order Board -> Battle -> Receipt"]
     ENGINE --> OUT["Output: Typed Game Events\n(game:ready, config:swapped, shift:started, turn:ended, shift:completed)"]
@@ -76,9 +76,11 @@ flowchart LR
   "roundPixels": true,
   "logicalWidth": 720,
   "logicalHeight": 1280,
-  "backgroundColor": "#231917"
+  "autoFullscreen": true,
+  "backgroundColor": "#0A0D2C"
 }
 ```
+`render.autoFullscreen` menyembunyikan bar browser pada ketukan pertama pemain HP (browser menolak tanpa ketukan). Safari iPhone mungkin tidak mendukungnya; di sana game dipasang lewat menu Bagikan. `render.backgroundColor` juga mewarnai bar status.
 
 ### 4.2 `theme`
 Seluruh warna UI, gradient arena (saat background PNG belum tersedia), kartu, HP/Shield bar, dan font:
@@ -146,7 +148,7 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
   - `cardSheet`: `{ enabled, textureKey, cellWidth, cellHeight, cols, rows, categoryFrames: { ATTACK, DEFEND, UTILITY, BUFF }, bakedLayout }` untuk frame kartu portrait *Balatro* (`card_textures_sheet.png`).
 - **`ui.icons`**:
   - Mapping slot ikon UI agar nama key logis ikon sistem pun dapat diganti dari JSON:
-    `{ energy, shield, buff, soundOn, soundOff, back, starFilled, starEmpty, check, intentAttack, intentHeavy, intentBlock }`.
+    `{ energy, shield, buff, soundOn, soundOff, back, install, starFilled, starEmpty, check, intentAttack, intentHeavy, intentBlock }`.
 - **`ui.layout`**:
   - `title`: `{ showPortalRing, showMicroGuide, showGuideAsIcon, sparkleCount, portalSheetKey, portalFrameWidth, portalFrameHeight, portalFrameCount, portalGlowColor, mascot: { enabled, interactive, assetMode, spriteKeyOverride, showAura, auraColor, idleBobPx, idleBobMs, tapBounceScale, autoCollapseMs, tapSfxKey, idleHintText, quotes } }`
   - `orderBoard`: `{ enableOrderBoard, showDifficultyStars, showEnemyPreview, showRewardPoints, minimalTickets, view: "list" | "stairs" }` (`list` bila kosong)
@@ -160,6 +162,7 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
   - 100% seluruh string dan format template UI (bawaan penuh Bahasa Indonesia):
     - Title: `tagline`, `portalInviteQuote`, `portalTapHint`, `startButton`, `tutorialButton`, `microGuide` (`[{ step, label }]`)
     - Order Board: `taskBoardTitle`, `taskBoardHint`, `taskProgressFormat`, `taskEnemyFormat`, `taskHpFormat`, `taskWaveFormat`, `taskCtaPlay`, `taskCtaDone`, `taskCtaReplay`, `taskCtaLocked`, `backToTitleButton`, `soundOnLabel`, `soundOffLabel`
+    - Tombol pasang aplikasi (slot `title.install`): `installTitle`, `installBody` (petunjuk untuk iPhone)
     - Battle: `battleTargetFormat`, `turnFormat`, `turnOwnerPlayer`, `turnOwnerEnemy`, `enemyTurnLockLabel`, `waveFormat`, `hpPrefix`, `energyLabel`, `energyValueFormat`, `buffActiveBadge`, `endTurnButton`, `endTurnConfirmLabel`, `turnBannerPlayer`, `turnBannerEnemy`, `waveClearBanner`, `helperDefault`, `helperNoEnergy`, `helperEnemyAttack`, `helperEnemyDefend`, `helperEnemyAct`, `helperCardInspect`, `helperCardInspectFormat`, `coachTurn1CardHint`, `coachTurn1EndHint`, `dragHoldHint`, `dragPlayHint`, `previewBlockedAll`, `previewShieldBreakHp`, `exitConfirmTitle`, `exitConfirmBody`, `exitConfirmYes`, `exitConfirmNo`, `deckPileLabel`, `discardPileLabel`, `deckModalTitle`, `discardModalTitle`, `emptyPileText`, `floatCritFormat`, `floatDamageFormat`, `floatBlockFormat`, `floatHealFormat`, `floatBlockedText`, `cardBoostedDamageFormat`, `payoffDropFormat`, `intentTooltips`, `intentShortTags` (`ATTACK`, `HEAVY_ATTACK`, `BLOCK`), `tutorialUi`
     - Result: `victoryTitle`, `defeatTitle`, `receiptHeader`, `receiptFooter`, `receiptStampVictory`, `receiptStampDefeat`, `receiptLabels` (`menu`, `monster`, `waves`, `turns`, `turnUnit`, `hpLeft`, `score`, `scoreUnit`, `note`), `nextTaskButton`, `nextOrderDirectButton`, `retryButton`, `backToBoardButton`
 

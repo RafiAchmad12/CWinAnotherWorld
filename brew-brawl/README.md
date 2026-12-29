@@ -10,7 +10,7 @@ Minigame deckbuilder turn-based 2D bergaya **pixel art 8-bit chibi** (*Phaser `4
 npm install          # Pasang dependensi
 npx tsc --noEmit     # Cek TypeScript ketat (strict mode)
 npm run dev-nolog    # Jalankan Dev Server + Game Workbench (port 8080)
-npm run build-nolog  # Bangun bundle produksi ke dist/ (tanpa telemetri)
+npm run build-nolog  # Bangun bundle produksi ke dist/ (termasuk service worker PWA)
 npm run assets       # Bangun ulang gambar (PixelForge); assets:check untuk memeriksa
 npm run audio        # Bangun ulang musik & efek (SoundForge); audio:check untuk memeriksa
 ```
@@ -22,6 +22,7 @@ npm run audio        # Bangun ulang musik & efek (SoundForge); audio:check untuk
 - **Dev Studio Workbench (Dev Default)**: `http://localhost:8080/` — Editor visual Non-IT (preset *Mode Kasual 3 Detik* / *Mode Klasik Lengkap*), *Live Device Preview* yang bisa diklik untuk langsung membuka editor komponennya (mode **Pilih** / **Mainkan**), top bar ramping (**`Simpan`**, **`Pratinjau HP`**, dropdown **`Alat & Ekspor ▾`** berisi *Output Telemetri IT*, *Edit Data JSON*, *Unduh Konfigurasi*, *Kembalikan ke Awal*).
 - **Mode Produksi WebView (Release Default)**: Pada build `npm run build-nolog`, **Dev Studio & override `localStorage` diblokir otomatis** agar tidak pernah bocor ke pengguna akhir. Di dev server, gunakan `http://localhost:8080/?demo=0` untuk uji tampilan penuh.
 - **Staging / Review Klien**: Tambahkan `?demo=1` bila perlu membuka Studio secara eksplisit pada build staging.
+- **PWA**: `src/game/systems/AppShell.ts` mengatur layar penuh otomatis, tombol pasang, dan service worker. Yang disimpan untuk offline: semua kecuali musik (disimpan saat pertama diputar) dan Dev Studio. Uji dengan build produksi, bukan dev server.
 - **Config / Preset Eksternal**: `?configUrl=./custom.json&preset=ramen`.
 
 ---

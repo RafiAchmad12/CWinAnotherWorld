@@ -152,7 +152,7 @@ Setiap kali pelanggan menyelesaikan 1 ronde, engine memancarkan event **`shift:c
 - **Tipografi Modern**: Pairing lokal **`Fredoka`** (judul, angka, tombol) + **`Nunito`** (info singkat) — ramah mata di layar HP. Font retro **`Silkscreen`** tetap tersedia sebagai opsi konfigurasi JSON.
 - **4 Biome Arena Dinamis**: Padang Rumput (*breeze*), Hutan Magis (*fireflies*), Barren Lands (*dust*), dan Volcano Ridge (*embers*).
 - **Animasi 4-State & Audio Fallback**: Spritesheet `idle`, `attack`, `hit`, `dead` untuk Hero & seluruh Monster, efek *hit-stop*, *camera shake*, *knockback*, dan kartu `Container` tajam tanpa *RenderTexture* blur. Dilengkapi *fallback* audio Web Audio 8-bit dengan *alias SFX* & *ducking* otomatis.
-- **Splash Awal Cepat**: `BootScene` langsung menampilkan judul & brand saat probe aset berjalan sehingga WebView seluler tidak pernah tampil layar kosong.
+- **Splash Awal Cepat**: `BootScene` langsung menampilkan judul & brand saat font dimuat sehingga WebView seluler tidak pernah tampil layar kosong.
 
 | Hero (Portal & Battle) | Monster Bahan Baku |
 | :---: | :---: |

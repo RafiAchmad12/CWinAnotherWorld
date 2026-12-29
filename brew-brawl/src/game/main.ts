@@ -18,6 +18,8 @@ export class BrewBrawlGameController {
     private game: Game;
     private pendingLiveSyncTimer: number | null = null;
     private pendingResizeTimer: number | null = null;
+    /** Screen size and insets each scene was last laid out for. */
+    private readonly builtFor = new Map<string, string>();
     private pendingJump: {
         sceneKey: StudioSceneTarget;
         opts?: { taskId?: string; enemyId?: string; victory?: boolean };
@@ -61,6 +63,11 @@ export class BrewBrawlGameController {
         };
 
         this.game = new Game(phaserConfig);
+        this.game.events.once('ready', () => {
+            for (const scene of this.game.scene.scenes) {
+                scene.events.on('create', () => this.builtFor.set(scene.scene.key, this.viewportSignature()));
+            }
+        });
         subscribeGameOutput((ev) => {
             if (ev.type === 'game:ready' && this.pendingJump) {
                 const next = this.pendingJump;
@@ -365,36 +372,56 @@ export class BrewBrawlGameController {
 
     public updateViewport(width: number, height: number, safeTop: number, safeBottom: number): void {
         GameStore.setSafeInsets(safeTop, safeBottom);
-        const curW = this.game.scale.width;
-        const curH = this.game.scale.height;
-        if (Math.abs(curW - width) < 2 && Math.abs(curH - height) < 2) {
-            this.game.scale.refresh();
-            return;
+        const { width: curW, height: curH } = this.game.scale;
+        if (Math.abs(curW - width) >= 2 || Math.abs(curH - height) >= 2) {
+            this.game.scale.setGameSize(width, height);
         }
-        this.game.scale.setGameSize(width, height);
         this.game.scale.refresh();
+        this.scheduleRelayout(90);
+    }
 
-        if (this.pendingResizeTimer !== null && typeof window !== 'undefined') {
-            window.clearTimeout(this.pendingResizeTimer);
-            this.pendingResizeTimer = null;
-        }
+    private viewportSignature(): string {
+        const { width, height } = this.game.scale;
+        const safe = GameStore.getSafeInsets();
+        return [width, height, safe.top, safe.bottom].join('|');
+    }
+
+    private scheduleRelayout(delayMs: number): void {
+        if (this.pendingResizeTimer !== null) window.clearTimeout(this.pendingResizeTimer);
         this.pendingResizeTimer = window.setTimeout(() => {
             this.pendingResizeTimer = null;
-            const activeScenes = this.game.scene.getScenes(true);
-            const playable = activeScenes.find((s) =>
-                ['BattleScene', 'OrderBoardScene', 'ResultScene', 'TitleScene'].includes(s.scene.key)
-            );
-            if (!playable) return;
-            if (playable instanceof BattleScene) {
-                if (playable.isBusyAnimating()) return;
-                const engine = playable.getBattleEngine();
-                playable.scene.restart({
-                    taskId: engine.getState().task.id,
-                    preservedEngine: engine
-                });
-            } else {
-                playable.scene.restart();
-            }
-        }, 90);
+            this.relayoutActiveScene();
+        }, delayMs);
+    }
+
+    /**
+     * Rebuilds the visible scene when it was laid out for another screen size. The tap that enters
+     * fullscreen may also have started something, so a busy scene finishes that first.
+     */
+    private relayoutActiveScene(): void {
+        const key = this.getActiveSceneKey();
+        if (!key || !this.builtFor.has(key) || this.builtFor.get(key) === this.viewportSignature()) return;
+        const scene = this.game.scene.getScene(key);
+
+        if (scene instanceof LoadingStoryScene) {
+            scene.relayout();
+            this.builtFor.set(key, this.viewportSignature());
+            return;
+        }
+        const busy =
+            (scene instanceof BattleScene && (scene.isBusyAnimating() || scene.isModalOpen())) ||
+            ((scene instanceof TitleScene || scene instanceof OrderBoardScene) && scene.isBusy());
+        if (busy) {
+            this.scheduleRelayout(150);
+            return;
+        }
+        if (scene instanceof BattleScene) {
+            const engine = scene.getBattleEngine();
+            scene.scene.restart({ taskId: engine.getState().task.id, preservedEngine: engine });
+        } else if (scene instanceof OrderBoardScene) {
+            scene.scene.restart({ focusTaskId: scene.focusTaskId });
+        } else {
+            scene.scene.restart();
+        }
     }
 }

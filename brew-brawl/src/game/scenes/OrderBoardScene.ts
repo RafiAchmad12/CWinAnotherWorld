@@ -56,6 +56,7 @@ export class OrderBoardScene extends Scene {
     private lastMoveTime = 0;
     private scrollVelocity = 0;
     private isLaunching = false;
+    private stageMap?: StageMap;
     private ticketEntries: TicketEntry[] = [];
     private focusedTicketIdx = -1;
 
@@ -88,9 +89,11 @@ export class OrderBoardScene extends Scene {
         const { boardBg } = config.ui.sceneAssets;
 
         this.maxScroll = 0;
+        this.isLaunching = false;
+        this.stageMap = undefined;
         if (canShowStageMap(this, config)) {
             createPixelSceneBackdrop(this, boardBg, config);
-            new StageMap(this, {
+            this.stageMap = new StageMap(this, {
                 startTaskId: this.focusTaskId,
                 onExit: () => this.scene.start('TitleScene'),
                 onSelect: (taskId) => (this.focusTaskId = taskId)
@@ -109,7 +112,6 @@ export class OrderBoardScene extends Scene {
         this.isDragging = false;
         this.dragDistance = 0;
         this.scrollVelocity = 0;
-        this.isLaunching = false;
         this.ticketEntries = [];
         this.focusedTicketIdx = -1;
 
@@ -496,6 +498,11 @@ export class OrderBoardScene extends Scene {
         if (this.bottomFadeEdge) {
             this.bottomFadeEdge.setVisible(this.scrollY < this.maxScroll - 8);
         }
+    }
+
+    /** True once a level was chosen and its opening animation runs. */
+    public isBusy(): boolean {
+        return this.isLaunching || Boolean(this.stageMap?.entering);
     }
 
     private launchOrder(task: TaskDef, ticketContainer: GameObjects.Container): void {

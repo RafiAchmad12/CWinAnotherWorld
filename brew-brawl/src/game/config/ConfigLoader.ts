@@ -286,6 +286,7 @@ function normalizeUiIcons(rawIcons: Record<string, unknown>): UiIconsMap {
         soundOn: asString(rawIcons.soundOn, 'icon_sound_on'),
         soundOff: asString(rawIcons.soundOff, 'icon_sound_off'),
         back: asString(rawIcons.back, 'icon_back'),
+        install: asString(rawIcons.install, 'icon_install'),
         starFilled: asString(rawIcons.starFilled, 'icon_star_filled'),
         starEmpty: asString(rawIcons.starEmpty, 'icon_star_empty'),
         difficultyFilled: asString(rawIcons.difficultyFilled, asString(rawIcons.starFilled, 'icon_star_filled')),
@@ -555,6 +556,8 @@ function normalizeUiCopy(rawCopy: Record<string, unknown>): UiCopy {
         backToTitleButton: asString(rawCopy.backToTitleButton, '< BALIK'),
         soundOnLabel: asString(rawCopy.soundOnLabel, 'SUARA ON'),
         soundOffLabel: asString(rawCopy.soundOffLabel, 'SUARA OFF'),
+        installTitle: asString(rawCopy.installTitle, 'Pasang Game'),
+        installBody: asString(rawCopy.installBody, 'Buka menu Bagikan di Safari, lalu pilih "Tambahkan ke Layar Utama".'),
         battleTargetFormat: asString(rawCopy.battleTargetFormat, '{menuName}'),
         turnFormat: asString(rawCopy.turnFormat, 'GILIRAN {turn}'),
         turnOwnerPlayer: asString(rawCopy.turnOwnerPlayer, 'GILIRANMU'),
@@ -1027,6 +1030,7 @@ export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | 
         roundPixels: asBoolean(rawRender.roundPixels, true),
         logicalWidth: asNumber(rawRender.logicalWidth, 720),
         logicalHeight: asNumber(rawRender.logicalHeight, 1280),
+        autoFullscreen: asBoolean(rawRender.autoFullscreen, true),
         backgroundColor: asString(rawRender.backgroundColor, palette.bgDark)
     };
 
@@ -1309,6 +1313,12 @@ export function resolveQueryParams(): QueryResolution {
         configUrl: sanitizeConfigUrl(customUrl),
         demoOverride
     };
+}
+
+/** `?fallback=1` skips every asset file, to check the drawn and synthesised stand-ins. */
+export function isForceFallbackEnabled(): boolean {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('fallback') === '1' || params.get('forceFallback') === '1';
 }
 
 export async function fetchConfigBundleFromUrl(

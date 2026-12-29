@@ -1,5 +1,4 @@
 import { Scene } from 'phaser';
-import { probeAvailableAssets } from '../config/AssetProbe';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
 import { canTellLoadingStory, GAME_LOADED_KEY, LOAD_PROGRESS_KEY } from './LoadingStoryScene';
@@ -66,7 +65,7 @@ export class BootScene extends Scene {
 
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
 
-        // Render immediate shell so mobile WebView never shows a blank screen while probing
+        // Render immediate shell so mobile WebView never shows a blank screen while fonts load
         this.add
             .text(w / 2, h / 2 - 28, config.meta.gameTitle, {
                 fontFamily: font,
@@ -114,12 +113,10 @@ export class BootScene extends Scene {
                 config.theme.typography.bodyFontFamily,
                 config.theme.typography.bodyFontUrl
             ),
-            probeAvailableAssets(config),
             storyReady
-        ]).then(([, , availableAssets]) => {
+        ]).then(() => {
             if (!this.scene.isActive()) return;
             this.scene.start('PreloadScene', {
-                availableAssets,
                 returnScene: this.returnScene,
                 returnData: this.returnData
             });

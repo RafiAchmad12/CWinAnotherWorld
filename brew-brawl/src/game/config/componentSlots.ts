@@ -53,6 +53,9 @@ export const COMPONENT_SLOTS: SlotDef[] = [
     { id: 'title.guide', scene: 'title', label: 'Tombol Panduan',
         fields: [['ui.copy.tutorialButton', 'Teks tombol'], ['ui.layout.title.showGuideAsIcon', 'Tampil sebagai ikon'], ['ui.copy.tutorialUi', 'Isi panduan']]
     },
+    { id: 'title.install', scene: 'title', label: 'Tombol Pasang Aplikasi',
+        fields: [['ui.icons.install', 'Ikon'], ['ui.copy.installTitle', 'Judul petunjuk iPhone'], ['ui.copy.installBody', 'Isi petunjuk iPhone']]
+    },
     { id: 'title.sound', scene: 'title', label: 'Tombol Suara',
         fields: [['ui.icons.soundOn', 'Ikon suara aktif'], ['ui.icons.soundOff', 'Ikon suara mati'], ['audioSettings', 'Pengaturan suara']]
     },

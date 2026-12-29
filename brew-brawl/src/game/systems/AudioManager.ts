@@ -1,6 +1,6 @@
 import { Scene, Sound } from 'phaser';
 import type { AudioSettingsConfig, GameConfig } from '../types/config';
-import { isForceFallbackEnabled } from '../config/AssetProbe';
+import { isForceFallbackEnabled } from '../config/ConfigLoader';
 import { GameStore } from '../systems/GameStore';
 import { LayeredMusic } from './LayeredMusic';
 

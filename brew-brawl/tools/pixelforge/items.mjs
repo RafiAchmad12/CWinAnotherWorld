@@ -74,6 +74,7 @@ export const ICONS = {
     'ui/icon_star_empty': I((f) => f.part((l) => l.poly(starP(8, 8.4, 7.4), C.stone[1]))),
     'ui/icon_check': I((f) => f.part((l) => { for (const d of [0, 1, 2]) l.line(2, 7 + d, 6, 11 + d, C.green[3 - Math.min(1, d)]).line(6, 11 + d, 13, 3 + d, C.green[d ? 2 : 4]); })),
     'ui/icon_back': I((f) => f.part((l) => l.poly([[1, 8], [8, 1.5], [8, 5], [15, 5], [15, 11], [8, 11], [8, 14.5]], (x, y) => C.brass[y < 7 ? 4 : y < 10 ? 3 : 2]))),
+    'ui/icon_install': I((f) => { f.part((l) => l.poly([[6, 1], [10, 1], [10, 5], [13.5, 5], [8, 10.5], [2.5, 5], [6, 5]], (x, y) => C.brass[x < 7 ? 4 : y > 7 ? 2 : 3])); f.part((l) => l.rect(1, 10, 2, 5, C.steel[4]).rect(13, 10, 2, 5, C.steel[2]).rect(1, 13, 14, 2, C.steel[3])); }),
     'ui/icon_sound_on': I((f) => { f.part(speaker(C.brass)); for (const [x, y, h] of [[11, 6, 5], [13, 4, 9]]) f.rect(x, y, 1, h, LINE).rect(x - 1, y - 1, 1, 1, LINE).rect(x - 1, y + h, 1, 1, LINE); }),
     'ui/icon_sound_off': I((f) => { f.part(speaker(C.steel)); f.part((l) => l.line(11, 6, 14, 10, C.red[2]).line(14, 6, 11, 10, C.red[2])); }),
     'ui/icon_lock': I((f) => { f.part((l) => { l.rect(4, 2, 8, 6, C.steel[3]); l.fill((x, y) => x > 5 && x < 10 && y > 3 && y < 8, LINE); }); f.part((l) => l.rect(2, 7, 12, 8, (i, j) => C.brass[j < 2 ? 4 : i < 3 ? 3 : i > 9 ? 1 : 2])); f.rect(7, 9, 2, 4, LINE); })

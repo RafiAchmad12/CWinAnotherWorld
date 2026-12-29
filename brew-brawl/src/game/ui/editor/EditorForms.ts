@@ -139,6 +139,7 @@ const FRIENDLY_ASSET_LABELS: Record<string, string> = {
     icon_sound_on: 'Ikon Suara Aktif',
     icon_sound_off: 'Ikon Suara Mati',
     icon_back: 'Ikon Tombol Kembali',
+    icon_install: 'Ikon Pasang Aplikasi',
     icon_star_filled: 'Ikon Bintang Penuh',
     icon_star_empty: 'Ikon Bintang Kosong',
     icon_check: 'Ikon Centang Selesai',
@@ -1031,6 +1032,11 @@ export class NonItEditorController {
                 createToggleSwitchField('Simpan Progres di Perangkat Pemain', cfg.meta.saveProgress, (val) =>
                     this.cb.commitMutation((d) => {
                         this.ensureObj(d, 'meta').saveProgress = val;
+                    })
+                ),
+                createToggleSwitchField('Layar Penuh Otomatis di HP', cfg.render.autoFullscreen, (val) =>
+                    this.cb.commitMutation((d) => {
+                        this.ensureObj(d, 'render').autoFullscreen = val;
                     })
                 ),
                 createToggleSwitchField('Tombol ke Platform (Judul & Struk)', cfg.ui.hostActions.enabled, (val) =>

@@ -533,6 +533,20 @@ export const BUILTIN_PIXEL_SPRITES: Record<string, string[]> = {
         '............',
         '............'
     ],
+    icon_install: [
+        '....KKKK....',
+        '....KYYK....',
+        '....KYYK....',
+        '.KKKKYYKKKK.',
+        '..KYYYYYYK..',
+        '...KYYYYK...',
+        '....KYYK....',
+        '.KK..KK..KK.',
+        '.KWK....KWK.',
+        '.KWWWWWWWWK.',
+        '.KKKKKKKKKK.',
+        '............'
+    ],
     icon_back: [
         '............',
         '.....KK.....',

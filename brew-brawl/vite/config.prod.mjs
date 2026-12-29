@@ -26,13 +26,18 @@ const generatePwaServiceWorker = () => {
             const distDir = path.resolve(process.cwd(), 'dist');
             if (!fs.existsSync(distDir)) return;
             const urls = ['./'];
+            const studioChunks = /^assets\/(EditorForms|PreviewPicker|uiPrimitives|lucideIcons|shellIcons|x)-[\w-]+\.js$/;
             const walk = (dir) => {
                 for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
                     const full = path.join(dir, ent.name);
                     if (ent.isDirectory()) {
                         walk(full);
                     } else if (ent.isFile()) {
+                        const rel = path.relative(distDir, full).replace(/\\/g, '/');
                         if (
+                            // Music (7 MB) is cached when first played; the Studio is not for players
+                            rel.startsWith('assets/audio/bgm/') ||
+                            studioChunks.test(rel) ||
                             ent.name === 'sw.js' ||
                             ent.name.endsWith('.map') ||
                             ent.name.endsWith('.md') ||
@@ -40,7 +45,6 @@ const generatePwaServiceWorker = () => {
                         ) {
                             continue;
                         }
-                        const rel = path.relative(distDir, full).replace(/\\/g, '/');
                         urls.push(`./${rel}`);
                     }
                 }
@@ -71,18 +75,20 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const isDynamic = req.mode === 'navigate' || url.pathname.includes('/gameconfig/');
-  if (isDynamic) {
+  // Page and config: newest first, saved copy when offline. Query strings (?demo, ?_t) share one copy
+  const isPage = req.mode === 'navigate';
+  if (isPage || url.pathname.includes('/gameconfig/')) {
+    const key = isPage ? './' : url.origin + url.pathname;
     event.respondWith(
       fetch(req)
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+            caches.open(CACHE_NAME).then((c) => c.put(key, copy));
           }
           return res;
         })
-        .catch(() => caches.match(req).then((r) => r || caches.match('./')))
+        .catch(() => caches.match(key).then((r) => r || Response.error()))
     );
     return;
   }
@@ -106,31 +112,17 @@ self.addEventListener('fetch', (event) => {
     };
 };
 
-const phasermsg = () => {
-    return {
-        name: 'phasermsg',
-        buildStart() {
-            process.stdout.write(`Building for production...\n`);
-        },
-        buildEnd() {
-            const line = "---------------------------------------------------------";
-            const msg = `❤️❤️❤️ Tell us about your game! - games@phaser.io ❤️❤️❤️`;
-            process.stdout.write(`${line}\n${msg}\n${line}\n`);
-
-            process.stdout.write(`✨ Done ✨\n`);
-        }
-    };
-};
-
 export default defineConfig({
     base: './',
-    logLevel: 'warning',
+    logLevel: 'warn',
+    resolve: {
+        // The game uses no physics: this official build leaves out Matter (110 KB)
+        alias: [{ find: /^phaser$/, replacement: path.resolve(process.cwd(), 'node_modules/phaser/dist/phaser-arcade-physics.min.js') }]
+    },
     build: {
         rollupOptions: {
             output: {
-                manualChunks: {
-                    phaser: ['phaser']
-                }
+                manualChunks: (id) => (id.includes('node_modules/phaser/') ? 'phaser' : undefined)
             }
         },
         sourcemap: false,
@@ -154,7 +146,6 @@ export default defineConfig({
     },
     plugins: [
         copyGameConfigs(),
-        generatePwaServiceWorker(),
-        phasermsg()
+        generatePwaServiceWorker()
     ]
 });

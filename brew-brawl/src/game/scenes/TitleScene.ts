@@ -21,12 +21,47 @@ import {
 import { addDecorations, trackSlots } from '../graphics/ComponentSlots';
 import { addHostActionButtons } from '../graphics/HostActions';
 import { openTutorialModal, type TutorialModalHandle } from '../graphics/TutorialModal';
+import { getInstallMode, onInstallChange, promptInstall } from '../systems/AppShell';
 import { AudioManager } from '../systems/AudioManager';
 import { GameStore } from '../systems/GameStore';
+import type { GameConfig } from '../types/config';
 
 export class TitleScene extends Scene {
+    private busy = () => false;
+
     constructor() {
         super('TitleScene');
+    }
+
+    /** True while the hero walks in or a panel is open; a rebuild now would undo what the player just did. */
+    public isBusy(): boolean {
+        return this.busy();
+    }
+
+    /** iOS has no install dialog, so a panel explains the share menu. Any tap closes it. */
+    private showInstallHint(config: GameConfig, onClose: () => void): GameObjects.Container {
+        const p = config.theme.palette;
+        const { width: w, height: h } = this.scale;
+        const line = (y: number, text: string, size: number, color: string, fontFamily: string) =>
+            this.add
+                .text(w / 2, y, text, {
+                    fontFamily, fontSize: `${size}px`, fontStyle: 'bold', color, align: 'center', wordWrap: { width: 480 }
+                })
+                .setOrigin(0.5);
+        const dim = this.add.rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0.82).setInteractive();
+        const panel = this.add
+            .container(0, 0, [
+                dim,
+                createPanel(this, w / 2, h / 2, 560, 300, config.ui.components.panel),
+                line(h / 2 - 84, config.ui.copy.installTitle, 34, p.primaryDark, resolveFontFamily(config)),
+                line(h / 2 + 28, config.ui.copy.installBody, 26, p.textPrimary, resolveBodyFontFamily(config))
+            ])
+            .setDepth(60);
+        dim.once('pointerdown', () => {
+            panel.destroy(true);
+            onClose();
+        });
+        return panel;
     }
 
     public create(): void {
@@ -118,9 +153,12 @@ export class TitleScene extends Scene {
 
         slots.take('title.sound');
 
+        let isTransitioning = false;
+        let installHint: GameObjects.Container | null = null;
         let activeTutorial: TutorialModalHandle | null = null;
+        this.busy = () => isTransitioning || Boolean(activeTutorial || installHint);
         const openGuide = () => {
-            if (activeTutorial) return;
+            if (activeTutorial || installHint) return;
             AudioManager.unlock();
             AudioManager.playSfx(this, 'sfx_ui_tap');
             activeTutorial = openTutorialModal(this, config, () => {
@@ -148,10 +186,37 @@ export class TitleScene extends Scene {
 
         slots.take('title.guide');
 
-        let isTransitioning = false;
+        // Only shown where the browser can install the game; always shown in the Studio so it can be edited
+        const installBtn = createNineSliceButton({
+            scene: this,
+            x: 168,
+            y: 68 + safe.top,
+            width: 72,
+            height: 72,
+            component: config.ui.components.hudButton,
+            label: '',
+            fontFamily: font,
+            iconKey: config.ui.icons.install,
+            iconSize: 48,
+            focusColorHex: p.accent,
+            onClick: () => {
+                if (isTransitioning || activeTutorial || installHint) return;
+                AudioManager.playSfx(this, 'sfx_ui_tap');
+                if (getInstallMode() === 'prompt') promptInstall();
+                else installHint = this.showInstallHint(config, () => (installHint = null));
+            }
+        });
+        installBtn.icon?.setX(0);
+        installBtn.container.setDepth(12);
+        const syncInstall = () =>
+            installBtn.container.setVisible(getInstallMode() !== null || !document.body.classList.contains('prod-mode'));
+        syncInstall();
+        this.events.once('shutdown', onInstallChange(syncInstall));
+        slots.take('title.install');
+
         let walkIntoGate: ((done: () => void) => void) | undefined;
         const enterAdventure = (viaPortal = false) => {
-            if (isTransitioning || activeTutorial) return;
+            if (isTransitioning || activeTutorial || installHint) return;
             isTransitioning = true;
             AudioManager.unlock();
             AudioManager.playSfx(this, viaPortal ? 'sfx_portal' : 'sfx_ui_tap');
@@ -864,7 +929,7 @@ export class TitleScene extends Scene {
         };
 
         const onKeyDown = (ev: KeyboardEvent) => {
-            if (activeTutorial) return;
+            if (activeTutorial || installHint) return;
             if (ev.key === 'Tab' || ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
                 ev.preventDefault();
                 keyboardActive = true;

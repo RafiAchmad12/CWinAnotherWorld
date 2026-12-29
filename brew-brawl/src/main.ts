@@ -7,6 +7,7 @@ import {
     SAVED_CONFIG_STORAGE_KEY
 } from './game/config/ConfigLoader';
 import { BrewBrawlGameController } from './game/main';
+import { initAppShell, registerServiceWorker } from './game/systems/AppShell';
 import { emitGameOutput, subscribeGameOutput } from './game/systems/EventBus';
 import { GameStore } from './game/systems/GameStore';
 import { initDemoBar } from './game/ui/DemoBar';
@@ -190,6 +191,11 @@ async function bootstrap(): Promise<void> {
     };
 
     window.BrewBrawl = api;
+    const stopWaiting = subscribeGameOutput((ev) => {
+        if (ev.type !== 'game:ready') return;
+        stopWaiting();
+        registerServiceWorker();
+    });
     const demoHandle = initDemoBar(api, (metrics) => {
         controller?.updateViewport(metrics.width, metrics.height, metrics.safeTop, metrics.safeBottom);
     });
@@ -199,16 +205,10 @@ async function bootstrap(): Promise<void> {
     controller.getPhaserGame().events.once('ready', () => {
         syncDemoBar();
     });
-
-    if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-            void navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
-                // Service worker registration skipped if unsupported in embedded WebView
-            });
-        });
-    }
 }
 
+// Bound right away: the browser may offer the install before the config has arrived
+initAppShell();
 document.addEventListener('DOMContentLoaded', () => {
     void bootstrap();
 });

@@ -17,6 +17,7 @@
     "roundPixels": true,
     "logicalWidth": 720,
     "logicalHeight": 1280,
+    "autoFullscreen": true,
     "backgroundColor": "#0A0D2C"
   },
   "theme": {
@@ -105,6 +106,7 @@
       "icon_sound_on": "./assets/icons/ui/icon_sound_on.png",
       "icon_sound_off": "./assets/icons/ui/icon_sound_off.png",
       "icon_back": "./assets/icons/ui/icon_back.png",
+      "icon_install": "./assets/icons/ui/icon_install.png",
       "icon_star_filled": "./assets/icons/ui/icon_star_filled.png",
       "icon_star_empty": "./assets/icons/ui/icon_star_empty.png",
       "icon_check": "./assets/icons/ui/icon_check.png",
@@ -1252,6 +1254,7 @@
       "soundOn": "icon_sound_on",
       "soundOff": "icon_sound_off",
       "back": "icon_back",
+      "install": "icon_install",
       "starFilled": "icon_star_filled",
       "starEmpty": "icon_star_empty",
       "check": "icon_check",
@@ -1359,6 +1362,8 @@
       "backToTitleButton": "< BERANDA",
       "soundOnLabel": "SUARA ON",
       "soundOffLabel": "SUARA OFF",
+      "installTitle": "Pasang Game",
+      "installBody": "Buka menu Bagikan di Safari, lalu pilih \"Tambahkan ke Layar Utama\".",
       "battleTargetFormat": "{menuName}",
       "turnFormat": "GILIRAN {turn}",
       "turnOwnerPlayer": "GILIRANMU",

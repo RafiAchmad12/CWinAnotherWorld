@@ -4,7 +4,6 @@ import type { SessionState, ShiftCompletedPayload } from '../types/game';
 class GameStoreImpl {
     private config!: GameConfig;
     private rawSource: unknown = null;
-    private isMaster = false;
     private presets: PresetDescriptor[] = [];
     private bestTaskResults: Record<string, { score: number; rankTitle: string }> = {};
     private lastWasRecord = false;
@@ -18,7 +17,6 @@ class GameStoreImpl {
     public initBundle(bundle: ResolvedConfigBundle): void {
         this.config = bundle.activeConfig;
         this.rawSource = bundle.rawSource;
-        this.isMaster = bundle.isMaster;
         this.presets = [...bundle.presets];
         this.bestTaskResults = {};
         this.lastWasRecord = false;
@@ -82,7 +80,6 @@ class GameStoreImpl {
     public applyBundle(bundle: ResolvedConfigBundle, resetProgress = true): void {
         this.config = bundle.activeConfig;
         this.rawSource = bundle.rawSource;
-        this.isMaster = bundle.isMaster;
         this.presets = [...bundle.presets];
         if (resetProgress) {
             this.session.completedTaskIds = [];
@@ -100,10 +97,6 @@ class GameStoreImpl {
 
     public getRawConfig(): unknown {
         return this.rawSource;
-    }
-
-    public isUsingMasterConfig(): boolean {
-        return this.isMaster;
     }
 
     public getPresets(): PresetDescriptor[] {
@@ -136,11 +129,6 @@ class GameStoreImpl {
         this.session.soundEnabled = !this.session.soundEnabled;
         this.persistProgress();
         return this.session.soundEnabled;
-    }
-
-    public setSoundEnabled(enabled: boolean): void {
-        this.session.soundEnabled = enabled;
-        this.persistProgress();
     }
 
     public isTaskCompleted(taskId: string): boolean {

@@ -76,7 +76,8 @@ export class StageMap {
     private dragging = false;
     private walking = false;
     private pendingEnter = false;
-    private entering = false;
+    /** The hero is on the way into a door; the map no longer takes input. */
+    public entering = false;
     private walkRun = 0;
 
     constructor(

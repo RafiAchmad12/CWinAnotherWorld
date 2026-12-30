@@ -627,6 +627,16 @@ export function createPixelSceneBackdrop(
     const h = scene.scale.height || config.render.logicalHeight;
     const hasOverride = Boolean(overrideColors?.top || overrideColors?.bottom || overrideColors?.floor);
 
+    // The picture covers the whole screen, so nothing is drawn behind it
+    if (!hasOverride && scene.textures.exists(key)) {
+        const img = scene.add.image(w / 2, h / 2, key);
+        const texW = Math.max(1, img.width);
+        const texH = Math.max(1, img.height);
+        const coverScale = Math.max(w / texW, h / texH);
+        img.setDisplaySize(Math.round(texW * coverScale), Math.round(texH * coverScale));
+        return img;
+    }
+
     const p = config.theme.palette;
     const g = scene.add.graphics();
     const top = hexToNumber(overrideColors?.top ?? p.bgStageTop);
@@ -661,15 +671,6 @@ export function createPixelSceneBackdrop(
     }
     g.fillStyle(ink, 1);
     g.fillRect(0, floorY, w, 6);
-
-    if (!hasOverride && scene.textures.exists(key)) {
-        const img = scene.add.image(w / 2, h / 2, key);
-        const texW = Math.max(1, img.width);
-        const texH = Math.max(1, img.height);
-        const coverScale = Math.max(w / texW, h / texH);
-        img.setDisplaySize(Math.round(texW * coverScale), Math.round(texH * coverScale));
-        return img;
-    }
 
     return g;
 }

@@ -40,6 +40,8 @@ export class LoadingStoryScene extends Scene {
     private caption!: GameObjects.Text;
     private hint!: GameObjects.Text;
     private bar!: GameObjects.Graphics;
+    /** Lit segments on screen now; the bar is only redrawn when this changes. */
+    private drawnSegments = -1;
     private props: GameObjects.Image[] = [];
 
     constructor() {
@@ -138,6 +140,7 @@ export class LoadingStoryScene extends Scene {
         this.caption = label(captionY, '', 28, p.textLight, resolveBodyFontFamily(config));
         applySlot(this, config, 'loading.caption', [band, this.caption]);
         this.bar = this.add.graphics().setDepth(8);
+        this.drawnSegments = -1;
         // The bar is drawn by hand and has no size of its own, so a zone marks it for the Studio
         const barZone = this.add.zone(w / 2, h - safe.bottom - 125, PROGRESS_SEGMENTS * 26, 34);
         applySlot(this, config, 'loading.progress', [this.bar, barZone]);
@@ -262,6 +265,9 @@ export class LoadingStoryScene extends Scene {
     private drawProgress(config: GameConfig, dt: number): void {
         const target = this.isLoaded() ? 1 : Number(this.registry.get(LOAD_PROGRESS_KEY) ?? 0);
         this.shownProgress += (target - this.shownProgress) * Math.min(1, dt / 160);
+        const litCount = Math.max(0, Math.ceil(this.shownProgress * PROGRESS_SEGMENTS - 0.4));
+        if (litCount === this.drawnSegments) return;
+        this.drawnSegments = litCount;
         const p = config.theme.palette;
         const size = 18;
         const gap = 8;
@@ -269,7 +275,7 @@ export class LoadingStoryScene extends Scene {
         const y = this.scale.height - GameStore.getSafeInsets().bottom - 134;
         this.bar.clear();
         for (let i = 0; i < PROGRESS_SEGMENTS; i++) {
-            const lit = this.shownProgress * PROGRESS_SEGMENTS > i + 0.4;
+            const lit = i < litCount;
             this.bar.fillStyle(hexToNumber(p.ink), 0.9).fillRect(x0 + i * (size + gap) - 3, y - 3, size + 6, size + 6);
             this.bar.fillStyle(hexToNumber(lit ? p.accent : p.bgStage), 1).fillRect(x0 + i * (size + gap), y, size, size);
         }

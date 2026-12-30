@@ -85,17 +85,19 @@ export class TitleScene extends Scene {
 
         // 1. Cozy Night Pixel Café Environment Backdrop (undistorted 1:1 stage + seamless tall WebView floor/ceiling)
         if (this.textures.exists(titleBg)) {
-            const fillG = this.add.graphics().setDepth(0);
-            fillG.fillStyle(hexToNumber(p.bgStageTop), 1);
-            fillG.fillRect(0, 0, w, Math.round(h * 0.65));
-            fillG.fillStyle(hexToNumber(p.bgFloor), 1);
-            fillG.fillRect(0, Math.round(h * 0.65), w, h);
-
             const bgImg = this.add.image(w / 2, 640 + stageOffsetY, titleBg).setDepth(1);
             const texW = Math.max(1, bgImg.width);
             const texH = Math.max(1, bgImg.height);
             const coverScale = Math.max(w / texW, 1280 / texH);
             bgImg.setDisplaySize(Math.round(texW * coverScale), Math.round(texH * coverScale));
+            // Only a very tall screen shows anything above or below the picture
+            if (bgImg.y - bgImg.displayHeight / 2 > 0 || bgImg.y + bgImg.displayHeight / 2 < h) {
+                const fillG = this.add.graphics().setDepth(0);
+                fillG.fillStyle(hexToNumber(p.bgStageTop), 1);
+                fillG.fillRect(0, 0, w, Math.round(h * 0.65));
+                fillG.fillStyle(hexToNumber(p.bgFloor), 1);
+                fillG.fillRect(0, Math.round(h * 0.65), w, h);
+            }
         } else {
             createPixelSceneBackdrop(this, 'bg_title', config);
         }

@@ -174,16 +174,20 @@ export class StageMap {
     private syncFloors(): void {
         const top = this.viewTop - this.world.y;
         const bottom = this.viewBottom - this.world.y;
+        const within = (floor: Floor, reach: number) => floor.y + this.floorSpan > top - reach && floor.y < bottom + reach;
+        let added = false;
         for (const floor of this.floors) {
-            const near = floor.y + this.floorSpan > top - this.pitchPx && floor.y < bottom + this.pitchPx;
-            if (near && !floor.view) floor.view = this.buildFloor(floor);
-            else if (!near && floor.view) {
+            if (!floor.view && within(floor, this.pitchPx)) {
+                floor.view = this.buildFloor(floor);
+                added = true;
+            } else if (floor.view && !within(floor, this.pitchPx * 2)) {
+                // Let go later than built, so a small back-and-forth does not rebuild the same floor
                 floor.view.root.destroy(true);
                 floor.view = undefined;
             }
         }
         // Upper floors are drawn first so each stair overlaps the floor above it
-        this.floorLayer.sort('depth');
+        if (added) this.floorLayer.sort('depth');
     }
 
     private at(floor: Floor, p: MapPoint): MapPoint {

@@ -1194,12 +1194,15 @@ export class BattleScene extends Scene {
 
         // Turn Counter + Unmistakable Turn Ownership Shift (< 0.5s)
         const isPlayerPhase = state.status === 'PLAYER_TURN';
-        const turnStr = formatCopy(config.ui.copy.turnFormat, { turn: state.turn });
-        const ownerStr = isPlayerPhase ? config.ui.copy.turnOwnerPlayer : config.ui.copy.turnOwnerEnemy;
-        this.turnPillBg.setFillStyle(hexToNumber(isPlayerPhase ? p.accent : p.danger));
-        this.turnPillText
-            .setColor(isPlayerPhase ? p.ink : p.textLight)
-            .setText(`${turnStr}\n${ownerStr}`);
+        // Recolouring a text uploads it to the GPU again, so the hidden pill is left alone
+        if (config.ui.layout.battle.showTurnPill) {
+            const turnStr = formatCopy(config.ui.copy.turnFormat, { turn: state.turn });
+            const ownerStr = isPlayerPhase ? config.ui.copy.turnOwnerPlayer : config.ui.copy.turnOwnerEnemy;
+            this.turnPillBg.setFillStyle(hexToNumber(isPlayerPhase ? p.accent : p.danger));
+            this.turnPillText
+                .setColor(isPlayerPhase ? p.ink : p.textLight)
+                .setText(`${turnStr}\n${ownerStr}`);
+        }
         this.heroTurnRing.setVisible(isPlayerPhase);
         this.enemyTurnRing.setVisible(state.status === 'ENEMY_TURN');
         this.handContainer.setAlpha(isPlayerPhase && !this.isAnimating ? 1 : 0.42);

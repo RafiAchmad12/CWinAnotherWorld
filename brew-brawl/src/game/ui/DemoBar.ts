@@ -844,11 +844,21 @@ export function initDemoBar(
         }
     });
 
-    window.addEventListener('resize', syncLayout);
+    // Phones report one change several times in a row: measure once per frame
+    let layoutRequested = false;
+    const requestLayout = () => {
+        if (layoutRequested) return;
+        layoutRequested = true;
+        window.requestAnimationFrame(() => {
+            layoutRequested = false;
+            syncLayout();
+        });
+    };
+    window.addEventListener('resize', requestLayout);
     window.addEventListener('orientationchange', () => {
         window.setTimeout(syncLayout, 120);
     });
-    window.visualViewport?.addEventListener('resize', syncLayout);
+    window.visualViewport?.addEventListener('resize', requestLayout);
     syncUi();
     window.requestAnimationFrame(syncLayout);
     return {

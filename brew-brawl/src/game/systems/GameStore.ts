@@ -19,6 +19,7 @@ class GameStoreImpl {
     private presets: PresetDescriptor[] = [];
     private bestTaskResults: BestResults = {};
     private lastWasRecord = false;
+    private knownRules: { config: GameConfig; task: TaskDef; hash: string } | null = null;
     private safeInsets: { top: number; bottom: number } = { top: 0, bottom: 0 };
     private session: SessionState = {
         presetKey: 'cafe',
@@ -107,11 +108,15 @@ class GameStoreImpl {
 
     /** Changes whenever the fight would play differently, so a save never continues under other rules. */
     private battleRules(task: TaskDef): string {
+        // Asked for after every card, while the answer only changes with the config or the level
+        const known = this.knownRules;
+        if (known && known.config === this.config && known.task === task) return known.hash;
         const { hero, cards, enemies, rules } = this.config;
         const text = JSON.stringify([hero, cards, enemies, rules, task]);
         let hash = 0;
         for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0;
-        return hash.toString(36);
+        this.knownRules = { config: this.config, task, hash: hash.toString(36) };
+        return this.knownRules.hash;
     }
 
     /** Called whenever the player is to move. The Studio does not save: it must open where the editor left off. */

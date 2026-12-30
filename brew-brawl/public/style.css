@@ -1335,7 +1335,7 @@ body:not(.prod-mode) .phone-bezel {
 
 #game-container canvas {
     display: block;
-    margin: 0 !important;
+    margin: 0 auto !important;
     image-rendering: pixelated;
     touch-action: none;
 }

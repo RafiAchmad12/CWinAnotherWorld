@@ -1031,6 +1031,7 @@ function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | null): 
         logicalWidth: asNumber(rawRender.logicalWidth, 720),
         logicalHeight: asNumber(rawRender.logicalHeight, 1280),
         autoFullscreen: asBoolean(rawRender.autoFullscreen, true),
+        idleFps: Math.max(0, Math.min(60, asNumber(rawRender.idleFps, 30))),
         backgroundColor: asString(rawRender.backgroundColor, palette.bgDark)
     };
 
@@ -1056,6 +1057,7 @@ function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | null): 
                 url: sanitizeAssetUrl(v.url),
                 frameWidth: asNumber(v.frameWidth, 64),
                 frameHeight: asNumber(v.frameHeight, 64),
+                packed: typeof v.packed === 'string' ? v.packed : undefined,
                 displayScale:
                     typeof v.displayScale === 'number'
                         ? Math.max(0.25, Math.min(8, asNumber(v.displayScale, 1)))

@@ -18,7 +18,7 @@
     "build": "vite build --config vite/config.prod.mjs",
     "dev-nolog": "vite --config vite/config.dev.mjs",
     "build-nolog": "vite build --config vite/config.prod.mjs",
-    "assets": "node tools/pixelforge/build.mjs",
+    "assets": "node tools/pixelforge/build.mjs && node tools/pixelforge/build.mjs --sync",
     "assets:check": "node tools/pixelforge/build.mjs --check",
     "audio": "node tools/soundforge/build.mjs",
     "audio:check": "node tools/soundforge/build.mjs --check"

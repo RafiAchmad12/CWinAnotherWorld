@@ -162,11 +162,11 @@ export function initDemoBar(
         const info = key ? api.getTextureFrameInfo?.(key, frameIndex) : null;
         if (info) {
             if (info.sw <= 0 || info.sh <= 0) return;
-            const scale = Math.min(cv.width / info.sw, cv.height / info.sh);
+            const scale = Math.min(cv.width / info.fullWidth, cv.height / info.fullHeight);
             const dw = Math.round(info.sw * scale);
             const dh = Math.round(info.sh * scale);
-            const dx = Math.floor((cv.width - dw) / 2);
-            const dy = Math.floor((cv.height - dh) / 2);
+            const dx = Math.floor((cv.width - info.fullWidth * scale) / 2 + info.offsetX * scale);
+            const dy = Math.floor((cv.height - info.fullHeight * scale) / 2 + info.offsetY * scale);
             ctx.drawImage(info.source, info.sx, info.sy, info.sw, info.sh, dx, dy, dw, dh);
             return;
         }

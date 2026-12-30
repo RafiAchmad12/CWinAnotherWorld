@@ -11,6 +11,7 @@ import { ResultScene } from './scenes/ResultScene';
 import { TitleScene } from './scenes/TitleScene';
 import { AudioManager } from './systems/AudioManager';
 import { subscribeGameOutput } from './systems/EventBus';
+import { paceFrames } from './systems/FramePacer';
 import { guardFrames, guardTouches } from './systems/GameHealth';
 import { GameStore } from './systems/GameStore';
 import { previewResult } from './systems/previewResult';
@@ -73,6 +74,7 @@ export class BrewBrawlGameController {
             audio: { noAudio: true },
             callbacks: {
                 postBoot: (game) => {
+                    paceFrames(game);
                     guardFrames(game, () => this.recover());
                     guardTouches(game);
                 }
@@ -303,12 +305,16 @@ export class BrewBrawlGameController {
                 sy: frame.cutY,
                 sw: frame.cutWidth,
                 sh: frame.cutHeight,
+                fullWidth: frame.realWidth,
+                fullHeight: frame.realHeight,
+                offsetX: frame.x,
+                offsetY: frame.y,
                 frameCount: totalFrames
             };
         }
         const sw = src instanceof HTMLImageElement ? src.naturalWidth || src.width : src.width;
         const sh = src instanceof HTMLImageElement ? src.naturalHeight || src.height : src.height;
-        return { source: src, sx: 0, sy: 0, sw, sh, frameCount: 1 };
+        return { source: src, sx: 0, sy: 0, sw, sh, fullWidth: sw, fullHeight: sh, offsetX: 0, offsetY: 0, frameCount: 1 };
     }
 
     public getTexturePreviewSource(key: string): HTMLImageElement | HTMLCanvasElement | null {

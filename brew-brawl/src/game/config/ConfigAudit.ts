@@ -77,6 +77,17 @@ export function auditConfig(raw: Record<string, unknown>, cfg: GameConfig): Audi
         else if (!known(key)) add('warn', `${who}: gambar "${key}" belum terdaftar, memakai gambar cadangan.`);
     }
 
+    for (const [key, sheet] of Object.entries(cfg.assets.spritesheets)) {
+        if (sheet.packed === undefined) continue;
+        const frames = sheet.packed.split('|').length - 1;
+        const last = Math.max(0, ...Object.values(sheet.animations ?? {}).map((a) => a.end));
+        if (!/^\d+x\d+(\|\d+(,\d+){5})+$/.test(sheet.packed)) {
+            add('warn', `Gambar "${key}": isi "packed" rusak. Jalankan npm run assets.`);
+        } else if (last >= frames) {
+            add('warn', `Gambar "${key}": animasi memakai frame ${last}, padahal hanya ada ${frames} frame.`);
+        }
+    }
+
     const { music, audio } = cfg.assets;
     const { titleBgm, boardBgm, battleBgm, resultBgm } = cfg.ui.sceneAssets;
     const tunes: Array<[string, string | undefined]> = [

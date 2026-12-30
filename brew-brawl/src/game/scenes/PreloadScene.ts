@@ -5,13 +5,14 @@ import {
     clearGeneratedFallbackTextures,
     ensureProceduralFallbacks
 } from '../graphics/ProceduralAssetGenerator';
+import { loadSheet } from '../graphics/PackedSheet';
 import { fadeInScene, resolveFontFamily } from '../graphics/ThemedUI';
 import { emitGameOutput } from '../systems/EventBus';
 import { GameStore } from '../systems/GameStore';
 import { musicKeys } from '../systems/MusicDirector';
 import { loadSoundsInBackground } from '../systems/SoundLoader';
 import type { GameConfig } from '../types/config';
-import { GAME_LOADED_KEY, LOAD_PROGRESS_KEY, LOADED_IMAGE_URLS_KEY } from './LoadingStoryScene';
+import { GAME_LOADED_KEY, isStoryOnly, LOAD_PROGRESS_KEY, LOADED_IMAGE_URLS_KEY } from './LoadingStoryScene';
 
 const LOADED_AUDIO_URLS_KEY = '__loadedAudioUrls';
 
@@ -138,6 +139,8 @@ export class PreloadScene extends Scene {
         // Queue spritesheets, falling back cleanly to static image when sheet is unavailable
         for (const [key, sheet] of Object.entries(sheets)) {
             if (skipFiles) break;
+            // The story fetches its own art and lets go of it afterwards
+            if (isStoryOnly(config, key)) continue;
             if (sheet.url) {
                 nextImageUrls[key] = sheet.url;
                 if (prevImageUrls[key] !== sheet.url && this.textures.exists(key)) {
@@ -145,24 +148,18 @@ export class PreloadScene extends Scene {
                     removeUnitAnims(key);
                 }
                 if (!this.textures.exists(key)) {
-                    this.load.spritesheet(key, assetUrl(sheet.url), {
-                        frameWidth: sheet.frameWidth,
-                        frameHeight: sheet.frameHeight
-                    });
+                    loadSheet(this, key, sheet);
                 } else {
                     const tex = this.textures.get(key);
                     const firstFrame = tex.get(0);
                     if (
                         !firstFrame ||
-                        firstFrame.width !== sheet.frameWidth ||
-                        firstFrame.height !== sheet.frameHeight
+                        firstFrame.realWidth !== sheet.frameWidth ||
+                        firstFrame.realHeight !== sheet.frameHeight
                     ) {
                         this.textures.remove(key);
                         removeUnitAnims(key);
-                        this.load.spritesheet(key, assetUrl(sheet.url), {
-                            frameWidth: sheet.frameWidth,
-                            frameHeight: sheet.frameHeight
-                        });
+                        loadSheet(this, key, sheet);
                     } else {
                         this.loadedSheetKeys.add(key);
                     }
@@ -436,7 +433,7 @@ export class PreloadScene extends Scene {
             const srcImg = tex.getSourceImage() as { width?: number; height?: number } | null;
             const srcW = srcImg?.width ?? 0;
             const maxFrameIdx = Math.max(0, tex.frameTotal - 2);
-            if (srcW < sheet.frameWidth * 2 || maxFrameIdx < 1) {
+            if ((!sheet.packed && srcW < sheet.frameWidth * 2) || maxFrameIdx < 1) {
                 for (const animName of Object.keys(sheet.animations)) {
                     const fullKey = `${key}:${animName}`;
                     if (this.anims.exists(fullKey)) {

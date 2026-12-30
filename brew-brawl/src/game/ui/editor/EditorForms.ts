@@ -1039,6 +1039,11 @@ export class NonItEditorController {
                         this.ensureObj(d, 'render').autoFullscreen = val;
                     })
                 ),
+                createToggleSwitchField('Hemat Baterai Saat Layar Diam', cfg.render.idleFps > 0, (val) =>
+                    this.cb.commitMutation((d) => {
+                        this.ensureObj(d, 'render').idleFps = val ? 30 : 0;
+                    })
+                ),
                 createToggleSwitchField('Tombol ke Platform (Judul & Struk)', cfg.ui.hostActions.enabled, (val) =>
                     this.cb.commitMutation((d) => {
                         this.ensureObj(this.ensureObj(d, 'ui'), 'hostActions').enabled = val;

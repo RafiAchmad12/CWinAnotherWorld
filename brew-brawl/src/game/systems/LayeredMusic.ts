@@ -2,8 +2,6 @@ import { assetUrl } from '../config/ConfigLoader';
 import type { MusicTrackConfig } from '../types/config';
 
 interface Playing {
-    key: string;
-    signature: string;
     track: MusicTrackConfig;
     /** Context time of the first beat; every layer lines up with it. */
     startedAt: number;
@@ -26,7 +24,7 @@ async function fetchBuffer(url: string): Promise<AudioBuffer> {
 }
 
 /** How loud a layer is at a given heat: it fades in between the previous layer's mark and its own. */
-export function layerLevel(track: MusicTrackConfig, index: number, heat: number): number {
+function layerLevel(track: MusicTrackConfig, index: number, heat: number): number {
     const own = track.layers[index].heat;
     if (own <= 0) return 1;
     const from = index > 0 ? Math.min(track.layers[index - 1].heat, own - 0.01) : 0;
@@ -70,7 +68,7 @@ export class LayeredMusic {
         out.gain.setValueAtTime(0, now);
         out.gain.linearRampToValueAtTime(track.gain, now + FADE_SEC * 0.6);
         out.connect(bus);
-        const playing: Playing = { key, signature, track, startedAt: now + 0.03, out, layers: track.layers.map(() => null) };
+        const playing: Playing = { track, startedAt: now + 0.03, out, layers: track.layers.map(() => null) };
         this.current = playing;
         this.addLayer(ctx, playing, 0, base);
         pending.slice(1).forEach((p, i) => {
@@ -81,10 +79,6 @@ export class LayeredMusic {
         return true;
     }
 
-    public isPlaying(key: string): boolean {
-        return this.wanted !== null && this.wanted.startsWith(`${key}|`);
-    }
-
     public setHeat(heat: number): void {
         this.heat = Math.max(0, Math.min(1, heat));
         const playing = this.current;
@@ -93,15 +87,6 @@ export class LayeredMusic {
         playing.layers.forEach((layer, i) => {
             layer?.gain.gain.setTargetAtTime(layerLevel(playing.track, i, this.heat), ctx.currentTime, JOIN_SEC / 3);
         });
-    }
-
-    public getState(): { key: string | null; heat: number; levels: number[] } {
-        const playing = this.current;
-        return {
-            key: playing?.key ?? null,
-            heat: this.heat,
-            levels: playing ? playing.layers.map((l, i) => (l ? layerLevel(playing.track, i, this.heat) : 0)) : []
-        };
     }
 
     public stop(fadeSec = 0.1): void {

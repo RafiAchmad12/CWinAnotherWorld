@@ -8,6 +8,7 @@ import {
 import { fadeInScene, resolveFontFamily } from '../graphics/ThemedUI';
 import { emitGameOutput } from '../systems/EventBus';
 import { GameStore } from '../systems/GameStore';
+import { musicKeys } from '../systems/MusicDirector';
 import { loadSoundsInBackground } from '../systems/SoundLoader';
 import type { GameConfig } from '../types/config';
 import { GAME_LOADED_KEY, LOAD_PROGRESS_KEY, LOADED_IMAGE_URLS_KEY } from './LoadingStoryScene';
@@ -175,8 +176,9 @@ export class PreloadScene extends Scene {
         }
 
         // Sounds are fetched after the game has started; here only outdated ones are dropped
+        const music = musicKeys(config);
         for (const [key, url] of Object.entries(config.assets.audio)) {
-            if (!url || skipFiles) continue;
+            if (!url || skipFiles || music.has(key)) continue;
             nextAudioUrls[key] = url;
             if (prevAudioUrls[key] && prevAudioUrls[key] !== url && this.cache.audio.exists(key)) {
                 this.cache.audio.remove(key);

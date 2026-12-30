@@ -67,6 +67,8 @@ export class BrewBrawlGameController {
                 autoCenter: Scale.CENTER_BOTH
             },
             loader: { timeout: FILE_TIMEOUT_MS, maxRetries: 1 },
+            // AudioManager plays everything; Phaser would open a second audio device for nothing
+            audio: { noAudio: true },
             callbacks: {
                 postBoot: (game) => {
                     guardFrames(game, () => this.recover());

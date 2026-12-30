@@ -1,4 +1,19 @@
-import type { GameConfig, TaskDef } from '../types/config';
+import type { GameConfig, MusicTrackConfig, TaskDef } from '../types/config';
+
+/** The tune behind a key: layered music, or a single file listed with the sounds. */
+export function musicTrack(config: GameConfig, key: string): MusicTrackConfig | undefined {
+    const track = config.assets.music[key];
+    if (track) return track;
+    const url = config.assets.audio[key];
+    return url ? { places: [], gain: 1, loopStart: 0, loopSec: 0, layers: [{ url, heat: 0 }] } : undefined;
+}
+
+/** Keys used as music. Their files are fetched when the tune starts, never kept with the effects. */
+export function musicKeys(config: GameConfig): Set<string> {
+    const { titleBgm, boardBgm, battleBgm, resultBgm } = config.ui.sceneAssets;
+    const own = config.tasks.flatMap((t) => t.stageOverride?.bgmKey ?? []);
+    return new Set([titleBgm, boardBgm, battleBgm, resultBgm, ...own]);
+}
 
 /** The tune for a level: its own choice, else the one written for that place, else the shared battle tune. */
 export function battleMusicKey(config: GameConfig, task: TaskDef): string {

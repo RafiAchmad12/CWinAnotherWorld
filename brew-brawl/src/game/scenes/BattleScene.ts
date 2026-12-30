@@ -15,6 +15,7 @@ import {
     pickReadableTextColor,
     playEntityAnim,
     playVfxSheet,
+    onTap,
     prefersReducedMotion,
     resolveBodyFontFamily,
     resolveFontFamily,
@@ -56,7 +57,7 @@ interface FanCardEntry {
 }
 
 interface ActiveCardGesture {
-    pointerId: number;
+    pointer: Input.Pointer;
     handIndex: number;
     entry: FanCardEntry;
     startX: number;
@@ -171,8 +172,8 @@ export class BattleScene extends Scene {
     private exitConfirmOverlay?: GameObjects.Container;
     private pileModalOverlay?: GameObjects.Container;
     private cardDetail?: GameObjects.Container;
-    private drawPileText!: GameObjects.Text;
-    private discardPileText!: GameObjects.Text;
+    private drawPileText?: GameObjects.Text;
+    private discardPileText?: GameObjects.Text;
     private handCardEntries: FanCardEntry[] = [];
     private inspectedHandIndex: number | null = null;
     private activeCardGesture: ActiveCardGesture | null = null;
@@ -231,6 +232,13 @@ export class BattleScene extends Scene {
         this.exitConfirmOverlay = undefined;
         this.pileModalOverlay = undefined;
         this.cardDetail = undefined;
+        // Optional parts: a config without them must not find the destroyed ones of the last visit
+        this.helperText = undefined;
+        this.drawPileText = undefined;
+        this.discardPileText = undefined;
+        this.coachBanner = undefined;
+        this.coachText = undefined;
+        this.intentGlow = undefined;
         this.tooltipHideTimer = undefined;
         this.endTurnPulseTween = undefined;
         this.endTurnArmed = false;
@@ -747,7 +755,7 @@ export class BattleScene extends Scene {
         ]);
         this.intentContainer.setSize(204, 60);
         setInteractiveWithMinHitArea(this.intentContainer, 204, 60);
-        this.intentContainer.on('pointerup', () => {
+        onTap(this.intentContainer, () => {
             AudioManager.playSfx(this, 'sfx_ui_tap');
             if (this.intentTooltipContainer.visible) {
                 this.intentTooltipContainer.setVisible(false);
@@ -1093,7 +1101,7 @@ export class BattleScene extends Scene {
                 .setStrokeStyle(3, hexToNumber(p.ink))
                 .setDepth(4);
             setInteractiveWithMinHitArea(drawPileBtn, 136, 40);
-            drawPileBtn.on('pointerup', () => {
+            onTap(drawPileBtn, () => {
                 if (this.isAnimating || this.activeCardGesture?.isDragging) return;
                 AudioManager.playSfx(this, 'sfx_ui_tap');
                 this.openPileModal('draw');
@@ -1113,7 +1121,7 @@ export class BattleScene extends Scene {
                 .setStrokeStyle(3, hexToNumber(p.ink))
                 .setDepth(4);
             setInteractiveWithMinHitArea(discardPileBtn, 136, 40);
-            discardPileBtn.on('pointerup', () => {
+            onTap(discardPileBtn, () => {
                 if (this.isAnimating || this.activeCardGesture?.isDragging) return;
                 AudioManager.playSfx(this, 'sfx_ui_tap');
                 this.openPileModal('discard');
@@ -1209,6 +1217,8 @@ export class BattleScene extends Scene {
         let enemySwapped = false;
         if (this.enemySprite.texture.key !== enemyDef.spriteKey) {
             enemySwapped = true;
+            // The last enemy's clip would keep painting its own frames over the new art
+            this.enemySprite.anims.stop();
             this.enemySprite.setTexture(enemyDef.spriteKey);
             this.enemyLayout = layoutUnitSprite(
                 this.enemySprite,
@@ -1437,7 +1447,7 @@ export class BattleScene extends Scene {
                     p.ink
                 );
                 tagComponent(`card:${cardInstance.def.id}`, entry.container);
-            this.handCardEntries.push(entry);
+                this.handCardEntries.push(entry);
                 this.handContainer.add(entry.container);
             });
             return;
@@ -1525,7 +1535,7 @@ export class BattleScene extends Scene {
     private setupHandGestureListeners(): void {
         const onPointerMove = (pointer: Input.Pointer) => {
             const g = this.activeCardGesture;
-            if (!g || pointer.id !== g.pointerId || !pointer.isDown || this.isAnimating) return;
+            if (!g || pointer !== g.pointer || !pointer.isDown || this.isAnimating) return;
 
             const dx = pointer.x - g.startX;
             const dy = pointer.y - g.startY;
@@ -1569,7 +1579,11 @@ export class BattleScene extends Scene {
 
         const onPointerUp = (pointer: Input.Pointer) => {
             const g = this.activeCardGesture;
-            if (!g || pointer.id !== g.pointerId) return;
+            if (!g || pointer !== g.pointer) return;
+            if (pointer.wasCanceled) {
+                this.cancelCardGesture();
+                return;
+            }
             this.dropZoneOverlay.setVisible(false);
             this.lastDropZoneInPlay = null;
             this.activeCardGesture = null;
@@ -1619,20 +1633,13 @@ export class BattleScene extends Scene {
             }
         };
 
-        const cancelGesture = () => {
-            this.dropZoneOverlay.setVisible(false);
-            this.lastDropZoneInPlay = null;
-            if (!this.activeCardGesture) return;
-            this.activeCardGesture.holdTimer?.remove(false);
-            this.hideCardDetail();
-            this.activeCardGesture = null;
-            this.setInspectedCard(null);
-        };
+        const cancelGesture = () => this.cancelCardGesture();
 
         this.input.on('pointermove', onPointerMove);
         this.input.on('pointerup', onPointerUp);
-        this.input.on('pointercancel', cancelGesture);
         this.input.on('gameout', cancelGesture);
+        // Leaving the app mid-drag can swallow the release
+        this.game.events.on('hidden', cancelGesture);
 
         // Keyboard parity: Escape -> Exit/Close, 1-4 -> Play card, E -> End Turn
         const onBattleKeyDown = (ev: KeyboardEvent) => {
@@ -1663,8 +1670,8 @@ export class BattleScene extends Scene {
         this.events.once('shutdown', () => {
             this.input.off('pointermove', onPointerMove);
             this.input.off('pointerup', onPointerUp);
-            this.input.off('pointercancel', cancelGesture);
             this.input.off('gameout', cancelGesture);
+            this.game.events.off('hidden', cancelGesture);
             this.input.keyboard?.off('keydown', onBattleKeyDown);
             if (this.tooltipHideTimer) {
                 this.tooltipHideTimer.remove(false);
@@ -1695,6 +1702,17 @@ export class BattleScene extends Scene {
             this.handCardEntries = [];
             this.ambientMotes = [];
         });
+    }
+
+    /** Puts a held card back without playing it. */
+    private cancelCardGesture(): void {
+        this.dropZoneOverlay.setVisible(false);
+        this.lastDropZoneInPlay = null;
+        if (!this.activeCardGesture) return;
+        this.activeCardGesture.holdTimer?.remove(false);
+        this.hideCardDetail();
+        this.activeCardGesture = null;
+        this.setInspectedCard(null);
     }
 
     private setInspectedCard(targetIndex: number | null): void {
@@ -2167,11 +2185,15 @@ export class BattleScene extends Scene {
 
         container.on('pointerdown', (pointer: Input.Pointer) => {
             if (this.isAnimating || this.engine.getState().status !== 'PLAYER_TURN') return;
-            if (this.activeCardGesture !== null) return;
+            if (this.activeCardGesture) {
+                // A second finger waits; a gesture whose own finger is long gone must not lock the hand
+                if (this.activeCardGesture.pointer !== pointer && this.activeCardGesture.pointer.isDown) return;
+                this.cancelCardGesture();
+            }
 
             const wasInspected = this.inspectedHandIndex === handIndex;
             this.activeCardGesture = {
-                pointerId: pointer.id,
+                pointer,
                 handIndex,
                 entry,
                 startX: pointer.x,
@@ -2430,6 +2452,7 @@ export class BattleScene extends Scene {
             this.events.off('shutdown', onPileShutdown);
             overlay.destroy(true);
             this.pileModalOverlay = undefined;
+            this.scheduleAutoEndTurnIfNeeded();
         };
         this.input.keyboard?.on('keydown', onPileKey);
         this.events.once('shutdown', onPileShutdown);
@@ -2437,7 +2460,7 @@ export class BattleScene extends Scene {
         const dim = this.add
             .rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0.78)
             .setInteractive();
-        dim.on('pointerup', closeModal);
+        onTap(dim, closeModal);
 
         const modalH = Math.max(240, Math.min(620, 148 + entries.length * 64));
         const box = createPanel(this, w / 2, h / 2, 580, modalH, config.ui.components.panel);
@@ -2989,7 +3012,7 @@ export class BattleScene extends Scene {
             st.status !== 'PLAYER_TURN' ||
             hasPlayable ||
             this.isAnimating ||
-            this.exitConfirmOverlay
+            this.isModalOpen()
         ) {
             return;
         }
@@ -3000,7 +3023,7 @@ export class BattleScene extends Scene {
             this.autoEndTurnTimer = undefined;
             if (
                 !this.scene.isActive() ||
-                this.exitConfirmOverlay ||
+                this.isModalOpen() ||
                 this.isAnimating ||
                 this.engine.getState().status !== 'PLAYER_TURN'
             ) {

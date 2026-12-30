@@ -130,6 +130,11 @@ function clamp(value: number, min: number, max: number): number {
     return Math.min(max, Math.max(min, value));
 }
 
+/** Suspended, or on iOS "interrupted" by a call or another app; both can be resumed. */
+function isPaused(ctx: AudioContext): boolean {
+    return ctx.state !== 'running' && ctx.state !== 'closed';
+}
+
 function midiToFreq(midi: number): number {
     return 440 * Math.pow(2, (midi - 69) / 12);
 }
@@ -468,11 +473,9 @@ class AudioManagerImpl {
         }
         this.unlockListenersBound = true;
 
+        // Kept for good: a call or another app can take the sound away again at any time
         const handleUnlockGesture = () => {
-            document.removeEventListener('pointerdown', handleUnlockGesture, true);
-            document.removeEventListener('touchend', handleUnlockGesture, true);
-            document.removeEventListener('keydown', handleUnlockGesture, true);
-            this.unlock();
+            if (this.ctx?.state !== 'running' && GameStore.isSoundEnabled()) this.unlock();
         };
 
         document.addEventListener('pointerdown', handleUnlockGesture, { capture: true, passive: true });
@@ -501,7 +504,7 @@ class AudioManagerImpl {
 
         const handleResume = () => {
             if (!GameStore.isSoundEnabled()) return;
-            if (this.ctx && this.ctx.state === 'suspended') {
+            if (this.ctx && isPaused(this.ctx)) {
                 this.ctx
                     .resume()
                     .then(() => {
@@ -714,7 +717,7 @@ class AudioManagerImpl {
         const ctx = this.ensureContext();
         if (!ctx) return;
 
-        if (ctx.state === 'suspended') {
+        if (isPaused(ctx)) {
             ctx.resume()
                 .then(() => {
                     this.onContextRunning();
@@ -855,7 +858,7 @@ class AudioManagerImpl {
 
         if (ctx.state === 'running') {
             play();
-        } else if (ctx.state === 'suspended') {
+        } else if (isPaused(ctx)) {
             const requestedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
             ctx.resume()
                 .then(() => {

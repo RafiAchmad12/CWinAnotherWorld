@@ -1,4 +1,4 @@
-import { AUTO, Game, Scale, Types } from 'phaser';
+import { AUTO, Game, Scale, Scenes, Types } from 'phaser';
 import { rebuildProceduralFallbacksInPlace } from './graphics/ProceduralAssetGenerator';
 import { collectPickBoxes } from './graphics/StudioPick';
 import { BattleScene } from './scenes/BattleScene';
@@ -10,9 +10,15 @@ import { ResultScene } from './scenes/ResultScene';
 import { TitleScene } from './scenes/TitleScene';
 import { AudioManager } from './systems/AudioManager';
 import { subscribeGameOutput } from './systems/EventBus';
+import { guardFrames, guardTouches } from './systems/GameHealth';
 import { GameStore } from './systems/GameStore';
 import type { GameConfig } from './types/config';
 import type { PickBox, ShiftCompletedPayload, StudioSceneTarget, TextureFrameSourceInfo, UnitAnimState } from './types/game';
+
+/** A file that takes longer than this on a weak connection gives way to its drawn stand-in. */
+const FILE_TIMEOUT_MS = 12000;
+/** Errors closer together than this mean the last way back did not help. */
+const RECOVERY_WINDOW_MS = 10000;
 
 export class BrewBrawlGameController {
     private game: Game;
@@ -24,6 +30,8 @@ export class BrewBrawlGameController {
         sceneKey: StudioSceneTarget;
         opts?: { taskId?: string; enemyId?: string; victory?: boolean };
     } | null = null;
+
+    private lastRecovery: { at: number; scene: string } | null = null;
 
     private clearPendingLiveSync(): void {
         if (this.pendingLiveSyncTimer !== null && typeof window !== 'undefined') {
@@ -43,7 +51,6 @@ export class BrewBrawlGameController {
             pixelArt: config.render.pixelArt,
             smoothPixelArt: config.render.smoothPixelArt,
             roundPixels: config.render.roundPixels,
-            powerPreference: 'high-performance',
             fps: {
                 target: 60,
                 smoothStep: true
@@ -58,6 +65,13 @@ export class BrewBrawlGameController {
             scale: {
                 mode: Scale.FIT,
                 autoCenter: Scale.CENTER_BOTH
+            },
+            loader: { timeout: FILE_TIMEOUT_MS, maxRetries: 1 },
+            callbacks: {
+                postBoot: (game) => {
+                    guardFrames(game, () => this.recover());
+                    guardTouches(game);
+                }
             },
             scene: [BootScene, PreloadScene, TitleScene, OrderBoardScene, BattleScene, ResultScene, LoadingStoryScene]
         };
@@ -75,6 +89,25 @@ export class BrewBrawlGameController {
                 window.requestAnimationFrame(() => this.jumpToScene(next.sceneKey, next.opts));
             }
         });
+    }
+
+    /** After an error in the loop: a fight goes back to its last saved turn, anything else to the title. */
+    private recover(): void {
+        const now = performance.now();
+        const again = this.lastRecovery !== null && now - this.lastRecovery.at < RECOVERY_WINDOW_MS;
+        // The title itself keeps failing: restarting it over and over would only make things worse
+        if (again && this.lastRecovery?.scene === 'TitleScene') return;
+        const started = this.game.scene.scenes.filter(({ sys }) => {
+            const { status } = sys.settings;
+            return status >= Scenes.START && status <= Scenes.SLEEPING;
+        });
+        const resume = !again && started.some((s) => s.scene.key === 'BattleScene') && GameStore.hasSavedBattle();
+        const scene = resume ? 'BattleScene' : 'TitleScene';
+        this.lastRecovery = { at: now, scene };
+        this.clearPendingLiveSync();
+        for (const s of started) this.game.scene.stop(s.scene.key);
+        this.game.registry.set(GAME_LOADED_KEY, true);
+        this.game.scene.start(scene, resume ? { resume: true } : undefined);
     }
 
     /** A scene that is still fetching files does not count as active, so ask the loader's own flag as well. */

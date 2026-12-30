@@ -11,6 +11,7 @@ import {
     layoutUnitSprite,
     pickReadableTextColor,
     playEntityAnim,
+    onTap,
     prefersReducedMotion,
     resolveBodyFontFamily,
     resolveFontFamily,
@@ -389,7 +390,7 @@ export class TitleScene extends Scene {
             portalObj.on('pointerout', () => {
                 portalObj.setScale(portalBaseScaleX, portalBaseScaleY);
             });
-            portalObj.on('pointerup', () => enterAdventure(true));
+            onTap(portalObj, () => enterAdventure(true));
 
             if (titleLayout.showPortalHint && config.ui.copy.portalTapHint) {
                 const tapHint = createBeveledBadge({
@@ -408,7 +409,7 @@ export class TitleScene extends Scene {
                 });
                 tapHint.container.setDepth(6);
                 setInteractiveWithMinHitArea(tapHint.container, 176, 38);
-                tapHint.container.on('pointerup', () => enterAdventure(true));
+                onTap(tapHint.container, () => enterAdventure(true));
                 if (!reducedMotion) {
                     this.tweens.add({
                         targets: tapHint.container,
@@ -710,7 +711,8 @@ export class TitleScene extends Scene {
             };
 
             const onMascotTap = () => {
-                if (!mascotCfg.interactive) return;
+                // Reacting would stop the walk into the gate, and the game would never leave this screen
+                if (!mascotCfg.interactive || isTransitioning) return;
                 AudioManager.unlock();
                 AudioManager.playSfx(this, mascotCfg.tapSfxKey || 'sfx_ui_tap');
                 triggerHaptic(config, 8);
@@ -783,14 +785,14 @@ export class TitleScene extends Scene {
                     .rectangle(heroX, counterRimY - 122, 260, 260, inkNum, 0)
                     .setDepth(5)
                     .setInteractive({ useHandCursor: true });
-                mascotHit.on('pointerup', onMascotTap);
+                onTap(mascotHit, onMascotTap);
 
                 idleBubble.setSize(96, 46);
                 setInteractiveWithMinHitArea(idleBubble, 96, 46);
-                idleBubble.on('pointerup', onMascotTap);
+                onTap(idleBubble, onMascotTap);
 
                 expBubble.setSize(428, 110).setInteractive({ useHandCursor: true });
-                expBubble.on('pointerup', onMascotTap);
+                onTap(expBubble, onMascotTap);
             } else {
                 idleBubble.setVisible(false);
             }

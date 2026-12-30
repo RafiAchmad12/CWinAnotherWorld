@@ -10,6 +10,7 @@ import {
     createPixelSceneBackdrop,
     fadeInScene,
     pickReadableTextColor,
+    onTap,
     prefersReducedMotion,
     resolveBodyFontFamily,
     resolveFontFamily,
@@ -379,7 +380,6 @@ export class OrderBoardScene extends Scene {
         this.input.on('pointerdown', onPointerDown);
         this.input.on('pointermove', onPointerMove);
         this.input.on('pointerup', stopDrag);
-        this.input.on('pointercancel', stopDrag);
         this.input.on('gameout', stopDrag);
 
         const moveFocus = (delta: number) => {
@@ -421,7 +421,6 @@ export class OrderBoardScene extends Scene {
             this.input.off('pointerdown', onPointerDown);
             this.input.off('pointermove', onPointerMove);
             this.input.off('pointerup', stopDrag);
-            this.input.off('pointercancel', stopDrag);
             this.input.off('gameout', stopDrag);
             this.input.keyboard?.off('keydown', onKeyDown);
             if (this.listCam) {
@@ -470,9 +469,16 @@ export class OrderBoardScene extends Scene {
 
     private syncVisibleTickets(): void {
         const margin = 220;
+        const keep = margin + this.viewportHeight;
         for (const entry of this.ticketEntries) {
-            const inView =
-                entry.centerY > this.scrollY - margin && entry.centerY < this.scrollY + this.viewportHeight + margin;
+            const within = (reach: number) =>
+                entry.centerY > this.scrollY - reach && entry.centerY < this.scrollY + this.viewportHeight + reach;
+            const inView = within(margin);
+            // Far tickets are let go: hundreds of levels must not all stay in memory
+            if (entry.view && !within(keep)) {
+                entry.view.container.destroy(true);
+                entry.view = undefined;
+            }
             if (inView && !entry.view) {
                 entry.view = this.buildOrderTicket(entry, this.scale.width / 2 - 8, TICKET_HEIGHT);
                 entry.view.focusRing.setVisible(entry.index === this.focusedTicketIdx);
@@ -835,13 +841,13 @@ export class OrderBoardScene extends Scene {
                     focusRing.setVisible(false);
                 }
             });
-            container.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+            onTap(container, (pointer) => {
                 if (this.dragDistance > 12) return;
                 if (pointer.y < this.listTopBound || pointer.y > this.listBottomBound) return;
                 this.launchOrder(task, container);
             });
         } else {
-            container.on('pointerup', () => {
+            onTap(container, () => {
                 if (this.dragDistance > 12) return;
                 AudioManager.playSfx(this, 'sfx_denied');
                 if (!prefersReducedMotion()) {

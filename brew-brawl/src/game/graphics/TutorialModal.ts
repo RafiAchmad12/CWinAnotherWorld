@@ -8,6 +8,7 @@ import {
     createNineSliceButton,
     createPanel,
     pickReadableTextColor,
+    onTap,
     prefersReducedMotion,
     resolveBodyFontFamily,
     resolveFontFamily,
@@ -538,7 +539,7 @@ export function openTutorialModal(
             .rectangle(dx, dotsY, 16, 16, hexToNumber(p.secondary))
             .setStrokeStyle(3, hexToNumber(p.ink))
             .setInteractive({ useHandCursor: true });
-        dot.on('pointerup', () => {
+        onTap(dot, () => {
             if (idx === currentIdx) return;
             AudioManager.unlock();
             AudioManager.playSfx(scene, 'sfx_ui_tap');
@@ -669,6 +670,7 @@ export function openTutorialModal(
     const onSwipeUp = (pointer: Phaser.Input.Pointer) => {
         if (!isSwiping) return;
         isSwiping = false;
+        if (pointer.wasCanceled) return;
         const dx = pointer.x - swipeStartX;
         const dy = pointer.y - swipeStartY;
         if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {

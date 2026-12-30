@@ -33,9 +33,21 @@ export function triggerHaptic(config: GameConfig, pattern: number | number[] = 1
     }
 }
 
+// One live query for the whole session: this is read every frame, and building a new one each time is garbage
+const reducedMotionQuery =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+
 export function prefersReducedMotion(): boolean {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return reducedMotionQuery?.matches ?? false;
+}
+
+/** A finished tap. Phaser also reports a touch the system took away (a call, an edge swipe) as a release. */
+export function onTap(obj: GameObjects.GameObject, handler: (pointer: Phaser.Input.Pointer) => void): void {
+    obj.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+        if (!pointer.wasCanceled) handler(pointer);
+    });
 }
 
 export function fadeInScene(scene: Scene, config: GameConfig, duration = 140): void {
@@ -304,9 +316,9 @@ export function createNineSliceButton(opts: NineSliceButtonOptions): ThemedButto
         applyVisualState('pressed');
     });
 
-    container.on('pointerup', () => {
+    container.on('pointerup', (pointer: Phaser.Input.Pointer) => {
         if (!enabled) return;
-        const shouldFire = isPressed;
+        const shouldFire = isPressed && !pointer.wasCanceled;
         resetVisual();
         if (shouldFire) {
             onClick();
@@ -799,6 +811,9 @@ export function createUnitPortrait(
     return sprite.setOrigin(0.5, sheet.anchorY);
 }
 
+/** How to call off the return to idle of a clip that is still playing. */
+const pendingIdle = new WeakMap<GameObjects.Sprite, () => void>();
+
 export function playEntityAnim(
     scene: Scene,
     sprite: GameObjects.Sprite,
@@ -811,14 +826,18 @@ export function playEntityAnim(
     }
     if (!scene.anims.exists(targetAnim)) return;
 
+    pendingIdle.get(sprite)?.();
+    pendingIdle.delete(sprite);
     sprite.play(targetAnim);
     const isTerminal = animName === 'dead' || animName === 'ko';
     const idleAnim = `${textureKey}:idle`;
     if (!isTerminal && animName !== 'idle' && scene.anims.exists(idleAnim)) {
-        sprite.once(`animationcomplete-${targetAnim}`, () => {
-            if (sprite.scene) {
-                sprite.play(idleAnim);
-            }
-        });
+        const done = `animationcomplete-${targetAnim}`;
+        const backToIdle = () => {
+            pendingIdle.delete(sprite);
+            if (sprite.scene) sprite.play(idleAnim);
+        };
+        sprite.once(done, backToIdle);
+        pendingIdle.set(sprite, () => sprite.off(done, backToIdle));
     }
 }

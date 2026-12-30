@@ -552,7 +552,7 @@ export class StageMap {
         };
         const up = (ptr: Phaser.Input.Pointer, over: GameObjects.GameObject[]) => {
             release();
-            if (over.length > 0 || moved > 14 || !inMap(startY) || !inMap(ptr.y)) return;
+            if (ptr.wasCanceled || over.length > 0 || moved > 14 || !inMap(startY) || !inMap(ptr.y)) return;
             // A door owns its side of the map from its arch down to its label
             const row = (ptr.y - this.world.y - this.topY) / this.pitchPx - (this.geo.door.y - 1) / this.geo.pitch;
             const right = ptr.x > scene.scale.width / 2;

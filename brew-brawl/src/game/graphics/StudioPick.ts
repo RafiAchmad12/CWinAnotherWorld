@@ -47,8 +47,7 @@ function visiblePart(sprite: Drawn): Box {
                     seen.r = Math.max(seen.r, px + 1);
                     seen.b = Math.max(seen.b, py + 1);
                 }
-                const { x, y, realWidth: rw, realHeight: rh } = frame;
-                if (seen.r > 0) part = { x: (x + seen.x) / rw, y: (y + seen.y) / rh, r: (x + seen.r) / rw, b: (y + seen.b) / rh };
+                if (seen.r > 0) part = { x: seen.x / w, y: seen.y / h, r: seen.r / w, b: seen.b / h };
             }
         } catch {
             // Pictures from another domain cannot be read; use the whole frame

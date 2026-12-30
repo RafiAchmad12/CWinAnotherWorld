@@ -658,8 +658,7 @@ function measureOpaqueTop(sprite: GameObjects.Sprite, cacheKey: string): number 
     const frame = sprite.frame;
     const fw = frame.cutWidth;
     const fh = frame.cutHeight;
-    // Packed frames have their empty rows cut away
-    let top = frame.y;
+    let top = 0;
     try {
         const canvas = document.createElement('canvas');
         canvas.width = fw;
@@ -670,7 +669,7 @@ function measureOpaqueTop(sprite: GameObjects.Sprite, cacheKey: string): number 
             ctx.drawImage(src, frame.cutX, frame.cutY, fw, fh, 0, 0, fw, fh);
             const data = ctx.getImageData(0, 0, fw, fh).data;
             const firstOpaque = data.findIndex((v, i) => i % 4 === 3 && v > 40);
-            top = firstOpaque < 0 ? 0 : frame.y + Math.floor(firstOpaque / 4 / fw);
+            top = firstOpaque < 0 ? 0 : Math.floor(firstOpaque / 4 / fw);
         }
     } catch {
         // Cross-origin art cannot be read back; the full frame height is a safe default
@@ -773,7 +772,7 @@ export function createUnitPortrait(
 ): GameObjects.Sprite {
     const sheet = config.assets.spritesheets[textureKey];
     // Drawn fallback art has its own frame size and already fills its box
-    const isNative = scene.textures.exists(textureKey) && scene.textures.get(textureKey).get(0)?.realWidth === sheet?.frameWidth;
+    const isNative = scene.textures.exists(textureKey) && scene.textures.get(textureKey).get(0)?.width === sheet?.frameWidth;
     if (!isNative || !sheet?.displayScale || !sheet.anchorY) {
         return createEntityDisplay(scene, x, y, textureKey, size, size, playIdle);
     }

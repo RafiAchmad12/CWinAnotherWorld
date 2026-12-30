@@ -77,11 +77,10 @@ flowchart LR
   "logicalWidth": 720,
   "logicalHeight": 1280,
   "autoFullscreen": true,
-  "idleFps": 30,
   "backgroundColor": "#0A0D2C"
 }
 ```
-`render.autoFullscreen` menyembunyikan bar browser pada setiap ketukan pemain HP selama bar itu masih terlihat, jadi pemain yang tidak sengaja keluar cukup mengetuk lagi (browser menolak tanpa ketukan). Adegan terakhir cerita pembuka menunggu ketukan itu paling lama 10 detik. Safari iPhone mungkin tidak mendukungnya; di sana game dipasang lewat menu Bagikan. `render.backgroundColor` juga mewarnai bar status. `render.idleFps` (0 sampai 60, bawaan 30) adalah jumlah gambar per detik saat struk sudah diam; sentuhan mengembalikannya ke kecepatan penuh, dan `0` mematikan penghematan ini.
+`render.autoFullscreen` menyembunyikan bar browser pada setiap ketukan pemain HP selama bar itu masih terlihat, jadi pemain yang tidak sengaja keluar cukup mengetuk lagi (browser menolak tanpa ketukan). Adegan terakhir cerita pembuka menunggu ketukan itu paling lama 10 detik. Safari iPhone mungkin tidak mendukungnya; di sana game dipasang lewat menu Bagikan. `render.backgroundColor` juga mewarnai bar status.
 
 ### 4.2 `theme`
 Seluruh warna UI, gradient arena (saat background PNG belum tersedia), kartu, HP/Shield bar, dan font:
@@ -135,7 +134,7 @@ Setiap key di `assets.images` dan `assets.audio` otomatis jatuh ke **Auto-Fallba
   - UI, Kartu & Portal: `ui_btn_primary`, `ui_btn_secondary`, `ui_btn_endturn`, `ui_btn_hud`, `ui_panel`, `ui_card_frame`, `ui_card_sheet`, `ui_receipt_paper`, `portal_isekai`
   - Entitas & Menu: key `hero.spriteKey`, `hero.portraitKey`, `enemies[].spriteKey`, `tasks[].menuIconKey`, `cards[].iconKey`
   - Ikon Sistem: `intent_attack`, `intent_heavy`, `intent_block`, `icon_energy`, `icon_shield`, `icon_buff`, `icon_sound_on`, `icon_sound_off`, `icon_back`, `icon_star_filled`, `icon_star_empty`, `icon_check`
-- `spritesheets` (opsional): `{ [key]: { url, frameWidth, frameHeight, packed?, displayScale?, anchorY?, animations: { [klip]: { start, end, frameRate, repeat, hitFrame? } } } }`, klip karakter: `idle, attack, heavy, guard, hit, dead, cast, cheer, walk, wave` (terdaftar untuk `hero_barista` dan semua 5 monster `enemy_*`). `packed` berisi letak frame pada gambar tanpa ruang kosong dan ditulis oleh `npm run assets`; tanpa field ini gambar dibaca sebagai kisi biasa.
+- `spritesheets` (opsional): `{ [key]: { url, frameWidth, frameHeight, displayScale?, anchorY?, animations: { [klip]: { start, end, frameRate, repeat, hitFrame? } } } }`, klip karakter: `idle, attack, heavy, guard, hit, dead, cast, cheer, walk, wave` (terdaftar untuk `hero_barista` dan semua 5 monster `enemy_*`).
 - `pixelFallbacks` (opsional): `{ customPalette?: Record<string, string>, sprites?: Record<string, string[]> }` agar klien bisa menaruh pixel matrix kustom langsung di JSON saat menambah monster/level baru tanpa file PNG.
 - `assets.audio` berisi efek suara. Akhiran `_2`, `_3` adalah variasi yang dipilih bergantian. Key utama: `sfx_ui_tap`, `sfx_card_play`, `sfx_hit`, `sfx_enemy_hit`, `sfx_block`, `sfx_buff`, `sfx_heal`, `sfx_serve`, `sfx_victory`, `sfx_defeat`, `sfx_windup`, `sfx_step`, `sfx_story_fall`, `sfx_story_piece`, `sfx_story_land`.
 - `assets.music`: `{ [key]: { places, gain, loopStart, loopSec, layers: [{ url, heat }] } }`. Semua lapisan berputar serempak; sebuah lapisan terdengar penuh saat panas musik mencapai `heat` miliknya (0 sampai 1). `loopStart` dan `loopSec` dalam detik (`loopSec: 0` = seluruh file).

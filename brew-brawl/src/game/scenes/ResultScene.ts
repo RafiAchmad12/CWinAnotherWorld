@@ -1,4 +1,4 @@
-import { Math as PhaserMath, Scene } from 'phaser';
+import { Scene } from 'phaser';
 import { formatCopy, hexToNumber } from '../config/ConfigLoader';
 import {
     createAtmosphereVignette,
@@ -19,18 +19,8 @@ import {
 import { addDecorations, trackSlots } from '../graphics/ComponentSlots';
 import { addHostActionButtons } from '../graphics/HostActions';
 import { AudioManager } from '../systems/AudioManager';
-import { restFrames } from '../systems/FramePacer';
 import { GameStore } from '../systems/GameStore';
 import type { ShiftCompletedPayload } from '../types/game';
-import { addDashedLine, addReceiptBackdrop, addReceiptPaper } from './result/ReceiptArt';
-
-/** Smallest and largest height of the receipt; short screens scale the smallest one down. */
-const COMPACT_H = 970;
-const ROOMY_H = 1100;
-/** Longest flight of the confetti; after that only small idle motion is left. */
-const CELEBRATION_MS = 1500;
-/** The paper the game draws itself. Any other key is art of its own. */
-const DRAWN_PAPER_KEY = 'ui_receipt_paper';
 
 export class ResultScene extends Scene {
     constructor() {
@@ -63,88 +53,86 @@ export class ResultScene extends Scene {
 
         // Backdrop using the order's actual biome + warm dim overlay + vignette
         const stageBgKey = task.stageOverride?.bgKey ?? config.ui.sceneAssets.battleBg;
-        const { bgStageTop, bgStageBottom, bgFloor } = task.stageOverride ?? {};
-        const ownColours = Boolean(bgStageTop || bgStageBottom || bgFloor);
-        if (ownColours || !addReceiptBackdrop(this, stageBgKey, p.bgDark, 0.84, 0.32)) {
-            createPixelSceneBackdrop(this, stageBgKey, config, { top: bgStageTop, bottom: bgStageBottom, floor: bgFloor });
-            this.add.rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0.84).setDepth(1);
-            createAtmosphereVignette(this, 2, 0.32);
-        }
+        createPixelSceneBackdrop(this, stageBgKey, config, {
+            top: task.stageOverride?.bgStageTop,
+            bottom: task.stageOverride?.bgStageBottom,
+            floor: task.stageOverride?.bgFloor
+        });
+        this.add.rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0.84).setDepth(1);
+        createAtmosphereVignette(this, 2, 0.32);
 
         // Receipt Container (centered inside safe vertical space across any mobile WebView aspect ratio)
         const availH = Math.max(620, h - safe.top - safe.bottom - 56);
-        const receiptW = Math.min(672, w - 40);
-        // Tall phones have room to spare: it goes to larger text and buttons
-        const receiptH = PhaserMath.Clamp(availH - 24, COMPACT_H, ROOMY_H);
-        const roomy = (receiptH - COMPACT_H) / (ROOMY_H - COMPACT_H);
-        const fit = (compact: number, large: number) => Math.round(compact + (large - compact) * roomy);
-        const isLarge = roomy >= 0.5;
-        const fontPx = (compact: number, large: number) => `${isLarge ? large : compact}px`;
+        const receiptW = 612;
+        const receiptH = 970;
         const receiptScale = Math.min(1, availH / (receiptH + 24));
         const receiptCenterY = safe.top + Math.round(availH / 2) + 4;
         const receiptContainer = this.add.container(w / 2, receiptCenterY).setScale(receiptScale).setDepth(5);
         const inkCol = hexToNumber(p.ink);
 
-        // Receipt Rows (Peak-End Rule: 3 concise high-impact key metrics)
-        const labels = config.ui.copy.receiptLabels;
-        const targetSummary = result.menuName;
-        const turnSummary =
-            result.totalWaves > 1
-                ? `${result.turns} ${labels.turnUnit} (${result.wavesCleared}/${result.totalWaves} ${labels.waves})`
-                : `${result.turns} ${labels.turnUnit}`;
-
-        const rows: Array<[string, string]> = result.victory
-            ? [
-                  [labels.menu, targetSummary],
-                  ...(config.ui.layout.result.showScoreBreakdown
-                      ? this.buildScoreRows(result, task.rewardPoints)
-                      : ([[labels.turns, turnSummary]] as Array<[string, string]>)),
-                  [labels.score, `${result.score} ${labels.scoreUnit}`]
-              ]
-            : [
-                  [labels.menu, targetSummary],
-                  [labels.turns, turnSummary],
-                  [labels.hpLeft, `${result.heroHpRemaining}/${result.heroMaxHp}`]
-              ];
-
-        const showcaseY = -receiptH / 2 + fit(168, 186);
-        const rowsTopY = showcaseY + fit(144, 162);
-        const manyRows = rows.length > 4;
-        const rowSpacing = manyRows ? fit(43, 52) : fit(58, 66);
-        const firstRowY = rowsTopY + (manyRows ? fit(34, 40) : fit(46, 54));
-        const rowsEndY = firstRowY + rows.length * rowSpacing;
-
-        const dashInset = 36;
-        const dashes = [-receiptH / 2 + fit(90, 100), rowsTopY, rowsEndY + 8];
-        const paperArt = config.ui.components.receiptPaper;
-        const paper =
-            paperArt.textureKey === DRAWN_PAPER_KEY
-                ? addReceiptPaper(this, {
-                      width: receiptW,
-                      height: receiptH,
-                      inkHex: p.ink,
-                      paperHex: p.receiptBg,
-                      shadeHex: p.secondary,
-                      dashes,
-                      dashInset
-                  })
-                : null;
-        if (paper) {
-            receiptContainer.add(paper);
+        if (config.ui.components.receiptPaper.textureKey !== 'ui_receipt_paper') {
+            const receiptPaper = createPanel(
+                this,
+                0,
+                0,
+                receiptW,
+                receiptH,
+                config.ui.components.receiptPaper
+            );
+            receiptContainer.add(receiptPaper);
         } else {
-            receiptContainer.add([
-                createPanel(this, 0, 0, receiptW, receiptH, paperArt),
-                ...dashes.map((y) => addDashedLine(this, -receiptW / 2 + dashInset, y, receiptW - dashInset * 2, p.ink))
-            ]);
+            const paperG = this.add.graphics();
+            const halfW = receiptW / 2;
+            const halfH = receiptH / 2;
+            const toothW = 18;
+            const toothH = 10;
+            const paperCol = hexToNumber(p.receiptBg);
+            const shadowCol = hexToNumber(p.secondary);
+
+            // Drop shadow behind thermal paper
+            paperG.fillStyle(inkCol, 0.45);
+            paperG.fillRect(-halfW + 8, -halfH + 10, receiptW, receiptH);
+
+            // Crisp paper body + subtle thermal paper grain & warm bevels
+            paperG.fillStyle(paperCol, 1);
+            paperG.fillRect(-halfW, -halfH, receiptW, receiptH);
+            paperG.fillStyle(shadowCol, 0.24);
+            for (let y = -halfH + 28; y < halfH - 20; y += 28) {
+                paperG.fillRect(-halfW + 10, y, receiptW - 20, 2);
+            }
+            paperG.fillStyle(shadowCol, 0.55);
+            paperG.fillRect(-halfW + 4, halfH - 16, receiptW - 8, 16);
+            paperG.fillStyle(inkCol, 1);
+            paperG.fillRect(-halfW, -halfH, 4, receiptH);
+            paperG.fillRect(halfW - 4, -halfH, 4, receiptH);
+
+            // Unstretched serrated pixel teeth along top & bottom edges
+            for (let x = -halfW; x < halfW; x += toothW) {
+                const nextX = Math.min(halfW, x + toothW);
+                const midX = (x + nextX) / 2;
+                // Top tooth
+                paperG.fillStyle(paperCol, 1);
+                paperG.fillTriangle(x, -halfH, midX, -halfH - toothH, nextX, -halfH);
+                paperG.lineStyle(3, inkCol, 1);
+                paperG.lineBetween(x, -halfH, midX, -halfH - toothH);
+                paperG.lineBetween(midX, -halfH - toothH, nextX, -halfH);
+
+                // Bottom tooth
+                paperG.fillStyle(paperCol, 1);
+                paperG.fillTriangle(x, halfH, midX, halfH + toothH, nextX, halfH);
+                paperG.lineBetween(x, halfH, midX, halfH + toothH);
+                paperG.lineBetween(midX, halfH + toothH, nextX, halfH);
+            }
+            receiptContainer.add(paperG);
         }
 
         const slots = trackSlots(this, config, receiptContainer);
 
         // Header Brand Line
         const brandTxt = this.add
-            .text(0, -receiptH / 2 + fit(34, 38), config.meta.brandName, {
+            .text(0, -receiptH / 2 + 34, config.meta.brandName, {
                 fontFamily: font,
-                fontSize: fontPx(26, 30),
+                fontSize: '26px',
                 fontStyle: 'bold',
                 color: p.primaryDark,
                 align: 'center',
@@ -152,9 +140,9 @@ export class ResultScene extends Scene {
             })
             .setOrigin(0.5);
         const headerTxt = this.add
-            .text(0, -receiptH / 2 + fit(66, 74), config.ui.copy.receiptHeader, {
+            .text(0, -receiptH / 2 + 66, config.ui.copy.receiptHeader, {
                 fontFamily: font,
-                fontSize: fontPx(22, 24),
+                fontSize: '22px',
                 fontStyle: 'bold',
                 color: p.textMuted,
                 align: 'center',
@@ -164,14 +152,17 @@ export class ResultScene extends Scene {
         receiptContainer.add([brandTxt, headerTxt]);
         slots.take('result.brand');
 
+        this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, -receiptH / 2 + 90, receiptW - 72, p.ink);
+
+        slots.skip();
+
         // Center Showcase Icon with warm aura & beveled 16-bit pedestal
-        const boxSize = isLarge ? 144 : 128;
-        const iconSize = isLarge ? 120 : 96;
+        const showcaseY = -receiptH / 2 + 168;
         if (result.victory && this.textures.exists('fx_glow')) {
             const halo = this.add
                 .image(0, showcaseY, 'fx_glow')
                 .setTint(hexToNumber(p.accent))
-                .setDisplaySize(boxSize + 60, boxSize + 60)
+                .setDisplaySize(188, 188)
                 .setAlpha(0.32);
             receiptContainer.add(halo);
             if (!reducedMotion) {
@@ -188,13 +179,13 @@ export class ResultScene extends Scene {
             }
         }
         const iconFillNum = hexToNumber(p.secondary);
-        const iconShadow = this.add.rectangle(4, showcaseY + 5, boxSize, boxSize, inkCol, 0.28);
-        const iconBox = this.add.rectangle(0, showcaseY, boxSize, boxSize, iconFillNum).setStrokeStyle(4, inkCol);
-        const iconHi = this.add.rectangle(0, showcaseY - boxSize / 2 + 6, boxSize - 10, 5, shiftColorNumber(iconFillNum, 0.38), 0.78);
+        const iconShadow = this.add.rectangle(4, showcaseY + 5, 128, 128, inkCol, 0.28);
+        const iconBox = this.add.rectangle(0, showcaseY, 128, 128, iconFillNum).setStrokeStyle(4, inkCol);
+        const iconHi = this.add.rectangle(0, showcaseY - 58, 118, 5, shiftColorNumber(iconFillNum, 0.38), 0.78);
         const showcaseKey = result.victory ? task.menuIconKey : firstEnemy.spriteKey;
         const showcaseImg = result.victory
-            ? createEntityDisplay(this, 0, showcaseY, showcaseKey, iconSize, iconSize, !reducedMotion)
-            : createUnitPortrait(this, 0, showcaseY, showcaseKey, iconSize, config, !reducedMotion);
+            ? createEntityDisplay(this, 0, showcaseY, showcaseKey, 96, 96, !reducedMotion)
+            : createUnitPortrait(this, 0, showcaseY, showcaseKey, 100, config, !reducedMotion);
         receiptContainer.add([iconShadow, iconBox, iconHi, showcaseImg]);
 
         slots.take('result.showcase');
@@ -254,9 +245,9 @@ export class ResultScene extends Scene {
         const headlineStr = result.victory ? config.ui.copy.victoryTitle : config.ui.copy.defeatTitle;
         const headlineColor = result.victory ? p.success : p.danger;
         const headlineTxt = this.add
-            .text(0, showcaseY + fit(96, 108), headlineStr, {
+            .text(0, showcaseY + 96, headlineStr, {
                 fontFamily: font,
-                fontSize: fontPx(36, 42),
+                fontSize: '36px',
                 fontStyle: 'bold',
                 color: headlineColor,
                 align: 'center',
@@ -266,13 +257,39 @@ export class ResultScene extends Scene {
         receiptContainer.add(headlineTxt);
         slots.take('result.headline');
 
+        const rowsTopY = showcaseY + 144;
+        this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, rowsTopY, receiptW - 72, p.ink);
+
+        // Receipt Rows (Peak-End Rule: 3 concise high-impact key metrics)
+        const labels = config.ui.copy.receiptLabels;
+        const targetSummary = result.menuName;
+        const turnSummary =
+            result.totalWaves > 1
+                ? `${result.turns} ${labels.turnUnit} (${result.wavesCleared}/${result.totalWaves} ${labels.waves})`
+                : `${result.turns} ${labels.turnUnit}`;
+
+        const rows: Array<[string, string]> = result.victory
+            ? [
+                  [labels.menu, targetSummary],
+                  ...(config.ui.layout.result.showScoreBreakdown
+                      ? this.buildScoreRows(result, task.rewardPoints)
+                      : ([[labels.turns, turnSummary]] as Array<[string, string]>)),
+                  [labels.score, `${result.score} ${labels.scoreUnit}`]
+              ]
+            : [
+                  [labels.menu, targetSummary],
+                  [labels.turns, turnSummary],
+                  [labels.hpLeft, `${result.heroHpRemaining}/${result.heroMaxHp}`]
+              ];
+
         let scoreValText: Phaser.GameObjects.Text | undefined;
-        let rowY = firstRowY;
+        const rowSpacing = rows.length > 4 ? 43 : 58;
+        let rowY = rowsTopY + (rows.length > 4 ? 34 : 46);
         for (const [key, val] of rows) {
             const left = this.add
                 .text(-receiptW / 2 + 44, rowY, key, {
                     fontFamily: font,
-                    fontSize: fontPx(24, 28),
+                    fontSize: '24px',
                     fontStyle: 'bold',
                     color: p.textMuted
                 })
@@ -281,7 +298,7 @@ export class ResultScene extends Scene {
             const right = this.add
                 .text(receiptW / 2 - 44, rowY, isScoreRow ? `0 ${labels.scoreUnit}` : val, {
                     fontFamily: isScoreRow ? font : bodyFont,
-                    fontSize: isScoreRow ? fontPx(34, 40) : fontPx(24, 28),
+                    fontSize: isScoreRow ? '34px' : '24px',
                     fontStyle: 'bold',
                     color: isScoreRow ? p.primaryDark : p.textPrimary,
                     align: 'right',
@@ -309,11 +326,10 @@ export class ResultScene extends Scene {
                 onUpdate: (tween) => {
                     if (!targetScoreText.scene) return;
                     const current = Math.round(tween.getValue() ?? 0);
+                    targetScoreText.setText(`${current} ${labels.scoreUnit}`);
                     const now = performance.now();
-                    // Every new number is a texture sent to the GPU, so it changes with the ticks only
                     if (!reducedMotion && now - lastTickMs > 58 && current < result.score) {
                         lastTickMs = now;
-                        targetScoreText.setText(`${current} ${labels.scoreUnit}`);
                         AudioManager.playSfx(this, 'sfx_score_tick', {
                             pitch: Math.min(10, tickIndex * 1.1),
                             volume: 0.7
@@ -336,6 +352,8 @@ export class ResultScene extends Scene {
                 }
             });
         }
+
+        this.drawDashedLine(receiptContainer, -receiptW / 2 + 36, rowY + 8, receiptW - 72, p.ink);
 
         slots.skip();
 
@@ -372,7 +390,7 @@ export class ResultScene extends Scene {
         const commentTxt = this.add
             .text(0, rankY + 56, result.victory ? result.rankComment : config.ui.copy.defeatTip, {
                 fontFamily: bodyFont,
-                fontSize: fontPx(22, 26),
+                fontSize: '22px',
                 fontStyle: 'bold',
                 color: p.textMuted,
                 align: 'center',
@@ -457,13 +475,12 @@ export class ResultScene extends Scene {
         const primaryAction = result.victory ? (nextOrderTask ? goNextOrder : goBoard) : replayTask;
         const secondaryAction = result.victory ? (nextOrderTask ? goBoard : replayTask) : goBoard;
 
-        const buttonW = Math.min(receiptW - 72, isLarge ? 592 : 512);
         const primaryBtn = createNineSliceButton({
             scene: this,
             x: 0,
-            y: receiptH / 2 - fit(190, 200),
-            width: buttonW,
-            height: fit(96, 108),
+            y: receiptH / 2 - 190,
+            width: 512,
+            height: 96,
             component: config.ui.components.primaryButton,
             label: primaryLabel,
             fontFamily: font,
@@ -477,9 +494,9 @@ export class ResultScene extends Scene {
         const secondaryBtn = createNineSliceButton({
             scene: this,
             x: 0,
-            y: receiptH / 2 - fit(82, 84),
-            width: buttonW,
-            height: fit(82, 92),
+            y: receiptH / 2 - 82,
+            width: 512,
+            height: 82,
             component: config.ui.components.secondaryButton,
             label: secondaryLabel,
             fontFamily: font,
@@ -545,9 +562,6 @@ export class ResultScene extends Scene {
         sceneSlots.take('result.footer');
         addDecorations(this, config, 'result');
 
-        const rest = () => restFrames(config.render.idleFps);
-        this.events.once('shutdown', () => restFrames(0));
-
         // Peak-End Thermal Receipt Entrance + Animated Stamp Slam + Victory Confetti Burst
         receiptContainer.setAlpha(0);
         if (reducedMotion) {
@@ -556,8 +570,7 @@ export class ResultScene extends Scene {
                 targets: [receiptContainer, stampContainer],
                 alpha: 1,
                 duration: 120,
-                ease: 'Quad.easeOut',
-                onComplete: rest
+                ease: 'Quad.easeOut'
             });
             return;
         }
@@ -593,7 +606,6 @@ export class ResultScene extends Scene {
                     onComplete: () => {
                         AudioManager.playSfx(this, 'sfx_stamp');
                         triggerHaptic(config, result.victory ? [14, 18, 20] : 16);
-                        this.time.delayedCall(CELEBRATION_MS, rest);
                         this.cameras.main.shake(75, 0.004);
                         this.spawnStampDust(
                             w / 2 + stampX * receiptScale,
@@ -687,5 +699,20 @@ export class ResultScene extends Scene {
                 }
             });
         }
+    }
+
+    private drawDashedLine(
+        parent: Phaser.GameObjects.Container,
+        startX: number,
+        y: number,
+        width: number,
+        colorHex: string
+    ): void {
+        const g = this.add.graphics();
+        g.fillStyle(hexToNumber(colorHex), 1);
+        for (let x = startX; x < startX + width; x += 16) {
+            g.fillRect(x, y, 8, 3);
+        }
+        parent.add(g);
     }
 }

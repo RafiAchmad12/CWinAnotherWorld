@@ -1,7 +1,6 @@
 import { GameObjects, Scene, Textures, TintModes } from 'phaser';
-import { hexToNumber, isForceFallbackEnabled, isStudioSession } from '../config/ConfigLoader';
+import { assetUrl, hexToNumber, isForceFallbackEnabled } from '../config/ConfigLoader';
 import { applySlot, addDecorations } from '../graphics/ComponentSlots';
-import { loadSheet } from '../graphics/PackedSheet';
 import { prefersReducedMotion, resolveBodyFontFamily, resolveFontFamily } from '../graphics/ThemedUI';
 import { needsFullscreenTap } from '../systems/AppShell';
 import { AudioManager } from '../systems/AudioManager';
@@ -21,14 +20,6 @@ const TAP_WAIT_MS = 10000;
 export function canTellLoadingStory(config: GameConfig): boolean {
     const story = config.ui.loadingStory;
     return story.enabled && story.beats.length > 0 && Boolean(config.assets.spritesheets[story.sheetKey]?.url) && !isForceFallbackEnabled();
-}
-
-/** Art that only the story shows, so it need not stay in memory. The Studio keeps it for its previews. */
-export function isStoryOnly(config: GameConfig, key: string): boolean {
-    const { sheetKey, backdropKey } = config.ui.loadingStory;
-    if ((key !== sheetKey && key !== backdropKey) || isStudioSession()) return false;
-    const rest = { ...config, assets: null, ui: { ...config.ui, loadingStory: null } };
-    return !JSON.stringify(rest).includes(JSON.stringify(key));
 }
 
 /**
@@ -76,8 +67,7 @@ export class LoadingStoryScene extends Scene {
         for (const key of [ui.loadingStory.sheetKey, ui.loadingStory.backdropKey]) {
             const sheet = assets.spritesheets[key];
             if (!sheet?.url || this.textures.exists(key)) continue;
-            loadSheet(this, key, sheet);
-            if (isStoryOnly(GameStore.getConfig(), key)) continue;
+            this.load.spritesheet(key, assetUrl(sheet.url), { frameWidth: sheet.frameWidth, frameHeight: sheet.frameHeight });
             // The main loader sees these as done and does not fetch them again
             this.load.once(`filecomplete-spritesheet-${key}`, () => {
                 urls[key] = sheet.url;
@@ -94,11 +84,6 @@ export class LoadingStoryScene extends Scene {
             return;
         }
         if (config.render.pixelArt) this.textures.get(story.sheetKey).setFilter(Textures.FilterMode.NEAREST);
-        this.events.once('shutdown', () => {
-            for (const key of [story.sheetKey, story.backdropKey]) {
-                if (isStoryOnly(config, key) && this.textures.exists(key)) this.textures.remove(key);
-            }
-        });
         this.cameras.main.setBackgroundColor(config.render.backgroundColor);
         this.build(config);
 

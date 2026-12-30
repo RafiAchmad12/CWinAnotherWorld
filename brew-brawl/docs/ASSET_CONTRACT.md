@@ -27,20 +27,14 @@ Seluruh gambar dibuat oleh `tools/pixelforge/` (Node murni, tanpa dependensi).
 | `build.mjs` | Ekspor PNG dan pencocokan dengan config |
 
 ```bash
-npm run assets                                 # bangun semua, lalu tulis metadata sheet ke config
+npm run assets                                 # bangun semua
 node tools/pixelforge/build.mjs hero           # hanya yang namanya mengandung "hero"
 node tools/pixelforge/build.mjs --out /tmp/x   # pratinjau tanpa menimpa
-npm run assets:check                           # cocokkan sheet dengan config dan periksa batas memori
-node tools/pixelforge/build.mjs --sync         # tulis metadata sheet ke config
+npm run assets:check                           # cocokkan ukuran frame dan animasi dengan config
+node tools/pixelforge/build.mjs --sync         # tulis ukuran frame dan animasi ke config
 ```
 
-Setelah membangun sebagian gambar saja, jalankan `--sync` lalu `--check`.
-
-### Batas memori: 10 MB
-
-Yang membebani HP adalah ukuran gambar di memori (lebar × tinggi × 4 byte), bukan ukuran file PNG. Seluruh gambar game bersama-sama tidak boleh melewati **10 MB**; `npm run assets:check` gagal bila lewat.
-
-Sheet karakter (`*_pack.png`) disimpan tanpa ruang kosong, dan frame kembar hanya disimpan sekali. Letak setiap frame ada di field `packed` pada config. Field itu ditulis oleh `--sync`, jangan diubah dengan tangan. Gambar `story_fall` dan `story_well` dilepas dari memori setelah cerita loading selesai.
+Setelah mengubah jumlah frame atau ukuran sheet, jalankan `--sync` lalu `--check`.
 
 ## 3. Ukuran
 
@@ -88,7 +82,7 @@ Kunci seperti `hero_barista`, `portal_isekai`, dan `bg_battle_meadow` tetap mema
 
 1. Buat PNG 1× sesuai tabel di atas, tanpa anti-alias.
 2. Letakkan di `public/assets/`, lalu daftarkan di `assets.images` atau `assets.spritesheets`.
-3. Bila ukuran frame berbeda, ubah `frameWidth`, `frameHeight`, `displayScale`, dan `anchorY`. Untuk sheet kisi biasa, hapus field `packed` (unggahan lewat Studio melakukannya sendiri).
+3. Bila ukuran frame berbeda, ubah `frameWidth`, `frameHeight`, `displayScale`, dan `anchorY`.
 4. Uji di layar 360 × 640.
 
 Gambar AI atau foto tidak dikonversi otomatis. Kecilkan dahulu dengan nearest neighbor, batasi warnanya, dan buang latarnya.

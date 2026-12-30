@@ -150,11 +150,6 @@ export interface TextureFrameSourceInfo {
     sy: number;
     sw: number;
     sh: number;
-    /** Full size of the frame, and where the picture sits in it. */
-    fullWidth: number;
-    fullHeight: number;
-    offsetX: number;
-    offsetY: number;
     frameCount: number;
 }
 

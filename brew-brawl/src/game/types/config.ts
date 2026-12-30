@@ -599,8 +599,6 @@ export interface SpritesheetAssetConfig {
     url: string;
     frameWidth: number;
     frameHeight: number;
-    /** Places of the frames in a picture without empty margins; written by `npm run assets`. */
-    packed?: string;
     /** Logical pixels per source pixel. When set, units keep native proportions. */
     displayScale?: number;
     /** Ground line of the frame, 0 (top) to 1 (bottom). */
@@ -721,8 +719,6 @@ export interface RenderConfig {
     logicalHeight: number;
     /** Hide the browser bars on the first tap of a phone player. */
     autoFullscreen: boolean;
-    /** Frames drawn per second while a screen rests; 0 always draws every frame. */
-    idleFps: number;
     backgroundColor: string;
 }
 

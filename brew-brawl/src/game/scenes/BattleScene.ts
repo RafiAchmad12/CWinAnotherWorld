@@ -25,14 +25,18 @@ import {
     ThemedButtonHandle,
     triggerHaptic
 } from '../graphics/ThemedUI';
-import { isGeneratedTexture } from '../graphics/ProceduralAssetGenerator';
 import { AudioManager } from '../systems/AudioManager';
 import { BattleEngine } from '../systems/BattleEngine';
 import { emitGameOutput } from '../systems/EventBus';
 import { GameStore } from '../systems/GameStore';
 import { battleMusicKey, musicHeat } from '../systems/MusicDirector';
-import type { CardCategory, StageAmbientFxType, TaskDef } from '../types/config';
+import type { TaskDef } from '../types/config';
 import type { CardInstance, UnitAnimState } from '../types/game';
+import { AmbientFx } from './battle/AmbientFx';
+import { openExitConfirm, openPileList, type BattleModal } from './battle/BattleModals';
+import { BattleVfx, UNIT_FOOT_Y } from './battle/BattleVfx';
+import { playBrewPayoff } from './battle/BrewPayoff';
+import { cardAccentHex, createCardFace } from './battle/CardFace';
 
 interface BattleSceneInitData {
     taskId?: string;
@@ -68,23 +72,6 @@ interface ActiveCardGesture {
     holdTimer?: Phaser.Time.TimerEvent;
     showedDetail?: boolean;
 }
-
-interface AmbientMote {
-    sprite: GameObjects.Image;
-    vx: number;
-    vy: number;
-    phase: number;
-    baseAlpha: number;
-    minX: number;
-    maxX: number;
-    minY: number;
-    maxY: number;
-    pulseSpeed: number;
-    spinSpeed: number;
-}
-
-/** Ground line of a unit, relative to the centre of its container. */
-const UNIT_FOOT_Y = 76;
 
 export class BattleScene extends Scene {
     private static coachCardDone = false;
@@ -159,7 +146,7 @@ export class BattleScene extends Scene {
 
     // Hand & Modals
     private handContainer!: GameObjects.Container;
-    private fxLayer!: GameObjects.Container;
+    private vfx!: BattleVfx;
     /** Everything the stage camera moves: room, ambience and both fighters. */
     private world!: GameObjects.Container;
     private stageDim!: GameObjects.Rectangle;
@@ -169,8 +156,8 @@ export class BattleScene extends Scene {
     private dropZoneBg!: GameObjects.Rectangle;
     private dropZoneLabelBg!: GameObjects.Rectangle;
     private dropZoneLabelText!: GameObjects.Text;
-    private exitConfirmOverlay?: GameObjects.Container;
-    private pileModalOverlay?: GameObjects.Container;
+    private exitConfirm?: BattleModal;
+    private pileModal?: BattleModal;
     private cardDetail?: GameObjects.Container;
     private drawPileText?: GameObjects.Text;
     private discardPileText?: GameObjects.Text;
@@ -178,7 +165,7 @@ export class BattleScene extends Scene {
     private inspectedHandIndex: number | null = null;
     private activeCardGesture: ActiveCardGesture | null = null;
     private lastDropZoneInPlay: boolean | null = null;
-    private ambientMotes: AmbientMote[] = [];
+    private ambience?: AmbientFx;
     private lastHandSignature = '';
     private shouldAnimateHandDeal = false;
 
@@ -195,7 +182,7 @@ export class BattleScene extends Scene {
     }
 
     public isModalOpen(): boolean {
-        return Boolean(this.exitConfirmOverlay || this.pileModalOverlay);
+        return Boolean(this.exitConfirm || this.pileModal);
     }
 
     public previewUnitAnim(unit: 'hero' | 'enemy', animName: UnitAnimState): void {
@@ -223,14 +210,14 @@ export class BattleScene extends Scene {
         }
         const task = this.engine.getState().task;
         this.isAnimating = false;
-        this.ambientMotes = [];
+        this.ambience = undefined;
         this.handCardEntries = [];
         this.lastHandSignature = '';
         this.inspectedHandIndex = null;
         this.activeCardGesture = null;
         this.lastDropZoneInPlay = null;
-        this.exitConfirmOverlay = undefined;
-        this.pileModalOverlay = undefined;
+        this.exitConfirm = undefined;
+        this.pileModal = undefined;
         this.cardDetail = undefined;
         // Optional parts: a config without them must not find the destroyed ones of the last visit
         this.helperText = undefined;
@@ -290,7 +277,7 @@ export class BattleScene extends Scene {
         this.buildDropZoneOverlay(w);
 
         addDecorations(this, config, 'battle');
-        this.fxLayer = this.add.container(0, 0).setDepth(30);
+        this.vfx = new BattleVfx(this, this.add.container(0, 0).setDepth(30));
         this.setupHandGestureListeners();
 
         this.refreshAllUI(true);
@@ -307,25 +294,7 @@ export class BattleScene extends Scene {
     }
 
     public update(time: number, delta: number): void {
-        if (this.ambientMotes.length === 0 || prefersReducedMotion()) return;
-        const dt = Math.min(0.05, delta * 0.001);
-        const t = time * 0.001;
-        for (let i = 0; i < this.ambientMotes.length; i++) {
-            const m = this.ambientMotes[i];
-            const s = m.sprite;
-            s.x += m.vx * dt;
-            s.y += m.vy * dt;
-            if (m.spinSpeed !== 0) {
-                s.angle += m.spinSpeed * dt;
-            }
-            if (m.pulseSpeed > 0) {
-                s.alpha = m.baseAlpha * (0.45 + 0.55 * Math.sin(t * m.pulseSpeed + m.phase));
-            }
-            if (s.x < m.minX) s.x = m.maxX;
-            else if (s.x > m.maxX) s.x = m.minX;
-            if (s.y < m.minY) s.y = m.maxY;
-            else if (s.y > m.maxY) s.y = m.minY;
-        }
+        this.ambience?.update(time, delta);
     }
 
     private resolveTask(taskId?: string, enemyId?: string): TaskDef {
@@ -470,7 +439,7 @@ export class BattleScene extends Scene {
         const cy = this.stageTopY + this.stageHeight * 0.52;
         const top = this.stageTopY * (1 - zoom);
         const bottom = this.stripTopY * (1 - zoom);
-        const targets = [this.world, this.fxLayer];
+        const targets = [this.world, this.vfx.layer];
         this.tweens.killTweensOf(targets);
         this.tweens.add({
             targets,
@@ -541,7 +510,13 @@ export class BattleScene extends Scene {
         }
 
         // Dynamic living environmental motion per biome + subtle vignette framing
-        this.spawnStageAmbientFx(w, bgKey, task.stageOverride?.ambientFx);
+        this.ambience = new AmbientFx(
+            this,
+            this.world,
+            { width: w, top: this.stageTopY, height: this.stageHeight },
+            bgKey,
+            task.stageOverride?.ambientFx
+        );
         createAtmosphereVignette(this, 4.5, 0.12);
         this.stageDim = this.add
             .rectangle(w / 2, stageCenterY, w * 2, this.stageHeight * 2, hexToNumber(p.bgDark))
@@ -857,111 +832,6 @@ export class BattleScene extends Scene {
                 })
                 .setOrigin(0.5)
                 .setDepth(8);
-        }
-    }
-
-    private spawnStageAmbientFx(w: number, bgKey: string, explicitFx?: StageAmbientFxType): void {
-        let mode: StageAmbientFxType = explicitFx ?? 'steam';
-        if (!explicitFx) {
-            if (bgKey.includes('forest')) mode = 'fireflies';
-            else if (bgKey.includes('barren')) mode = 'dust';
-            else if (bgKey.includes('meadow')) mode = 'breeze';
-            else if (bgKey.includes('volcano')) mode = 'embers';
-        }
-        if (mode === 'none') return;
-
-        const p = GameStore.getConfig().theme.palette;
-        const stageTop = this.stageTopY;
-        const stageH = this.stageHeight;
-        const minY = stageTop + 28;
-        const maxY = stageTop + Math.round(stageH * 0.72);
-        const ambientLayer = this.add.container(0, 0);
-        this.world.add(ambientLayer);
-
-        // Subtle atmospheric sunbeams on forest/meadow stages for distinct biome mood
-        if ((mode === 'fireflies' || mode === 'breeze') && this.textures.exists('fx_light_shaft')) {
-            const beamColor = hexToNumber(mode === 'fireflies' ? p.secondary : p.accent);
-            for (let b = 0; b < 2; b++) {
-                const beam = this.add
-                    .image(160 + b * 360, stageTop + stageH * 0.36, 'fx_light_shaft')
-                    .setTint(beamColor)
-                    .setDisplaySize(130, stageH * 0.74)
-                    .setAngle(mode === 'fireflies' ? -12 : 10)
-                    .setAlpha(mode === 'fireflies' ? 0.14 : 0.12);
-                ambientLayer.add(beam);
-            }
-        }
-
-        const pickFxTex = (preferred: string): string =>
-            this.textures.exists(preferred) ? preferred : 'fx_pixel_particle';
-        const moteCount = 8;
-
-        for (let i = 0; i < moteCount; i++) {
-            const x = 44 + ((i * 94) % (w - 88));
-            const y = minY + ((i * 61) % Math.max(40, maxY - minY));
-            let texKey = pickFxTex('fx_puff');
-            let color = hexToNumber(p.secondary);
-            let scale = 0.9;
-            let vx = 4;
-            let vy = -18;
-            let baseAlpha = 0.38;
-            let pulseSpeed = 2.0;
-            let spinSpeed = 0;
-
-            if (mode === 'fireflies') {
-                texKey = pickFxTex('fx_spark');
-                color = hexToNumber(i % 2 === 0 ? p.accent : p.hpBarHero);
-                scale = 1.15;
-                vx = i % 2 === 0 ? 12 : -12;
-                vy = -8;
-                baseAlpha = 0.82;
-                pulseSpeed = 2.8;
-            } else if (mode === 'dust') {
-                texKey = 'fx_pixel_particle';
-                color = hexToNumber(i % 2 === 0 ? p.accent : p.primary);
-                scale = 1.45;
-                vx = 38 + (i % 3) * 10;
-                vy = -4;
-                baseAlpha = 0.45;
-                pulseSpeed = 1.5;
-            } else if (mode === 'breeze') {
-                texKey = pickFxTex('fx_leaf');
-                color = hexToNumber(i % 2 === 0 ? p.hpBarHero : p.accent);
-                scale = 1.25;
-                vx = -(38 + (i % 3) * 12);
-                vy = 18;
-                baseAlpha = 0.78;
-                pulseSpeed = 0;
-                spinSpeed = 75;
-            } else if (mode === 'embers') {
-                texKey = pickFxTex('fx_ember');
-                color = hexToNumber(i % 2 === 0 ? p.accent : p.hpBarEnemy);
-                scale = i % 2 === 0 ? 1.65 : 1.2;
-                vx = i % 2 === 0 ? 12 : -12;
-                vy = -(30 + (i % 3) * 12);
-                baseAlpha = 0.88;
-                pulseSpeed = 3.4;
-            }
-
-            const sprite = this.add
-                .image(x, y, texKey)
-                .setTint(color)
-                .setScale(scale)
-                .setAlpha(baseAlpha);
-            ambientLayer.add(sprite);
-            this.ambientMotes.push({
-                sprite,
-                vx,
-                vy,
-                phase: i * 1.1,
-                baseAlpha,
-                minX: -16,
-                maxX: w + 16,
-                minY,
-                maxY,
-                pulseSpeed,
-                spinSpeed
-            });
         }
     }
 
@@ -1305,7 +1175,7 @@ export class BattleScene extends Scene {
         }
 
         // End Turn Ready Pulse / 2-Step Arming Guard
-        const hasPlayableCard = state.hand.some((c) => state.energy >= c.def.cost);
+        const hasPlayableCard = this.engine.hasPlayableCard();
         const canPressEndTurn = !this.isAnimating && state.status === 'PLAYER_TURN';
         const shouldPulse = canPressEndTurn && (!hasPlayableCard || this.endTurnArmed);
         this.endTurnBtn.setEnabled(canPressEndTurn);
@@ -1368,19 +1238,12 @@ export class BattleScene extends Scene {
         orb.setAlpha(active || hasEmptyArt ? 1 : 0.28);
     }
 
-    private getCardAccentHex(category: CardCategory, hasBuffEffect: boolean): string {
-        const p = GameStore.getConfig().theme.palette;
-        if (category === 'ATTACK') return p.cardAttack;
-        if (category === 'DEFEND') return p.cardDefend;
-        return hasBuffEffect ? p.cardBuff : p.cardUtility;
-    }
-
     private updateDefaultHelperText(): void {
         if (!this.helperText) return;
         const config = GameStore.getConfig();
         const state = this.engine.getState();
         const intent = state.wave.currentIntent;
-        const hasPlayableCard = state.hand.some((c) => state.energy >= c.def.cost);
+        const hasPlayableCard = this.engine.hasPlayableCard();
 
         if (!hasPlayableCard) {
             this.helperText.setText(config.ui.copy.helperNoEnergy);
@@ -1416,8 +1279,6 @@ export class BattleScene extends Scene {
         this.handCardEntries = [];
         this.inspectedHandIndex = null;
         this.activeCardGesture = null;
-        const p = config.theme.palette;
-        const font = resolveFontFamily(config);
         const layout = config.ui.layout.battle;
         const w = config.render.logicalWidth;
 
@@ -1445,9 +1306,7 @@ export class BattleScene extends Scene {
                     cardW,
                     cardH,
                     baseAngle,
-                    idx + 1,
-                    font,
-                    p.ink
+                    idx + 1
                 );
                 tagComponent(`card:${cardInstance.def.id}`, entry.container);
                 this.handCardEntries.push(entry);
@@ -1485,9 +1344,7 @@ export class BattleScene extends Scene {
                 cardW,
                 cardH,
                 angle,
-                idx + 1,
-                font,
-                p.ink
+                idx + 1
             );
             tagComponent(`card:${cardInstance.def.id}`, entry.container);
             this.handCardEntries.push(entry);
@@ -1510,15 +1367,15 @@ export class BattleScene extends Scene {
     }
 
     private requestExitBattle(): void {
-        if (this.isAnimating || this.exitConfirmOverlay) return;
-        if (this.pileModalOverlay) {
-            this.pileModalOverlay.destroy(true);
-            this.pileModalOverlay = undefined;
+        if (this.isAnimating || this.exitConfirm) return;
+        if (this.pileModal) {
+            this.pileModal.close();
+            this.pileModal = undefined;
             AudioManager.playSfx(this, 'sfx_ui_tap');
+            this.scheduleAutoEndTurnIfNeeded();
             return;
         }
         AudioManager.playSfx(this, 'sfx_ui_tap');
-        const config = GameStore.getConfig();
         const state = this.engine.getState();
         if (
             state.status === 'PLAYER_TURN' &&
@@ -1527,12 +1384,45 @@ export class BattleScene extends Scene {
             this.openExitConfirmModal();
             return;
         }
+        this.leaveBattle();
+    }
+
+    private leaveBattle(): void {
         GameStore.clearBattle();
-        if (config.ui.layout.orderBoard.enableOrderBoard) {
-            this.scene.start('OrderBoardScene');
-        } else {
-            this.scene.start('TitleScene');
-        }
+        const { enableOrderBoard } = GameStore.getConfig().ui.layout.orderBoard;
+        this.scene.start(enableOrderBoard ? 'OrderBoardScene' : 'TitleScene');
+    }
+
+    private openExitConfirmModal(): void {
+        if (this.exitConfirm) return;
+        this.exitConfirm = openExitConfirm(this, {
+            stay: () => {
+                this.exitConfirm = undefined;
+                this.scheduleAutoEndTurnIfNeeded();
+            },
+            leave: () => {
+                this.exitConfirm = undefined;
+                this.autoEndTurnTimer?.remove(false);
+                this.autoEndTurnTimer = undefined;
+                this.disarmEndTurn();
+                this.leaveBattle();
+            }
+        });
+    }
+
+    private openPileModal(kind: 'draw' | 'discard'): void {
+        if (this.isModalOpen()) return;
+        const { copy } = GameStore.getConfig().ui;
+        const state = this.engine.getState();
+        this.pileModal = openPileList(
+            this,
+            kind === 'draw' ? copy.deckModalTitle : copy.discardModalTitle,
+            kind === 'draw' ? state.drawPile : state.discardPile,
+            () => {
+                this.pileModal = undefined;
+                this.scheduleAutoEndTurnIfNeeded();
+            }
+        );
     }
 
     private setupHandGestureListeners(): void {
@@ -1646,7 +1536,7 @@ export class BattleScene extends Scene {
 
         // Keyboard parity: Escape -> Exit/Close, 1-4 -> Play card, E -> End Turn
         const onBattleKeyDown = (ev: KeyboardEvent) => {
-            if (this.exitConfirmOverlay || this.pileModalOverlay) return;
+            if (this.exitConfirm || this.pileModal) return;
             if (ev.key === 'Escape') {
                 ev.preventDefault();
                 this.requestExitBattle();
@@ -1697,13 +1587,13 @@ export class BattleScene extends Scene {
                 this.autoEndTurnTimer = undefined;
             }
             this.endTurnArmed = false;
-            this.exitConfirmOverlay = undefined;
-            this.pileModalOverlay = undefined;
+            this.exitConfirm = undefined;
+            this.pileModal = undefined;
             this.activeCardGesture = null;
             this.inspectedHandIndex = null;
             this.lastDropZoneInPlay = null;
             this.handCardEntries = [];
-            this.ambientMotes = [];
+            this.ambience = undefined;
         });
     }
 
@@ -1814,11 +1704,7 @@ export class BattleScene extends Scene {
                         ? p.cardBuff
                         : p.cardUtility;
                 if (isAttack && state.wave.enemyShield > 0) {
-                    const dmgVal = cardInst.def.effects
-                        .filter((e) => e.type === 'DAMAGE')
-                        .reduce((sum, e) => sum + e.value * state.nextAttackMultiplier, 0);
-                    const blocked = Math.min(state.wave.enemyShield, dmgVal);
-                    const hpLoss = Math.max(0, dmgVal - blocked);
+                    const { blocked, hpLoss } = this.engine.previewAttack(cardInst.def);
                     previewLabel =
                         hpLoss === 0
                             ? formatCopy(config.ui.copy.previewBlockedAll, { blocked })
@@ -1840,72 +1726,6 @@ export class BattleScene extends Scene {
         }
     }
 
-    /** Face for sheets whose art already has a name band, art window and value plate. */
-    private addBakedCardFace(
-        container: GameObjects.Container,
-        card: CardInstance,
-        cardW: number,
-        cardH: number,
-        font: string,
-        canAfford: boolean
-    ): void {
-        const config = GameStore.getConfig();
-        const p = config.theme.palette;
-        // The medallion for the cost is part of the baked art
-        const cost = this.add
-            .text(-cardW * 0.335, -cardH * 0.35, String(card.def.cost), {
-                fontFamily: font,
-                fontSize: `${Math.round(cardW * 0.21)}px`,
-                fontStyle: 'bold',
-                color: canAfford ? p.accent : p.textMuted,
-                stroke: p.ink,
-                strokeThickness: 4
-            })
-            .setOrigin(0.5);
-        container.add(cost);
-
-        if (config.ui.layout.battle.showCardNames) {
-            const name = this.add
-                .text(cardW * 0.13, -cardH * 0.355, card.def.name, {
-                    fontFamily: font,
-                    fontSize: '22px',
-                    fontStyle: 'bold',
-                    color: p.textLight,
-                    stroke: p.ink,
-                    strokeThickness: 5,
-                    align: 'center',
-                    lineSpacing: -7,
-                    wordWrap: { width: cardW * 0.7 }
-                })
-                .setOrigin(0.5);
-            if (name.width > cardW * 0.68) name.setScale((cardW * 0.68) / name.width);
-            container.add(name);
-        }
-
-        const icon = createEntityDisplay(
-            this,
-            0,
-            0,
-            card.def.iconKey,
-            cardW * 0.586,
-            cardW * 0.586,
-            canAfford && !prefersReducedMotion()
-        );
-        const value = this.add
-            .text(0, cardH * 0.338, this.engine.getCardPreviewLabel(card.def), {
-                fontFamily: font,
-                fontSize: '24px',
-                fontStyle: 'bold',
-                color: p.textLight,
-                stroke: p.ink,
-                strokeThickness: 5
-            })
-            .setOrigin(0.5);
-        const maxValueW = cardW * 0.8;
-        if (value.width > maxValueW) value.setScale(maxValueW / value.width);
-        container.add([icon, value]);
-    }
-
     private createCardWidget(
         cardInstance: CardInstance,
         handIndex: number,
@@ -1914,231 +1734,16 @@ export class BattleScene extends Scene {
         cardW: number,
         cardH: number,
         baseAngle: number,
-        baseDepth: number,
-        font: string,
-        inkHex: string
+        baseDepth: number
     ): FanCardEntry {
-        const config = GameStore.getConfig();
-        const p = config.theme.palette;
-        const frameComp = config.ui.components.cardFrame;
-        const cardSheet = config.ui.components.cardSheet;
-        const ns = frameComp.nineSlice;
-
+        const frameComp = GameStore.getConfig().ui.components.cardFrame;
         const canAfford = !this.isAnimating && this.engine.canPlayCard(handIndex);
-        const isBuffCard = cardInstance.def.effects.some(
-            (e) => e.type === 'BUFF_NEXT_ATTACK_MULTIPLIER'
-        );
-        const stripeHex = this.getCardAccentHex(cardInstance.def.category, isBuffCard);
-        const isPortraitFan = cardH > cardW;
-
-        const container = this.add.container(0, 0);
-        const cardShadow = this.add.rectangle(4, 6, cardW, cardH, hexToNumber(inkHex), 0.35);
-        container.add(cardShadow);
-
-        const sheetFrameIdx =
-            cardInstance.def.frameIndex ??
-            (isBuffCard ? cardSheet.categoryFrames.BUFF : cardSheet.categoryFrames[cardInstance.def.category]);
-        const sheetFrameKey = String(sheetFrameIdx);
-        const hasSheetFrame =
-            cardSheet.enabled &&
-            this.textures.exists(cardSheet.textureKey) &&
-            this.textures.get(cardSheet.textureKey).has(sheetFrameKey);
-
-        if (hasSheetFrame) {
-            const frameImg = this.add
-                .image(0, 0, cardSheet.textureKey, sheetFrameKey)
-                .setDisplaySize(cardW, cardH);
-            container.add(frameImg);
-        } else {
-            const bg = this.add
-                .nineslice(0, 0, frameComp.textureKey, undefined, cardW, cardH, ns.left, ns.right, ns.top, ns.bottom)
-                .setOrigin(0.5);
-            const stripe = this.add
-                .rectangle(0, -cardH / 2 + 12, cardW - 10, 14, hexToNumber(stripeHex))
-                .setStrokeStyle(3, hexToNumber(inkHex));
-            container.add([bg, stripe]);
-        }
-
-        const usesBakedFace =
-            isPortraitFan &&
-            hasSheetFrame &&
-            cardSheet.bakedLayout &&
-            !isGeneratedTexture(this, cardSheet.textureKey);
-        if (usesBakedFace) {
-            this.addBakedCardFace(container, cardInstance, cardW, cardH, font, canAfford);
-        } else if (isPortraitFan) {
-            const halfW = cardW / 2;
-            const halfH = cardH / 2;
-            const simpleFace = config.ui.layout.battle.simpleCardFaces;
-
-            if (simpleFace) {
-                // 3-Second Rule Card Face: Big exposed Energy Orb + Oversized Icon + Bold Stat Pill
-                const orbX = -halfW + 28;
-                const orbY = -halfH + 28;
-                const costBox = this.add
-                    .rectangle(orbX, orbY, 42, 42, hexToNumber(canAfford ? p.energyOrb : p.bgDark))
-                    .setStrokeStyle(4, hexToNumber(inkHex));
-                const costTxt = this.add
-                    .text(orbX, orbY, String(cardInstance.def.cost), {
-                        fontFamily: font,
-                        fontSize: '22px',
-                        fontStyle: 'bold',
-                        color: canAfford ? p.ink : p.danger
-                    })
-                    .setOrigin(0.5);
-                container.add([costBox, costTxt]);
-
-                const iconY = -12;
-                const iconBox = this.add
-                    .rectangle(0, iconY, 102, 102, hexToNumber(p.panelBg), 0.88)
-                    .setStrokeStyle(4, hexToNumber(inkHex));
-                const iconTrim = this.add.rectangle(0, iconY + 47, 94, 7, hexToNumber(stripeHex));
-                const iconImg = this.add
-                    .image(0, iconY - 3, cardInstance.def.iconKey)
-                    .setDisplaySize(80, 80);
-                container.add([iconBox, iconTrim, iconImg]);
-
-                const pillY = 66;
-                const previewLabel = this.engine.getCardPreviewLabel(cardInstance.def);
-                const pillBg = this.add
-                    .rectangle(0, pillY, cardW - 22, 44, hexToNumber(stripeHex))
-                    .setStrokeStyle(4, hexToNumber(inkHex));
-                const pillTxt = this.add
-                    .text(0, pillY, previewLabel, {
-                        fontFamily: font,
-                        fontSize: '18px',
-                        fontStyle: 'bold',
-                        color: p.textLight,
-                        stroke: p.ink,
-                        strokeThickness: 4
-                    })
-                    .setOrigin(0.5);
-                container.add([pillBg, pillTxt]);
-            } else {
-                // 1. Top-Left Energy Cost Orb (Always exposed in overlapping fan)
-                const orbX = -halfW + 24;
-                const orbY = -halfH + 24;
-                const costBox = this.add
-                    .rectangle(orbX, orbY, 34, 34, hexToNumber(canAfford ? p.energyOrb : p.bgDark))
-                    .setStrokeStyle(3, hexToNumber(inkHex));
-                const costTxt = this.add
-                    .text(orbX, orbY, String(cardInstance.def.cost), {
-                        fontFamily: font,
-                        fontSize: '19px',
-                        fontStyle: 'bold',
-                        color: canAfford ? p.ink : p.danger
-                    })
-                    .setOrigin(0.5);
-                container.add([costBox, costTxt]);
-
-                // 2. Top Card Name Header (Always visible along top edge)
-                const nameTxt = this.add
-                    .text(17, -halfH + 25, cardInstance.def.name, {
-                        fontFamily: font,
-                        fontSize: '14px',
-                        fontStyle: 'bold',
-                        color: p.textLight,
-                        stroke: p.ink,
-                        strokeThickness: 4,
-                        align: 'center',
-                        wordWrap: { width: cardW - 58, useAdvancedWrap: true }
-                    })
-                    .setOrigin(0.5);
-                container.add(nameTxt);
-
-                // 3. Large Icon-First Focal Pedestal (Instant < 0.5s scannability; details via tap-to-inspect)
-                const iconY = -10;
-                const iconBox = this.add
-                    .rectangle(0, iconY, 88, 88, hexToNumber(p.panelBg), 0.78)
-                    .setStrokeStyle(3, hexToNumber(inkHex));
-                const iconTrim = this.add.rectangle(0, iconY + 41, 82, 6, hexToNumber(stripeHex));
-                const iconImg = this.add
-                    .image(0, iconY - 2, cardInstance.def.iconKey)
-                    .setDisplaySize(68, 68);
-                container.add([iconBox, iconTrim, iconImg]);
-
-                // 4. Bold Action Value Pill (Icon-Over-Text hierarchy, zero cramped paragraph)
-                const pillY = 64;
-                const previewLabel = this.engine.getCardPreviewLabel(cardInstance.def);
-                const pillBg = this.add
-                    .rectangle(0, pillY, cardW - 26, 38, hexToNumber(stripeHex))
-                    .setStrokeStyle(3, hexToNumber(inkHex));
-                const pillTxt = this.add
-                    .text(0, pillY, previewLabel, {
-                        fontFamily: font,
-                        fontSize: '16px',
-                        fontStyle: 'bold',
-                        color: p.textLight,
-                        stroke: p.ink,
-                        strokeThickness: 4
-                    })
-                    .setOrigin(0.5);
-                container.add([pillBg, pillTxt]);
-            }
-        } else {
-            // Compact Grid card layout
-            const nameTxt = this.add
-                .text(-cardW / 2 + 16, -cardH / 2 + 44, cardInstance.def.name, {
-                    fontFamily: font,
-                    fontSize: '18px',
-                    fontStyle: 'bold',
-                    color: p.textPrimary,
-                    wordWrap: { width: cardW - 76 }
-                })
-                .setOrigin(0, 0.5);
-            container.add(nameTxt);
-
-            const costBox = this.add
-                .rectangle(cardW / 2 - 30, -cardH / 2 + 44, 42, 42, hexToNumber(canAfford ? p.energyOrb : p.bgDark))
-                .setStrokeStyle(3, hexToNumber(inkHex));
-            const costTxt = this.add
-                .text(cardW / 2 - 30, -cardH / 2 + 44, String(cardInstance.def.cost), {
-                    fontFamily: font,
-                    fontSize: '19px',
-                    fontStyle: 'bold',
-                    color: canAfford ? p.ink : p.danger
-                })
-                .setOrigin(0.5);
-            container.add([costBox, costTxt]);
-
-            const iconY = 24;
-            const iconBox = this.add
-                .rectangle(-cardW / 2 + 48, iconY, 68, 68, hexToNumber(p.secondary))
-                .setStrokeStyle(3, hexToNumber(inkHex));
-            const iconImg = this.add
-                .image(-cardW / 2 + 48, iconY, cardInstance.def.iconKey)
-                .setDisplaySize(54, 54);
-            container.add([iconBox, iconImg]);
-
-            const pillW = cardW - 118;
-            const pillX = 38;
-            const previewLabel = this.engine.getCardPreviewLabel(cardInstance.def);
-            const pillBg = this.add
-                .rectangle(pillX, iconY - 18, pillW, 40, hexToNumber(stripeHex))
-                .setStrokeStyle(3, hexToNumber(inkHex));
-            const pillTxt = this.add
-                .text(pillX, iconY - 18, previewLabel, {
-                    fontFamily: font,
-                    fontSize: '17px',
-                    fontStyle: 'bold',
-                    color: p.textLight,
-                    stroke: p.ink,
-                    strokeThickness: 4
-                })
-                .setOrigin(0.5);
-            container.add([pillBg, pillTxt]);
-
-            const descTxt = this.add
-                .text(pillX, iconY + 26, cardInstance.def.description, {
-                    fontFamily: resolveBodyFontFamily(config),
-                    fontSize: '14px',
-                    color: p.textMuted,
-                    align: 'center',
-                    wordWrap: { width: pillW + 4 }
-                })
-                .setOrigin(0.5);
-            container.add(descTxt);
-        }
+        const container = createCardFace(this, cardInstance.def, {
+            label: this.engine.getCardPreviewLabel(cardInstance.def),
+            canAfford,
+            cardW,
+            cardH
+        });
 
         const targetAlpha = canAfford
             ? 1
@@ -2252,11 +1857,10 @@ export class BattleScene extends Scene {
         const p = config.theme.palette;
         const w = config.render.logicalWidth;
         const y = this.stripTopY - 128;
-        const isBuff = card.def.effects.some((e) => e.type === 'BUFF_NEXT_ATTACK_MULTIPLIER');
         const panel = this.add.container(w / 2, y).setDepth(40);
         panel.add([
             createPanel(this, 0, 0, 660, 200, config.ui.components.panel),
-            this.add.rectangle(-240, 0, 124, 124, hexToNumber(this.getCardAccentHex(card.def.category, isBuff))).setStrokeStyle(4, hexToNumber(p.ink)),
+            this.add.rectangle(-240, 0, 124, 124, hexToNumber(cardAccentHex(card.def))).setStrokeStyle(4, hexToNumber(p.ink)),
             createEntityDisplay(this, -240, 0, card.def.iconKey, 96, 96, !prefersReducedMotion()),
             this.add
                 .text(-160, -58, card.def.name, {
@@ -2301,241 +1905,6 @@ export class BattleScene extends Scene {
         });
     }
 
-    private openExitConfirmModal(): void {
-        if (this.exitConfirmOverlay) return;
-        const config = GameStore.getConfig();
-        const p = config.theme.palette;
-        const w = this.scale.width || config.render.logicalWidth;
-        const h = this.scale.height || config.render.logicalHeight;
-        const font = resolveFontFamily(config);
-
-        const overlay = this.add.container(0, 0).setDepth(60);
-        const dim = this.add
-            .rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0.82)
-            .setInteractive();
-        const box = createPanel(this, w / 2, h / 2, 560, 340, config.ui.components.panel);
-
-        const titleTxt = this.add
-            .text(w / 2, h / 2 - 96, config.ui.copy.exitConfirmTitle, {
-                fontFamily: font,
-                fontSize: '24px',
-                fontStyle: 'bold',
-                color: p.primaryDark,
-                align: 'center',
-                wordWrap: { width: 500 }
-            })
-            .setOrigin(0.5);
-
-        const bodyTxt = this.add
-            .text(w / 2, h / 2 - 26, config.ui.copy.exitConfirmBody, {
-                fontFamily: resolveBodyFontFamily(config),
-                fontSize: '18px',
-                color: p.textPrimary,
-                align: 'center',
-                wordWrap: { width: 480 }
-            })
-            .setOrigin(0.5);
-
-        const onShutdown = () => {
-            this.input.keyboard?.off('keydown', onModalKey);
-        };
-
-        const closeModal = () => {
-            this.input.keyboard?.off('keydown', onModalKey);
-            this.events.off('shutdown', onShutdown);
-            overlay.destroy(true);
-            this.exitConfirmOverlay = undefined;
-            this.scheduleAutoEndTurnIfNeeded();
-        };
-
-        const confirmExit = () => {
-            AudioManager.playSfx(this, 'sfx_ui_tap');
-            if (this.autoEndTurnTimer) {
-                this.autoEndTurnTimer.remove(false);
-                this.autoEndTurnTimer = undefined;
-            }
-            this.disarmEndTurn();
-            this.input.keyboard?.off('keydown', onModalKey);
-            this.events.off('shutdown', onShutdown);
-            overlay.destroy(true);
-            this.exitConfirmOverlay = undefined;
-            GameStore.clearBattle();
-            if (config.ui.layout.orderBoard.enableOrderBoard) {
-                this.scene.start('OrderBoardScene');
-            } else {
-                this.scene.start('TitleScene');
-            }
-        };
-
-        const onModalKey = (ev: KeyboardEvent) => {
-            if (ev.key === 'Escape') {
-                AudioManager.playSfx(this, 'sfx_ui_tap');
-                closeModal();
-            } else if (ev.key === 'Enter') {
-                confirmExit();
-            }
-        };
-        this.input.keyboard?.on('keydown', onModalKey);
-        this.events.once('shutdown', onShutdown);
-
-        const cancelBtn = createNineSliceButton({
-            scene: this,
-            x: w / 2 - 128,
-            y: h / 2 + 86,
-            width: 224,
-            height: 76,
-            component: config.ui.components.secondaryButton,
-            label: config.ui.copy.exitConfirmNo,
-            fontFamily: font,
-            fontSize: Math.max(15, config.ui.components.secondaryButton.fontSize - 1),
-            onClick: () => {
-                AudioManager.playSfx(this, 'sfx_ui_tap');
-                closeModal();
-            }
-        });
-
-        const confirmBtn = createNineSliceButton({
-            scene: this,
-            x: w / 2 + 128,
-            y: h / 2 + 86,
-            width: 224,
-            height: 76,
-            component: config.ui.components.primaryButton,
-            label: config.ui.copy.exitConfirmYes,
-            fontFamily: font,
-            fontSize: Math.max(15, config.ui.components.primaryButton.fontSize - 6),
-            onClick: confirmExit
-        });
-        confirmBtn.setTintColor(p.danger);
-        confirmBtn.labelText.setColor(p.textLight);
-
-        overlay.add([dim, box, titleTxt, bodyTxt, cancelBtn.container, confirmBtn.container]);
-        this.exitConfirmOverlay = overlay;
-    }
-
-    private openPileModal(kind: 'draw' | 'discard'): void {
-        if (this.pileModalOverlay || this.exitConfirmOverlay) return;
-        const config = GameStore.getConfig();
-        const p = config.theme.palette;
-        const w = this.scale.width || config.render.logicalWidth;
-        const h = this.scale.height || config.render.logicalHeight;
-        const font = resolveFontFamily(config);
-        const state = this.engine.getState();
-        const pile = kind === 'draw' ? state.drawPile : state.discardPile;
-        const titleStr = kind === 'draw' ? config.ui.copy.deckModalTitle : config.ui.copy.discardModalTitle;
-
-        const counts = new Map<string, { name: string; cost: number; count: number; iconKey: string }>();
-        for (const inst of pile) {
-            const existing = counts.get(inst.def.id);
-            if (existing) {
-                existing.count += 1;
-            } else {
-                counts.set(inst.def.id, {
-                    name: inst.def.name,
-                    cost: inst.def.cost,
-                    count: 1,
-                    iconKey: inst.def.iconKey
-                });
-            }
-        }
-        const entries = [...counts.values()].sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
-
-        const overlay = this.add.container(0, 0).setDepth(58);
-        const onPileKey = (ev: KeyboardEvent) => {
-            if (ev.key === 'Escape') {
-                AudioManager.playSfx(this, 'sfx_ui_tap');
-                closeModal();
-            }
-        };
-        const onPileShutdown = () => {
-            this.input.keyboard?.off('keydown', onPileKey);
-        };
-        const closeModal = () => {
-            this.input.keyboard?.off('keydown', onPileKey);
-            this.events.off('shutdown', onPileShutdown);
-            overlay.destroy(true);
-            this.pileModalOverlay = undefined;
-            this.scheduleAutoEndTurnIfNeeded();
-        };
-        this.input.keyboard?.on('keydown', onPileKey);
-        this.events.once('shutdown', onPileShutdown);
-
-        const dim = this.add
-            .rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0.78)
-            .setInteractive();
-        onTap(dim, closeModal);
-
-        const modalH = Math.max(240, Math.min(620, 148 + entries.length * 64));
-        const box = createPanel(this, w / 2, h / 2, 580, modalH, config.ui.components.panel);
-        box.setInteractive();
-
-        const headerTxt = this.add
-            .text(w / 2, h / 2 - modalH / 2 + 48, `${titleStr} (${pile.length})`, {
-                fontFamily: font,
-                fontSize: '22px',
-                fontStyle: 'bold',
-                color: p.primaryDark
-            })
-            .setOrigin(0.5);
-
-        overlay.add([dim, box, headerTxt]);
-
-        if (entries.length === 0) {
-            const emptyTxt = this.add
-                .text(w / 2, h / 2, config.ui.copy.emptyPileText, {
-                    fontFamily: font,
-                    fontSize: '18px',
-                    color: p.textMuted
-                })
-                .setOrigin(0.5);
-            overlay.add(emptyTxt);
-        } else {
-            let rowY = h / 2 - modalH / 2 + 114;
-            for (const item of entries.slice(0, 7)) {
-                const rowBg = this.add
-                    .rectangle(w / 2, rowY, 504, 52, hexToNumber(p.secondary), 0.85)
-                    .setStrokeStyle(2, hexToNumber(p.ink));
-                const icon = this.add.image(w / 2 - 220, rowY, item.iconKey).setDisplaySize(36, 36);
-                const label = this.add
-                    .text(w / 2 - 186, rowY, `${item.name}`, {
-                        fontFamily: resolveBodyFontFamily(config),
-                        fontSize: '17px',
-                        fontStyle: 'bold',
-                        color: p.textPrimary
-                    })
-                    .setOrigin(0, 0.5);
-                const badge = this.add
-                    .text(w / 2 + 232, rowY, `${item.count}x`, {
-                        fontFamily: font,
-                        fontSize: '18px',
-                        fontStyle: 'bold',
-                        color: p.primaryDark
-                    })
-                    .setOrigin(1, 0.5);
-                overlay.add([rowBg, icon, label, badge]);
-                rowY += 60;
-            }
-        }
-
-        const closeBtn = createNineSliceButton({
-            scene: this,
-            x: w / 2 + 236,
-            y: h / 2 - modalH / 2 + 48,
-            width: 56,
-            height: 48,
-            component: config.ui.components.hudButton,
-            label: 'X',
-            fontFamily: font,
-            fontSize: 18,
-            onClick: () => {
-                AudioManager.playSfx(this, 'sfx_ui_tap');
-                closeModal();
-            }
-        });
-        overlay.add(closeBtn.container);
-        this.pileModalOverlay = overlay;
-    }
-
     private showTurnBanner(text: string, bgHex: string): void {
         const config = GameStore.getConfig();
         const p = config.theme.palette;
@@ -2566,262 +1935,6 @@ export class BattleScene extends Scene {
             yoyo: true,
             onComplete: () => banner.destroy()
         });
-    }
-
-    private spawnFloatingText(x: number, y: number, text: string, colorHex: string, scaleBoost = 1): void {
-        const config = GameStore.getConfig();
-        const p = config.theme.palette;
-        const font = resolveFontFamily(config);
-        const reducedMotion = prefersReducedMotion();
-
-        const floatTxt = this.add
-            .text(x, y, text, {
-                fontFamily: font,
-                fontSize: `${Math.round(34 * scaleBoost)}px`,
-                fontStyle: 'bold',
-                color: colorHex,
-                stroke: p.ink,
-                strokeThickness: 8
-            })
-            .setOrigin(0.5);
-        this.fxLayer.add(floatTxt);
-
-        if (reducedMotion) {
-            this.tweens.add({
-                targets: floatTxt,
-                y: y - 24,
-                alpha: 0,
-                duration: 580,
-                ease: 'Quad.easeOut',
-                onComplete: () => floatTxt.destroy()
-            });
-            return;
-        }
-
-        floatTxt.setScale(0.68);
-        this.tweens.add({
-            targets: floatTxt,
-            scale: 1.22,
-            duration: 90,
-            ease: 'Back.easeOut',
-            onComplete: () => {
-                if (!floatTxt.scene) return;
-                this.tweens.add({
-                    targets: floatTxt,
-                    y: y - 78,
-                    scale: 1.0,
-                    alpha: 0,
-                    duration: 640,
-                    ease: 'Cubic.easeOut',
-                    onComplete: () => floatTxt.destroy()
-                });
-            }
-        });
-    }
-
-    private spawnPixelParticles(
-        x: number,
-        y: number,
-        colorHex: string,
-        count = 6,
-        preferredTex = 'fx_pixel_particle'
-    ): void {
-        if (prefersReducedMotion()) return;
-        const texKey = this.textures.exists(preferredTex) ? preferredTex : 'fx_pixel_particle';
-        const tint = hexToNumber(colorHex);
-        for (let i = 0; i < count; i++) {
-            const angle = ((Math.PI * 2) / count) * i + Math.random() * 0.35;
-            const dist = 38 + Math.random() * 48;
-            const part = this.add.image(x, y, texKey).setTint(tint).setScale(1.5);
-            this.fxLayer.add(part);
-
-            this.tweens.add({
-                targets: part,
-                x: x + Math.cos(angle) * dist,
-                y: y + Math.sin(angle) * dist,
-                alpha: 0,
-                scale: 0.45,
-                duration: 380,
-                ease: 'Quad.easeOut',
-                onComplete: () => part.destroy()
-            });
-        }
-    }
-
-    private spawnCardPlayTrail(
-        fromX: number,
-        fromY: number,
-        toX: number,
-        toY: number,
-        colorHex: string
-    ): void {
-        if (prefersReducedMotion()) return;
-        const texKey = this.textures.exists('fx_spark') ? 'fx_spark' : 'fx_pixel_particle';
-        const tint = hexToNumber(colorHex);
-        for (let i = 0; i < 4; i++) {
-            const t = (i + 1) / 5;
-            const mx = PhaserMath.Linear(fromX, toX, t) + (Math.random() - 0.5) * 18;
-            const my = PhaserMath.Linear(fromY, toY, t) - Math.sin(t * Math.PI) * 32;
-            const mote = this.add.image(mx, my, texKey).setTint(tint).setScale(1.25).setAlpha(0);
-            this.fxLayer.add(mote);
-            this.tweens.add({
-                targets: mote,
-                alpha: 0.9,
-                scale: 0.5,
-                delay: i * 18,
-                duration: 180,
-                yoyo: true,
-                ease: 'Quad.easeOut',
-                onComplete: () => mote.destroy()
-            });
-        }
-    }
-
-    private spawnSlashVfx(
-        x: number,
-        y: number,
-        colorHex: string,
-        isHeavy: boolean,
-        facingRight: boolean,
-        vfxKey?: string
-    ): void {
-        if (prefersReducedMotion()) return;
-        const config = GameStore.getConfig();
-        const vfx = config.ui.vfx;
-        const flipX = !facingRight;
-        if (playVfxSheet(this, this.fxLayer, config, vfxKey ?? vfx.slash, x, y, { flipX, scale: isHeavy ? 1.25 : 1 })) {
-            playVfxSheet(this, this.fxLayer, config, vfx.impact, x, y, { scale: isHeavy ? 0.9 : 0.8 });
-            if (isHeavy) playVfxSheet(this, this.fxLayer, config, vfx.heavy, x, y + UNIT_FOOT_Y - 90, { scale: 1.15 });
-            return;
-        }
-        const tint = hexToNumber(colorHex);
-
-        if (this.textures.exists('fx_slash')) {
-            const slash = this.add
-                .image(x, y - 6, 'fx_slash')
-                .setTint(tint)
-                .setFlipX(!facingRight)
-                .setAngle(facingRight ? -24 : 24)
-                .setScale(isHeavy ? 2.4 : 1.85)
-                .setAlpha(0.95);
-            this.fxLayer.add(slash);
-            this.tweens.add({
-                targets: slash,
-                angle: facingRight ? 28 : -28,
-                scale: isHeavy ? 2.85 : 2.2,
-                alpha: 0,
-                duration: isHeavy ? 220 : 175,
-                ease: 'Cubic.easeOut',
-                onComplete: () => slash.destroy()
-            });
-        }
-
-        if (this.textures.exists('fx_ring')) {
-            const ring = this.add
-                .image(x, y, 'fx_ring')
-                .setTint(tint)
-                .setScale(0.75)
-                .setAlpha(0.85);
-            this.fxLayer.add(ring);
-            this.tweens.add({
-                targets: ring,
-                scale: isHeavy ? 3.4 : 2.5,
-                alpha: 0,
-                duration: isHeavy ? 260 : 210,
-                ease: 'Cubic.easeOut',
-                onComplete: () => ring.destroy()
-            });
-        }
-    }
-
-    private spawnShieldVfx(x: number, y: number, colorHex: string): void {
-        if (prefersReducedMotion()) return;
-        const config = GameStore.getConfig();
-        if (playVfxSheet(this, this.fxLayer, config, config.ui.vfx.shield, x, y, { scale: 1.15 })) return;
-        const tint = hexToNumber(colorHex);
-        if (this.textures.exists('fx_shield')) {
-            const emblem = this.add.image(x, y - 10, 'fx_shield').setTint(tint).setScale(2.0).setAlpha(0.95);
-            this.fxLayer.add(emblem);
-            this.tweens.add({
-                targets: emblem,
-                y: y - 34,
-                scale: 2.8,
-                alpha: 0,
-                duration: 290,
-                ease: 'Cubic.easeOut',
-                onComplete: () => emblem.destroy()
-            });
-        }
-        if (this.textures.exists('fx_ring')) {
-            const ring = this.add.image(x, y, 'fx_ring').setTint(tint).setScale(1.1).setAlpha(0.8);
-            this.fxLayer.add(ring);
-            this.tweens.add({
-                targets: ring,
-                scale: 3.1,
-                alpha: 0,
-                duration: 280,
-                ease: 'Cubic.easeOut',
-                onComplete: () => ring.destroy()
-            });
-        }
-        this.spawnPixelParticles(x, y, colorHex, 7, 'fx_spark');
-    }
-
-    private spawnHealVfx(x: number, y: number, colorHex: string): void {
-        if (prefersReducedMotion()) return;
-        const config = GameStore.getConfig();
-        if (playVfxSheet(this, this.fxLayer, config, config.ui.vfx.heal, x, y, { scale: 1.15 })) return;
-        const tint = hexToNumber(colorHex);
-        const plusKey = this.textures.exists('fx_plus') ? 'fx_plus' : 'fx_pixel_particle';
-        for (let i = 0; i < 6; i++) {
-            const px = x + (i - 2.5) * 24;
-            const py = y + 26 + (i % 2) * 14;
-            const plus = this.add.image(px, py, plusKey).setTint(tint).setScale(1.5).setAlpha(0.95);
-            this.fxLayer.add(plus);
-            this.tweens.add({
-                targets: plus,
-                y: py - 74 - (i % 3) * 14,
-                alpha: 0,
-                scale: 0.9,
-                delay: i * 28,
-                duration: 460,
-                ease: 'Cubic.easeOut',
-                onComplete: () => plus.destroy()
-            });
-        }
-        if (this.textures.exists('fx_glow')) {
-            const glow = this.add.image(x, y, 'fx_glow').setTint(tint).setDisplaySize(190, 190).setAlpha(0.5);
-            this.fxLayer.add(glow);
-            this.tweens.add({
-                targets: glow,
-                scaleX: glow.scaleX * 1.25,
-                scaleY: glow.scaleY * 1.25,
-                alpha: 0,
-                duration: 360,
-                ease: 'Quad.easeOut',
-                onComplete: () => glow.destroy()
-            });
-        }
-    }
-
-    private spawnBuffVfx(x: number, y: number, colorHex: string): void {
-        if (prefersReducedMotion()) return;
-        const config = GameStore.getConfig();
-        if (playVfxSheet(this, this.fxLayer, config, config.ui.vfx.buff, x, y, { scale: 1.15 })) return;
-        const tint = hexToNumber(colorHex);
-        if (this.textures.exists('fx_ring')) {
-            const ring = this.add.image(x, y, 'fx_ring').setTint(tint).setScale(0.9).setAlpha(0.9);
-            this.fxLayer.add(ring);
-            this.tweens.add({
-                targets: ring,
-                scale: 3.3,
-                alpha: 0,
-                duration: 300,
-                ease: 'Cubic.easeOut',
-                onComplete: () => ring.destroy()
-            });
-        }
-        this.spawnPixelParticles(x, y - 12, colorHex, 9, 'fx_star');
     }
 
     private handlePlayCard(
@@ -2861,8 +1974,8 @@ export class BattleScene extends Scene {
         // Quick card-play telegraph arc + pixel spark trail toward target
         const targetX = hasAttack ? this.enemyBaseX : this.heroBaseX;
         const targetY = hasAttack ? this.enemyBaseY : this.heroBaseY;
-        const trailHex = this.getCardAccentHex(outcome.card.def.category, hasBuff);
-        this.spawnCardPlayTrail(cardContainer.x, cardContainer.y, targetX, targetY, trailHex);
+        const trailHex = cardAccentHex(outcome.card.def);
+        this.vfx.cardTrail(cardContainer.x, cardContainer.y, targetX, targetY, trailHex);
 
         this.tweens.killTweensOf(cardContainer);
         this.tweens.add({
@@ -2913,8 +2026,8 @@ export class BattleScene extends Scene {
                     triggerHaptic(config, outcome.wasCrit ? [16, 18, 24] : 16);
                     this.refreshAllUI(false);
                     if (fullyBlocked) {
-                        this.spawnShieldVfx(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
-                        this.spawnFloatingText(
+                        this.vfx.shield(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
+                        this.vfx.floatingText(
                             this.enemyLaneX,
                             this.enemyBaseY - 36,
                             config.ui.copy.floatBlockedText,
@@ -2922,8 +2035,8 @@ export class BattleScene extends Scene {
                         );
                     } else {
                         if (outcome.blockedByEnemyShield > 0) {
-                            this.spawnShieldVfx(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
-                            this.spawnFloatingText(
+                            this.vfx.shield(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
+                            this.vfx.floatingText(
                                 this.enemyLaneX,
                                 this.enemyBaseY - 78,
                                 config.ui.copy.floatBlockedText,
@@ -2931,7 +2044,7 @@ export class BattleScene extends Scene {
                                 0.88
                             );
                         }
-                        this.spawnSlashVfx(
+                        this.vfx.slash(
                             this.enemyBaseX,
                             this.enemyBaseY,
                             outcome.wasCrit ? p.accent : p.textLight,
@@ -2939,14 +2052,14 @@ export class BattleScene extends Scene {
                             true,
                             outcome.card.def.vfxKey
                         );
-                        this.spawnPixelParticles(
+                        this.vfx.particles(
                             this.enemyBaseX,
                             this.enemyBaseY,
                             outcome.wasCrit ? p.accent : p.hpBarEnemy,
                             isHeavyHit ? 10 : 7,
                             outcome.wasCrit ? 'fx_star' : 'fx_spark'
                         );
-                        this.spawnFloatingText(
+                        this.vfx.floatingText(
                             this.enemyLaneX,
                             this.enemyBaseY - 36,
                             floatLabel,
@@ -2967,37 +2080,37 @@ export class BattleScene extends Scene {
 
         if (hasBlock) {
             AudioManager.playSfx(this, customCardSfx || 'sfx_block');
-            this.spawnFloatingText(
+            this.vfx.floatingText(
                 this.heroLaneX,
                 this.heroBaseY - 36,
                 formatCopy(config.ui.copy.floatBlockFormat, { value: outcome.shieldGained }),
                 p.shieldBar
             );
-            this.spawnShieldVfx(this.heroBaseX, this.heroBaseY, p.shieldBar);
+            this.vfx.shield(this.heroBaseX, this.heroBaseY, p.shieldBar);
         }
 
         if (hasBuff && outcome.multiplierApplied) {
             AudioManager.playSfx(this, customCardSfx || 'sfx_buff');
-            this.spawnFloatingText(
+            this.vfx.floatingText(
                 this.heroLaneX,
                 this.heroBaseY - 54,
                 formatCopy(config.ui.copy.buffActiveBadge, { multiplier: outcome.multiplierApplied }),
                 p.accent,
                 1.12
             );
-            this.spawnBuffVfx(this.heroBaseX, this.heroBaseY, p.accent);
+            this.vfx.buff(this.heroBaseX, this.heroBaseY, p.accent);
         }
 
         if (hasHeal) {
             AudioManager.playSfx(this, customCardSfx || 'sfx_heal');
             const healDef = outcome.card.def.effects.find((e) => e.type === 'HEAL')?.value ?? outcome.healedAmount;
-            this.spawnFloatingText(
+            this.vfx.floatingText(
                 this.heroLaneX,
                 this.heroBaseY - 36,
                 formatCopy(config.ui.copy.floatHealFormat, { value: healDef }),
                 p.success
             );
-            this.spawnHealVfx(this.heroBaseX, this.heroBaseY, p.success);
+            this.vfx.heal(this.heroBaseX, this.heroBaseY, p.success);
         }
 
         this.time.delayedCall(Math.max(110, juice.cardPlayAnimMs), () => {
@@ -3009,7 +2122,7 @@ export class BattleScene extends Scene {
     private scheduleAutoEndTurnIfNeeded(): void {
         const cfg = GameStore.getConfig();
         const st = this.engine.getState();
-        const hasPlayable = st.hand.some((c) => st.energy >= c.def.cost);
+        const hasPlayable = this.engine.hasPlayableCard();
         if (
             !cfg.ui.layout.battle.autoEndTurn ||
             st.status !== 'PLAYER_TURN' ||
@@ -3074,18 +2187,18 @@ export class BattleScene extends Scene {
                     this.enemyContainer.setAlpha(1).setScale(1);
 
                     if (healed > 0) {
-                        this.spawnFloatingText(
+                        this.vfx.floatingText(
                             this.heroLaneX,
                             this.heroBaseY - 36,
                             formatCopy(config.ui.copy.floatHealFormat, { value: healed }),
                             p.success
                         );
-                        this.spawnHealVfx(this.heroBaseX, this.heroBaseY, p.success);
+                        this.vfx.heal(this.heroBaseX, this.heroBaseY, p.success);
                     }
 
                     if (nextWaveState.enemyShield > 0) {
                         AudioManager.playSfx(this, nextWaveState.enemyDef.blockSfxKey || 'sfx_block');
-                        this.spawnFloatingText(
+                        this.vfx.floatingText(
                             this.enemyLaneX,
                             this.enemyBaseY - 36,
                             formatCopy(config.ui.copy.floatBlockFormat, {
@@ -3093,7 +2206,7 @@ export class BattleScene extends Scene {
                             }),
                             p.shieldBar
                         );
-                        this.spawnShieldVfx(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
+                        this.vfx.shield(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
                     }
 
                     this.isAnimating = false;
@@ -3141,7 +2254,7 @@ export class BattleScene extends Scene {
         const state = this.engine.getState();
         if (state.status !== 'PLAYER_TURN') return;
 
-        const hasPlayableCard = state.hand.some((c) => state.energy >= c.def.cost);
+        const hasPlayableCard = this.engine.hasPlayableCard();
         if (hasPlayableCard && !this.endTurnArmed) {
             AudioManager.playSfx(this, 'sfx_ui_tap');
             this.endTurnArmed = true;
@@ -3195,21 +2308,11 @@ export class BattleScene extends Scene {
             const enemyOutcome = this.engine.resolveEnemyTurn();
             const currentEnemyDef = this.engine.getState().wave.enemyDef;
 
-            if (enemyOutcome.wasDefending || enemyOutcome.enemyShieldGained > 0) {
+            if (enemyOutcome.wasDefending) {
                 AudioManager.playSfx(this, currentEnemyDef.blockSfxKey || 'sfx_block');
                 playEntityAnim(this, this.enemySprite, currentEnemyDef.spriteKey, 'guard');
-                if (enemyOutcome.enemyShieldGained > 0) {
-                    this.spawnFloatingText(
-                        this.enemyLaneX,
-                        this.enemyBaseY - 36,
-                        formatCopy(config.ui.copy.floatBlockFormat, {
-                            value: enemyOutcome.enemyShieldGained
-                        }),
-                        p.shieldBar
-                    );
-                }
                 if (this.engine.getState().wave.enemyShield > 0) {
-                    this.spawnShieldVfx(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
+                    this.vfx.shield(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
                 }
                 this.finishEnemyTurnCycle();
                 return;
@@ -3239,16 +2342,16 @@ export class BattleScene extends Scene {
                         isHeavyEnemy ? { pitch: -3, intensity: 1 } : { intensity: 0.7 }
                     );
                     if (enemyOutcome.hpDamageTaken === 0) {
-                        this.spawnFloatingText(
+                        this.vfx.floatingText(
                             this.heroLaneX,
                             this.heroBaseY - 36,
                             config.ui.copy.floatBlockedText,
                             p.shieldBar
                         );
-                        this.spawnShieldVfx(this.heroBaseX, this.heroBaseY, p.shieldBar);
+                        this.vfx.shield(this.heroBaseX, this.heroBaseY, p.shieldBar);
                     } else {
-                        this.spawnSlashVfx(this.heroBaseX, this.heroBaseY, p.danger, isHeavyEnemy, false);
-                        this.spawnFloatingText(
+                        this.vfx.slash(this.heroBaseX, this.heroBaseY, p.danger, isHeavyEnemy, false);
+                        this.vfx.floatingText(
                             this.heroLaneX,
                             this.heroBaseY - 36,
                             formatCopy(config.ui.copy.floatDamageFormat, {
@@ -3257,7 +2360,7 @@ export class BattleScene extends Scene {
                             p.danger,
                             isHeavyEnemy ? 1.18 : 1
                         );
-                        this.spawnPixelParticles(this.heroBaseX, this.heroBaseY, p.danger, isHeavyEnemy ? 11 : 8, 'fx_spark');
+                        this.vfx.particles(this.heroBaseX, this.heroBaseY, p.danger, isHeavyEnemy ? 11 : 8, 'fx_spark');
                     }
                     this.refreshAllUI(false);
                 },
@@ -3325,7 +2428,7 @@ export class BattleScene extends Scene {
             for (const delay of [60, 300]) {
                 this.time.delayedCall(delay, () => {
                     if (!this.scene.isActive()) return;
-                    playVfxSheet(this, this.fxLayer, config, config.ui.vfx.charge, opts.attackerBaseX, unitY, { scale: 1.1 });
+                    playVfxSheet(this, this.vfx.layer, config, config.ui.vfx.charge, opts.attackerBaseX, unitY, { scale: 1.1 });
                 });
             }
         }
@@ -3443,7 +2546,7 @@ export class BattleScene extends Scene {
                 const p = latestConfig.theme.palette;
                 const enemyDef = this.engine.getState().wave.enemyDef;
                 AudioManager.playSfx(this, enemyDef.blockSfxKey || 'sfx_block');
-                this.spawnFloatingText(
+                this.vfx.floatingText(
                     this.enemyLaneX,
                     this.enemyBaseY - 36,
                     formatCopy(latestConfig.ui.copy.floatBlockFormat, {
@@ -3451,7 +2554,7 @@ export class BattleScene extends Scene {
                     }),
                     p.shieldBar
                 );
-                this.spawnShieldVfx(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
+                this.vfx.shield(this.enemyBaseX, this.enemyBaseY, p.shieldBar);
             }
         });
     }
@@ -3468,148 +2571,20 @@ export class BattleScene extends Scene {
             payload: result
         });
 
-        this.playBrewPayoff();
-    }
-
-    /** Drop -> brew -> serve. Tapping anywhere jumps straight to the receipt. */
-    private playBrewPayoff(): void {
         const config = GameStore.getConfig();
-        const p = config.theme.palette;
-        const copy = config.ui.copy;
-        const font = resolveFontFamily(config);
-        const state = this.engine.getState();
         const enemyDef = state.wave.enemyDef;
-        const reducedMotion = prefersReducedMotion();
-        const w = this.scale.width || config.render.logicalWidth;
-        const h = this.scale.height || config.render.logicalHeight;
-        const cy = this.stageTopY + this.stageHeight * 0.46;
-        // Beats are shares of the configured length so the pacing survives any setting
-        const total = reducedMotion ? 900 : config.ui.layout.result.payoffMs;
-
-        let finished = false;
-        const finish = () => {
-            if (finished || !this.scene.isActive()) return;
-            finished = true;
-            this.scene.start('ResultScene');
-        };
-
         AudioManager.playSfx(this, 'sfx_serve');
         playEntityAnim(this, this.enemySprite, enemyDef.spriteKey, 'dead');
-        if (!reducedMotion) {
+        if (!prefersReducedMotion()) {
             playEntityAnim(this, this.heroSprite, config.hero.spriteKey, 'cheer');
         }
         this.intentContainer.setVisible(false);
-
-        const blocker = this.add
-            .rectangle(w / 2, h / 2, w, h, hexToNumber(p.bgDark), 0)
-            .setDepth(50)
-            .setInteractive();
-        this.tweens.add({ targets: blocker, fillAlpha: 0.72, delay: total * 0.12, duration: total * 0.14 });
-        this.time.delayedCall(250, () => blocker.once('pointerdown', finish));
-
-        const stage = this.add.container(w / 2, cy).setDepth(52).setAlpha(0);
-        const panel = createPanel(this, 0, 0, 480, 400, config.ui.components.panel);
-        const title = this.add
-            .text(0, -148, copy.brewingLabel, {
-                fontFamily: font,
-                fontSize: '34px',
-                fontStyle: 'bold',
-                color: p.primaryDark
-            })
-            .setOrigin(0.5);
-        const menu = createEntityDisplay(this, 0, -14, state.task.menuIconKey, 192, 192, false);
-        const silhouette = createEntityDisplay(this, 0, -14, state.task.menuIconKey, 192, 192, false)
-            .setTint(hexToNumber(p.textMuted))
-            .setTintMode(TintModes.FILL)
-            .setAlpha(0.35);
-        menu.setVisible(false);
-        const barW = 340;
-        const barBg = this.add
-            .rectangle(0, 122, barW + 8, 34, hexToNumber(p.bgDark))
-            .setStrokeStyle(4, hexToNumber(p.ink));
-        const barFill = this.add
-            .rectangle(-barW / 2, 122, barW, 26, hexToNumber(p.primary))
-            .setOrigin(0, 0.5)
-            .setScale(0, 1);
-        const caption = this.add
-            .text(0, 122, state.task.menuName, {
-                fontFamily: font,
-                fontSize: '30px',
-                fontStyle: 'bold',
-                color: p.textPrimary,
-                align: 'center',
-                wordWrap: { width: 430 }
-            })
-            .setOrigin(0.5)
-            .setVisible(false);
-        stage.add([panel, title, silhouette, menu, barBg, barFill, caption]);
-
-        const skip = this.add
-            .text(w / 2, cy + 250, copy.skipHint, {
-                fontFamily: resolveBodyFontFamily(config),
-                fontSize: '22px',
-                fontStyle: 'bold',
-                color: p.textLight
-            })
-            .setOrigin(0.5)
-            .setDepth(52)
-            .setAlpha(0);
-        this.tweens.add({ targets: [stage, skip], alpha: 1, delay: total * 0.14, duration: total * 0.1 });
-
-        // The ingredient arcs from the beaten enemy into the dish
-        const dropKey =
-            enemyDef.dropIconKey && this.textures.exists(enemyDef.dropIconKey)
-                ? enemyDef.dropIconKey
-                : enemyDef.spriteKey;
-        const drop = createEntityDisplay(this, this.enemyBaseX, this.enemyBaseY, dropKey, 96, 96, !reducedMotion).setDepth(54);
-        const dropFrom = { x: drop.x, y: drop.y };
-        const flight = { t: 0 };
-        this.tweens.add({
-            targets: flight,
-            t: 1,
-            delay: total * 0.16,
-            duration: total * 0.26,
-            ease: 'Sine.easeInOut',
-            onUpdate: () => {
-                drop.x = PhaserMath.Linear(dropFrom.x, w / 2, flight.t);
-                drop.y = PhaserMath.Linear(dropFrom.y, cy - 14, flight.t) - Math.sin(flight.t * Math.PI) * 130;
-            },
-            onComplete: () => {
-                drop.destroy();
-                AudioManager.playSfx(this, 'sfx_heal');
-                if (!reducedMotion) {
-                    this.fxLayer.setDepth(55);
-                    playVfxSheet(this, this.fxLayer, config, config.ui.vfx.steam, w / 2, cy - 14, { scale: 1.4 });
-                }
-                this.tweens.add({
-                    targets: barFill,
-                    scaleX: 1,
-                    duration: total * 0.24,
-                    ease: 'Quad.easeInOut',
-                    onComplete: () => {
-                        title.setText(copy.servedLabel).setColor(p.success);
-                        silhouette.setVisible(false);
-                        barBg.setVisible(false);
-                        barFill.setVisible(false);
-                        caption.setVisible(true);
-                        menu.setVisible(true);
-                        const idleKey = `${state.task.menuIconKey}:idle`;
-                        if (!reducedMotion) {
-                            if (this.anims.exists(idleKey)) menu.play(idleKey);
-                            this.tweens.add({
-                                targets: menu,
-                                scale: { from: menu.scale * 0.7, to: menu.scale },
-                                duration: 220,
-                                ease: 'Back.easeOut'
-                            });
-                        }
-                        this.spawnPixelParticles(w / 2, cy - 14, p.accent, 14, 'fx_star');
-                        triggerHaptic(config, [18, 24, 30]);
-                        AudioManager.playSfx(this, 'sfx_victory');
-                        this.time.delayedCall(total * 0.34, finish);
-                    }
-                });
-            }
+        playBrewPayoff(this, this.vfx, {
+            task: state.task,
+            enemyDef,
+            from: { x: this.enemyBaseX, y: this.enemyBaseY },
+            centerY: this.stageTopY + this.stageHeight * 0.46,
+            onDone: () => this.scene.start('ResultScene')
         });
     }
 

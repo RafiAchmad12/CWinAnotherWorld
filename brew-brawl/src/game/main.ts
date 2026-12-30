@@ -1,4 +1,5 @@
 import { AUTO, Game, Scale, Scenes, Types } from 'phaser';
+import { needsNewFiles, needsRedraw, requiredTextureKeys } from './config/configDiff';
 import { rebuildProceduralFallbacksInPlace } from './graphics/ProceduralAssetGenerator';
 import { collectPickBoxes } from './graphics/StudioPick';
 import { BattleScene } from './scenes/BattleScene';
@@ -12,8 +13,9 @@ import { AudioManager } from './systems/AudioManager';
 import { subscribeGameOutput } from './systems/EventBus';
 import { guardFrames, guardTouches } from './systems/GameHealth';
 import { GameStore } from './systems/GameStore';
+import { previewResult } from './systems/previewResult';
 import type { GameConfig } from './types/config';
-import type { PickBox, ShiftCompletedPayload, StudioSceneTarget, TextureFrameSourceInfo, UnitAnimState } from './types/game';
+import type { PickBox, StudioSceneTarget, TextureFrameSourceInfo, UnitAnimState } from './types/game';
 
 /** A file that takes longer than this on a weak connection gives way to its drawn stand-in. */
 const FILE_TIMEOUT_MS = 12000;
@@ -179,21 +181,7 @@ export class BrewBrawlGameController {
             returnData = { focusTaskId: playable.focusTaskId };
         }
 
-        const assetUrlsChanged =
-            JSON.stringify(prevConfig.assets.images) !== JSON.stringify(nextConfig.assets.images) ||
-            JSON.stringify(prevConfig.assets.spritesheets) !==
-                JSON.stringify(nextConfig.assets.spritesheets) ||
-            JSON.stringify(prevConfig.assets.audio) !== JSON.stringify(nextConfig.assets.audio) ||
-            JSON.stringify(prevConfig.ui.components.cardSheet) !==
-                JSON.stringify(nextConfig.ui.components.cardSheet) ||
-            prevConfig.ui.layout.title.portalSheetKey !== nextConfig.ui.layout.title.portalSheetKey ||
-            prevConfig.ui.layout.title.portalFrameWidth !== nextConfig.ui.layout.title.portalFrameWidth ||
-            prevConfig.ui.layout.title.portalFrameHeight !== nextConfig.ui.layout.title.portalFrameHeight ||
-            prevConfig.ui.layout.title.portalFrameCount !== nextConfig.ui.layout.title.portalFrameCount ||
-            prevConfig.theme.typography.fontUrl !== nextConfig.theme.typography.fontUrl ||
-            prevConfig.theme.typography.bodyFontUrl !== nextConfig.theme.typography.bodyFontUrl;
-
-        if (assetUrlsChanged) {
+        if (needsNewFiles(prevConfig, nextConfig)) {
             AudioManager.stopBgm(true);
             for (const scene of activeScenes) {
                 this.game.scene.stop(scene.scene.key);
@@ -202,39 +190,8 @@ export class BrewBrawlGameController {
             return;
         }
 
-        const paletteOrFallbackChanged =
-            JSON.stringify(prevConfig.theme.palette) !== JSON.stringify(nextConfig.theme.palette) ||
-            JSON.stringify(prevConfig.assets.pixelFallbacks) !==
-                JSON.stringify(nextConfig.assets.pixelFallbacks) ||
-            prevConfig.render.pixelArt !== nextConfig.render.pixelArt;
-
-        const comps = nextConfig.ui.components;
-        const requiredKeys = [
-            nextConfig.hero.spriteKey,
-            ...(nextConfig.hero.portraitKey ? [nextConfig.hero.portraitKey] : []),
-            ...(nextConfig.ui.layout.title.mascot.spriteKeyOverride
-                ? [nextConfig.ui.layout.title.mascot.spriteKeyOverride]
-                : []),
-            ...(nextConfig.ui.layout.title.portalSheetKey
-                ? [nextConfig.ui.layout.title.portalSheetKey]
-                : []),
-            comps.primaryButton.textureKey,
-            comps.secondaryButton.textureKey,
-            comps.endTurnButton.textureKey,
-            comps.hudButton.textureKey,
-            comps.panel.textureKey,
-            comps.cardFrame.textureKey,
-            comps.receiptPaper.textureKey,
-            ...nextConfig.enemies.map((e) => e.spriteKey),
-            ...nextConfig.enemies.flatMap((e) => e.intentLoop.map((i) => i.iconKey)),
-            ...nextConfig.cards.map((c) => c.iconKey),
-            ...nextConfig.tasks.map((t) => t.menuIconKey),
-            ...nextConfig.tasks.map((t) => t.stageOverride?.bgKey ?? ''),
-            ...Object.values(nextConfig.ui.icons)
-        ];
-        const hasMissingTexture = requiredKeys.some((k) => k && !playable.textures.exists(k));
-
-        if (paletteOrFallbackChanged || hasMissingTexture) {
+        const hasMissingTexture = requiredTextureKeys(nextConfig).some((k) => !playable.textures.exists(k));
+        if (needsRedraw(prevConfig, nextConfig) || hasMissingTexture) {
             rebuildProceduralFallbacksInPlace(playable, nextConfig);
         }
 
@@ -276,45 +233,7 @@ export class BrewBrawlGameController {
             (opts?.taskId ? GameStore.getTaskById(opts.taskId) : undefined) ?? cfg.tasks[0];
 
         if (sceneKey === 'ResultScene') {
-            const victory = opts?.victory ?? true;
-            const turns = victory ? Math.min(3, cfg.receiptRanks[0]?.maxTurns ?? 3) : 6;
-            const heroMaxHp = Math.max(1, cfg.hero.maxHp + task.modifiers.heroMaxHpDelta);
-            const rank = victory
-                ? cfg.receiptRanks.find((r) => turns <= r.maxTurns) ??
-                  cfg.receiptRanks[cfg.receiptRanks.length - 1]
-                : cfg.defeatRank;
-            const enemyNames = task.waves.map(
-                (w) => (cfg.enemies.find((e) => e.id === w.enemyId) ?? cfg.enemies[0]).name
-            );
-            const completedIds = GameStore.getSession().completedTaskIds;
-            const previewHpRemaining = victory ? Math.max(1, heroMaxHp - 6) : 0;
-            const previewResult: ShiftCompletedPayload = {
-                configId: cfg.meta.configId,
-                taskId: task.id,
-                menuName: task.menuName,
-                enemyNames,
-                victory,
-                wavesCleared: victory ? task.waves.length : 0,
-                totalWaves: task.waves.length,
-                turns,
-                heroHpRemaining: previewHpRemaining,
-                heroMaxHp,
-                heroHpRatio: Number((previewHpRemaining / heroMaxHp).toFixed(4)),
-                totalDamageDealt: victory ? 28 : 14,
-                totalDamageBlocked: victory ? 12 : 6,
-                cardsPlayed: victory ? 8 : 5,
-                durationMs: 24500,
-                score: victory ? task.rewardPoints + 190 : 0,
-                rankTitle: rank.title,
-                rankComment: rank.comment,
-                receiptNote: task.receiptNote,
-                completedTaskIds: completedIds,
-                completedTaskCount: completedIds.length,
-                totalTasks: cfg.tasks.length,
-                allTasksCompleted: false,
-                endedAt: new Date().toISOString()
-            };
-            GameStore.setLastResult(previewResult, false);
+            GameStore.setLastResult(previewResult(cfg, task, GameStore.getSession().completedTaskIds, opts?.victory ?? true), false);
         }
 
         const currentPlayable = this.getActiveSceneKey();

@@ -21,7 +21,7 @@ export interface ToneParams {
     onEnded?: () => void;
 }
 
-export interface NoiseParams {
+interface NoiseParams {
     bus: AudioNode;
     startTime: number;
     duration: number;

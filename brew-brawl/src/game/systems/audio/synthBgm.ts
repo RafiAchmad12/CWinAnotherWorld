@@ -1,7 +1,7 @@
 import type { SynthVoices, SynthWave } from './SynthVoices';
 import { hashString, midiToFreq } from './pitch';
 
-export type BgmMood = 'title' | 'board' | 'battle';
+type BgmMood = 'title' | 'board' | 'battle';
 export type SynthPreset = 'lofi_cafe' | 'taiko_dojo' | 'arcade_bright';
 
 /** What a step needs to know about the tune it belongs to. */

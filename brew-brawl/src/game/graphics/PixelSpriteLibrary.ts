@@ -14,7 +14,7 @@ export function parseHexRgb(hex: string): [number, number, number] {
     return [r, g, b];
 }
 
-export function rgbToHex(r: number, g: number, b: number): string {
+function rgbToHex(r: number, g: number, b: number): string {
     const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
     const toHex = (n: number) => clamp(n).toString(16).padStart(2, '0');
     return `#${toHex(r)}${toHex(g)}${toHex(b)}`;

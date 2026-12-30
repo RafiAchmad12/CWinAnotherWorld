@@ -74,17 +74,12 @@ export interface CardPlayOutcome {
     shieldGained: number;
     healedAmount: number;
     multiplierApplied: number | null;
-    drawnCards: CardInstance[];
     waveCleared: boolean;
     victory: boolean;
 }
 
 export interface EnemyTurnOutcome {
-    intent: EnemyIntent;
     wasDefending: boolean;
-    enemyShieldGained: number;
-    rawAttackDamage: number;
-    blockedByHeroShield: number;
     hpDamageTaken: number;
     defeat: boolean;
 }

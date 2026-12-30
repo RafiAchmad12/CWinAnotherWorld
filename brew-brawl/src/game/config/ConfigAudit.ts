@@ -1,6 +1,6 @@
 import type { GameConfig } from '../types/config';
 
-export interface AuditIssue {
+interface AuditIssue {
     level: 'error' | 'warn';
     message: string;
 }

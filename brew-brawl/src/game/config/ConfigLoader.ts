@@ -984,7 +984,7 @@ function normalizeMusicHeat(raw: Record<string, unknown>): MusicHeatConfig {
     };
 }
 
-export function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | null): GameConfig {
+function normalizeGameConfig(rawInput: unknown, demoOverride?: boolean | null): GameConfig {
     if (!isRecord(rawInput)) {
         throw new Error('Config invalid: Root JSON must be an object.');
     }
@@ -1287,7 +1287,7 @@ export function resolveConfigBundle(
     };
 }
 
-export interface QueryResolution {
+interface QueryResolution {
     presetKey?: string;
     configUrl: string;
     demoOverride: boolean | null;

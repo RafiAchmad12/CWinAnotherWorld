@@ -39,7 +39,7 @@ async function tryLoadCustomFont(fontFamily: string, fontUrl: string): Promise<v
     }
 }
 
-export interface BootSceneInitData {
+interface BootSceneInitData {
     returnScene?: string;
     returnData?: object;
 }

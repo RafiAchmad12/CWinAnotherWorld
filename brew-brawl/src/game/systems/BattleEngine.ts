@@ -293,8 +293,7 @@ export class BattleEngine {
         };
     }
 
-    private drawCards(count: number): CardInstance[] {
-        const drawn: CardInstance[] = [];
+    private drawCards(count: number): void {
         const cap = this.config.rules.maxHandSize;
 
         for (let i = 0; i < count; i++) {
@@ -311,11 +310,8 @@ export class BattleEngine {
             const next = this.state.drawPile.pop();
             if (next) {
                 this.state.hand.push(next);
-                drawn.push(next);
             }
         }
-
-        return drawn;
     }
 
     public canPlayCard(handIndex: number): boolean {
@@ -323,6 +319,30 @@ export class BattleEngine {
         const card = this.state.hand[handIndex];
         if (!card) return false;
         return this.state.energy >= card.def.cost;
+    }
+
+    /** Whether the player can still do something other than end the turn. */
+    public hasPlayableCard(): boolean {
+        return this.state.hand.some((c) => this.state.energy >= c.def.cost);
+    }
+
+    /** What an attack would do to the enemy now, by the same steps as playCard. */
+    public previewAttack(card: CardDef): { blocked: number; hpLoss: number } {
+        let mult = this.state.nextAttackMultiplier;
+        let shield = this.state.wave.enemyShield;
+        let blocked = 0;
+        let hpLoss = 0;
+        for (const effect of card.effects) {
+            if (effect.type === 'BUFF_NEXT_ATTACK_MULTIPLIER') mult = Math.max(1, effect.value);
+            if (effect.type !== 'DAMAGE') continue;
+            const total = Math.max(0, effect.value * mult);
+            mult = 1;
+            const absorbed = Math.min(shield, total);
+            shield -= absorbed;
+            blocked += absorbed;
+            hpLoss += total - absorbed;
+        }
+        return { blocked, hpLoss };
     }
 
     public getCardPreviewLabel(card: CardDef): string {
@@ -355,7 +375,6 @@ export class BattleEngine {
         let shieldGained = 0;
         let healedAmount = 0;
         let multiplierApplied: number | null = null;
-        const drawnCards: CardInstance[] = [];
 
         for (const effect of card.def.effects) {
             switch (effect.type) {
@@ -397,8 +416,7 @@ export class BattleEngine {
                     break;
                 }
                 case 'DRAW': {
-                    const drawn = this.drawCards(Math.max(0, effect.value));
-                    drawnCards.push(...drawn);
+                    this.drawCards(Math.max(0, effect.value));
                     break;
                 }
             }
@@ -427,7 +445,6 @@ export class BattleEngine {
             shieldGained,
             healedAmount,
             multiplierApplied,
-            drawnCards,
             waveCleared,
             victory
         };
@@ -484,11 +501,7 @@ export class BattleEngine {
         // on End Turn the enemy holds its guard without attacking.
         if (intent.type === 'BLOCK') {
             return {
-                intent,
                 wasDefending: true,
-                enemyShieldGained: 0,
-                rawAttackDamage: 0,
-                blockedByHeroShield: 0,
                 hpDamageTaken: 0,
                 defeat: false
             };
@@ -507,11 +520,7 @@ export class BattleEngine {
         }
 
         return {
-            intent,
             wasDefending: false,
-            enemyShieldGained: 0,
-            rawAttackDamage: rawDmg,
-            blockedByHeroShield: blocked,
             hpDamageTaken: hpLoss,
             defeat
         };

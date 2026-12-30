@@ -163,7 +163,7 @@ function drawPixelPattern(
  * Generates palette-independent white/alpha 16-bit FX textures once if missing,
  * using NEAREST filtering so scenes can tint them cleanly at runtime.
  */
-export function ensureFxTextures(scene: Scene): void {
+function ensureFxTextures(scene: Scene): void {
     // 1. fx_pixel_particle (8x8 soft-edged 6x6 pixel dot)
     createFxCanvas(scene, 'fx_pixel_particle', 8, 8, (ctx) => {
         drawPixelPattern(

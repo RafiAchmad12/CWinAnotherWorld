@@ -2,7 +2,7 @@ import { GameObjects, Geom, Scene } from 'phaser';
 import type { GameConfig, SpritesheetAssetConfig, ThemePalette, UiComponentConfig } from '../types/config';
 import { hexToNumber } from '../config/ConfigLoader';
 
-export const MIN_LOGICAL_TOUCH_TARGET = 96;
+const MIN_LOGICAL_TOUCH_TARGET = 96;
 
 export function setInteractiveWithMinHitArea(
     obj: GameObjects.GameObject,
@@ -88,7 +88,7 @@ export function shiftColorNumber(color: number, amount: number): number {
     return (nr << 16) | (ng << 8) | nb;
 }
 
-export function blendColorNumbers(a: number, b: number, t: number): number {
+function blendColorNumbers(a: number, b: number, t: number): number {
     const k = Math.max(0, Math.min(1, t));
     const ar = (a >> 16) & 0xff;
     const ag = (a >> 8) & 0xff;
@@ -107,7 +107,7 @@ function channelToLinear(c255: number): number {
     return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
 }
 
-export function getRelativeLuminance(color: number): number {
+function getRelativeLuminance(color: number): number {
     const r = channelToLinear((color >> 16) & 0xff);
     const g = channelToLinear((color >> 8) & 0xff);
     const b = channelToLinear(color & 0xff);
@@ -130,7 +130,7 @@ export function pickReadableTextColor(bgHex: string, lightHex: string, darkHex: 
     return getContrastRatio(bg, light) >= getContrastRatio(bg, dark) ? lightHex : darkHex;
 }
 
-export interface NineSliceButtonOptions {
+interface NineSliceButtonOptions {
     scene: Scene;
     x: number;
     y: number;
@@ -149,7 +149,6 @@ export interface NineSliceButtonOptions {
 
 export interface ThemedButtonHandle {
     container: GameObjects.Container;
-    bg: GameObjects.NineSlice;
     labelText: GameObjects.Text;
     icon?: GameObjects.Image;
     setEnabled(enabled: boolean): void;
@@ -332,7 +331,6 @@ export function createNineSliceButton(opts: NineSliceButtonOptions): ThemedButto
 
     return {
         container,
-        bg,
         labelText,
         icon,
         setEnabled(next: boolean) {
@@ -380,7 +378,7 @@ export function createPanel(
         .setOrigin(0.5);
 }
 
-export interface BeveledBadgeOptions {
+interface BeveledBadgeOptions {
     scene: Scene;
     x: number;
     y: number;
@@ -398,16 +396,9 @@ export interface BeveledBadgeOptions {
     shadowOffset?: number;
 }
 
-export interface BeveledBadgeHandle {
+interface BeveledBadgeHandle {
     container: GameObjects.Container;
-    bg: GameObjects.Rectangle;
-    topHighlight: GameObjects.Rectangle;
-    bottomShade: GameObjects.Rectangle;
-    label?: GameObjects.Text;
-    icon?: GameObjects.Image;
-    setFill(fillHex: string): void;
     setText(text: string): void;
-    resize(width: number, height?: number): void;
 }
 
 /** Chunky 16-bit beveled pill/badge with inner highlight, bottom shade lip, and drop shadow. */
@@ -461,30 +452,13 @@ export function createBeveledBadge(opts: BeveledBadgeOptions): BeveledBadgeHandl
 
     return {
         container,
-        bg,
-        topHighlight,
-        bottomShade,
-        label,
-        icon,
-        setFill(nextHex: string) {
-            const next = hexToNumber(nextHex);
-            bg.setFillStyle(next);
-            topHighlight.setFillStyle(shiftColorNumber(next, 0.34), 0.72);
-            bottomShade.setFillStyle(shiftColorNumber(next, -0.3), 0.65);
-        },
         setText(nextText: string) {
             label?.setText(nextText);
-        },
-        resize(nextW: number, nextH = height) {
-            shadow?.setSize(nextW, nextH);
-            bg.setSize(nextW, nextH);
-            topHighlight.setPosition(0, -nextH / 2 + 5).setSize(Math.max(4, nextW - 10), 4);
-            bottomShade.setPosition(0, nextH / 2 - 5).setSize(Math.max(4, nextW - 10), 4);
         }
     };
 }
 
-export interface SegmentedHpBarOptions {
+interface SegmentedHpBarOptions {
     scene: Scene;
     x: number;
     y: number;
@@ -498,9 +472,6 @@ export interface SegmentedHpBarOptions {
 
 export interface SegmentedHpBarHandle {
     container: GameObjects.Container;
-    fillRect: GameObjects.Rectangle;
-    trailRect: GameObjects.Rectangle;
-    labelText: GameObjects.Text;
     update(current: number, max: number, label: string, animate?: boolean): void;
 }
 
@@ -565,9 +536,6 @@ export function createSegmentedHpBar(opts: SegmentedHpBarOptions): SegmentedHpBa
 
     return {
         container,
-        fillRect,
-        trailRect,
-        labelText,
         update(current: number, max: number, label: string, animate = true) {
             const pct = Math.max(0, Math.min(1, max > 0 ? current / max : 0));
             const nextW = Math.max(0, Math.round(innerW * pct));

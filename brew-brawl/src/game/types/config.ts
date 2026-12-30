@@ -30,7 +30,7 @@ export interface CardDef {
 
 export type EnemyIntentType = 'ATTACK' | 'HEAVY_ATTACK' | 'BLOCK';
 
-export type EnemyIntentPattern = 'SEQUENTIAL' | 'RANDOM';
+type EnemyIntentPattern = 'SEQUENTIAL' | 'RANDOM';
 
 export interface EnemyIntent {
     type: EnemyIntentType;

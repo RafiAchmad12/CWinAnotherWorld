@@ -32,8 +32,8 @@ npm run audio        # Bangun ulang musik & efek (SoundForge); audio:check untuk
 | Path | Deskripsi |
 |---|---|
 | `gameconfig/masterconfig.json` | Single Source of Truth tema, copywriting, kartu, monster, level, biome, & aset. |
-| `src/game/scenes/` | 7 scene Phaser 4: `BootScene` (splash awal cepat) → `PreloadScene` + `LoadingStoryScene` (cerita loading) → `TitleScene` → `OrderBoardScene` → `BattleScene` (kartu `Container`, *auto-end turn* `280ms`) → `ResultScene`. |
-| `src/game/systems/` | `BattleEngine` (pure combat/scoring logic), `GameStore`, `AudioManager` (efek, *ducking*, fallback synth 8-bit), `LayeredMusic` & `MusicDirector` (musik berlapis per tempat), & `EventBus` I/O. |
+| `src/game/scenes/` | 7 scene Phaser 4: `BootScene` (splash awal cepat) → `PreloadScene` + `LoadingStoryScene` (cerita loading) → `TitleScene` → `OrderBoardScene` → `BattleScene` (kartu `Container`, *auto-end turn* `280ms`) → `ResultScene`. Bagian arena ada di `scenes/battle/`: `CardFace`, `BattleVfx`, `AmbientFx`, `BattleModals`, `BrewPayoff`. |
+| `src/game/systems/` | `BattleEngine` (pure combat/scoring logic), `GameStore`, `GameHealth` (game tetap jalan setelah error atau sentuhan yang hilang), `AudioManager` (efek & *ducking*), `audio/` (fallback synth 8-bit), `LayeredMusic` & `MusicDirector` (musik berlapis per tempat), & `EventBus` I/O. |
 | `src/game/ui/` | Dev Studio Non-IT Workbench (`DemoBar.ts`, `editor/EditorForms.ts`, `editor/PreviewPicker.ts`, `editor/uiPrimitives.ts`). |
 | `public/assets/` | Aset PNG 1× pixel-art, spritesheet, cerita loading, biome arena, kartu *Balatro*, portal, audio, dan font (`Fredoka`, `Nunito`, `Silkscreen`). |
 | `tools/pixelforge/`, `tools/soundforge/` | Mesin pembuat gambar dan audio. |

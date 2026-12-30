@@ -6,7 +6,7 @@ interface InstallPromptEvent extends Event {
 }
 
 /** `prompt`: the browser can show its install dialog. `manual`: iOS, where only the share menu can install. */
-export type InstallMode = 'prompt' | 'manual' | null;
+type InstallMode = 'prompt' | 'manual' | null;
 
 let installEvent: InstallPromptEvent | null = null;
 const installListeners = new Set<() => void>();

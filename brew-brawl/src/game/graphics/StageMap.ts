@@ -41,7 +41,7 @@ interface Floor {
     view?: FloorView;
 }
 
-export interface StageMapOptions {
+interface StageMapOptions {
     startTaskId?: string;
     onExit: () => void;
     onSelect: (taskId: string) => void;
